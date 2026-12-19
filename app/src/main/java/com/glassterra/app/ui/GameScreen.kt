@@ -1,7 +1,10 @@
 package com.glassterra.app.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,32 +16,57 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.glassterra.app.audio.Sfx
 import com.glassterra.app.game.FrameClock
 import com.glassterra.app.game.GameSession
+import com.glassterra.core.Rules
+import com.glassterra.core.TileColor
+import com.glassterra.core.TrayTile
+import kotlin.math.sin
 
 /**
- * 플레이 화면: 상단(스테이지·목표·이동·점수·토글) → 힌트 → 보드 Canvas → 트레이 Canvas → 결과 팝업.
+ * 플레이 화면: 상단(스테이지·목표·이동·점수·사운드 토글) → 힌트 → 보드 Canvas → 트레이(+태양꽃 버튼) → 결과 팝업.
+ *
+ * 드래그 앤 드롭: 트레이에서 타일을 끌면 손가락 위로 살짝 띄운 고스트 타일이 따라오고(손가락에 가리지 않게),
+ * 보드의 유효한 칸이 하이라이트+미리보기로 빛난다. 보드 밖에서 놓으면 조용히 취소된다.
+ * 탭-선택 후 칸 탭 배치도 그대로 동작한다.
  */
 @Composable
 fun GameScreen(
     session: GameSession,
     clock: FrameClock,
     sfxOn: Boolean,
+    bgmOn: Boolean,
     hapticsOn: Boolean,
     onToggleSfx: () -> Unit,
+    onToggleBgm: () -> Unit,
     onToggleHaptics: () -> Unit,
     onExit: () -> Unit,
 ) {
@@ -49,7 +77,69 @@ fun GameScreen(
         session.runTimeline(session.playToken)
     }
 
-    Box(Modifier.fillMaxSize()) {
+    // ---- 드래그 앤 드롭 좌표 (모두 이 화면 루트 Box 기준 픽셀) ----
+    val density = LocalDensity.current
+    val drag = remember { DragState() }
+    var rootOrigin by remember { mutableStateOf(Offset.Zero) }
+    var boardOrigin by remember { mutableStateOf(Offset.Zero) }
+    var boardSize by remember { mutableStateOf(IntSize.Zero) }
+    var trayOrigin by remember { mutableStateOf(Offset.Zero) }
+
+    fun geom(): BoardGeom = BoardGeom.of(boardSize.width.toFloat().coerceAtLeast(1f), boardSize.height.toFloat().coerceAtLeast(1f))
+
+    fun liftPx(): Float {
+        val g = geom()
+        // 손가락에 가리지 않도록 보드 칸 반지름의 약 2배 + 여유를 위로 띄운다.
+        return g.r * 2.05f + with(density) { 24.dp.toPx() }
+    }
+
+    fun updateHover() {
+        if (!drag.active) return
+        val g = geom()
+        val local = Offset(drag.ghostX - boardOrigin.x, drag.ghostY - boardOrigin.y)
+        val idx = if (boardSize.width > 0 && local.x in 0f..boardSize.width.toFloat() && local.y in 0f..boardSize.height.toFloat()) g.hit(local) else -1
+        val valid = idx >= 0 && session.canDropAt(idx, drag.tile)
+        drag.setHover(idx, valid)
+    }
+
+    fun startDrag(slot: Int, localX: Float, localY: Float) {
+        val tile = session.tray.getOrNull(slot) ?: return
+        val fx = trayOrigin.x + localX
+        val fy = trayOrigin.y + localY
+        val lift = liftPx()
+        drag.begin(slot, tile, fx, fy, fx, fy - lift)
+        updateHover()
+        session.sfx.play(Sfx.SELECT, volume = 0.75f, rate = 1.12f)
+        session.haptics.place()
+    }
+
+    fun moveDrag(localX: Float, localY: Float) {
+        if (!drag.active) return
+        val fx = trayOrigin.x + localX
+        val fy = trayOrigin.y + localY
+        val lift = liftPx()
+        drag.move(fx, fy, fx, fy - lift)
+        updateHover()
+    }
+
+    fun endDrag() {
+        if (!drag.active) return
+        val slot = drag.slot
+        val idx = drag.hoverIndex
+        val ok = drag.hoverValid && idx >= 0
+        drag.end()
+        if (ok) {
+            session.onDragPlace(slot, idx)
+        } else {
+            session.onDragCancelled()
+        }
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { rootOrigin = it.positionInRoot() },
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -61,13 +151,13 @@ fun GameScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 GlassIconButton(
                     icon = IconKind.BACK,
-                    size = 38.dp,
+                    size = 36.dp,
                     onClick = {
                         session.clickSound()
                         onExit()
                     },
                 )
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = "STAGE ${config.stage}",
@@ -86,33 +176,43 @@ fun GameScreen(
                     )
                 }
                 GlassIconButton(
+                    icon = if (bgmOn) IconKind.MUSIC_ON else IconKind.MUSIC_OFF,
+                    size = 34.dp,
+                    highlighted = bgmOn,
+                    onClick = {
+                        session.clickSound()
+                        onToggleBgm()
+                    },
+                )
+                Spacer(Modifier.width(4.dp))
+                GlassIconButton(
                     icon = if (sfxOn) IconKind.SOUND_ON else IconKind.SOUND_OFF,
-                    size = 38.dp,
+                    size = 34.dp,
                     highlighted = sfxOn,
                     onClick = {
                         session.clickSound()
                         onToggleSfx()
                     },
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(4.dp))
                 GlassIconButton(
                     icon = if (hapticsOn) IconKind.VIBE_ON else IconKind.VIBE_OFF,
-                    size = 38.dp,
+                    size = 34.dp,
                     highlighted = hapticsOn,
                     onClick = {
                         session.clickSound()
                         onToggleHaptics()
                     },
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(4.dp))
                 GlassIconButton(
                     icon = IconKind.RESTART,
-                    size = 38.dp,
+                    size = 34.dp,
                     onClick = { session.restart() },
                 )
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
 
             // ---- HUD: 목표 진행도 + 남은 이동 + 점수 ----
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -145,15 +245,21 @@ fun GameScreen(
 
             Spacer(Modifier.height(4.dp))
 
-            // ---- 한 줄 힌트 (타일 선택 중에는 선택 안내로 바뀐다) ----
-            val selColor = session.selectedColor()
+            // ---- 한 줄 힌트 (상태에 따라 바뀐다) ----
+            val selTile = session.selectedTile()
+            val selColorLocal: TileColor? = selTile?.color
+            val hintText = when {
+                session.prismPick != null -> "빈 칸에 놓을 색을 골라 주세요."
+                session.selectingSunflower -> "태양꽃 사용 중 · 터뜨릴 스택을 고르세요 (봉인 칸 제외)"
+                selTile?.isPrism == true -> "‘프리즘’ 타일 선택됨 · 모든 칸에 놓을 수 있어요 (빈 칸은 색 선택)"
+                selColorLocal != null -> "‘${selColorLocal.labelKo}’ 타일 선택됨 · 놓을 수 있는 칸 ${session.placeableCount(selColorLocal)}곳 (빈 칸 또는 같은 색)"
+                drag.active -> "손을 떼면 타일이 놓여요 · 보드 밖에서 놓으면 취소돼요"
+                else -> config.hint
+            }
+            val hintAccent = session.prismPick != null || session.selectingSunflower || selTile != null || drag.active
             Text(
-                text = if (selColor != null) {
-                    "‘${selColor.labelKo}’ 타일 선택됨 · 놓을 수 있는 칸 ${session.placeableCount(selColor)}곳 (빈 칸 또는 같은 색)"
-                } else {
-                    config.hint
-                },
-                color = if (selColor != null) GT.Accent else GT.TextDim,
+                text = hintText,
+                color = if (hintAccent) GT.Accent else GT.TextDim,
                 fontSize = 11.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -163,22 +269,137 @@ fun GameScreen(
             BoardCanvas(
                 session = session,
                 clock = clock,
+                drag = drag,
+                onLocated = { coords ->
+                    boardOrigin = coords.positionInRoot() - rootOrigin
+                    boardSize = coords.size
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
                     .padding(vertical = 2.dp),
             )
 
-            // ---- 트레이 (3칸) ----
-            TrayCanvas(
-                session = session,
-                clock = clock,
+            // ---- 하단: (태양꽃 버튼) + 트레이 3칸 ----
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(96.dp)
+                    .height(98.dp)
                     .padding(bottom = 4.dp),
-            )
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (session.sunflowerEnabled) {
+                    SunflowerButton(
+                        session = session,
+                        clock = clock,
+                        modifier = Modifier
+                            .width(76.dp)
+                            .height(90.dp),
+                        onClick = { session.onSunflowerTap() },
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
+                TrayCanvas(
+                    session = session,
+                    clock = clock,
+                    drag = drag,
+                    onDragStart = { slot, x, y -> startDrag(slot, x, y) },
+                    onDragMove = { x, y -> moveDrag(x, y) },
+                    onDragEnd = { endDrag() },
+                    onDragCancel = { drag.end() },
+                    onLocated = { coords -> trayOrigin = coords.positionInRoot() - rootOrigin },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(94.dp),
+                )
+            }
             Spacer(Modifier.height(2.dp))
+        }
+
+        // ---- 드래그 고스트 타일 (손가락 위로 띄워서 보여 준다) ----
+        if (drag.active) {
+            val g = geom()
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) { detectTapGestures { } },
+            ) {
+                val tile = drag.tile ?: return@Canvas
+                val tileColor: TileColor? = tile.color
+                val now = clock.nowMs
+                val ambient = now / 1000f
+                val cx = drag.ghostX
+                val cy = drag.ghostY + sin(ambient * 6f) * 2.dp.toPx()
+                val r = g.r * 1.16f
+                val overBoard = drag.hoverIndex >= 0
+                val glow = if (overBoard && drag.hoverValid) 0.55f + 0.25f * sin(ambient * 8f) else 0.25f
+                // 떠 있는 느낌의 부드러운 그림자와 빛무리
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color.Black.copy(alpha = 0.35f), Color.Transparent),
+                        center = Offset(cx, cy + r * 1.15f),
+                        radius = r * 1.2f,
+                    ),
+                    radius = r * 1.2f,
+                    center = Offset(cx, cy + r * 1.15f),
+                )
+                val halo = if (tile.isPrism) Color(0xFFFFF3C8) else (tile.color?.palette()?.glow ?: Color.White)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(halo.copy(alpha = 0.34f), Color.Transparent),
+                        center = Offset(cx, cy),
+                        radius = r * 1.55f,
+                    ),
+                    radius = r * 1.55f,
+                    center = Offset(cx, cy),
+                )
+                if (tile.isPrism || tileColor == null) {
+                    drawPrismGem(Offset(cx, cy), r, scale = 1.05f, alpha = 0.98f, glow = glow, ambient = ambient)
+                } else {
+                    drawGem(
+                        center = Offset(cx, cy),
+                        r = r,
+                        color = tileColor,
+                        count = 1,
+                        scale = 1.05f,
+                        alpha = 0.98f,
+                        showCount = false,
+                        glow = glow,
+                        glowColor = if (drag.hoverIndex >= 0 && !drag.hoverValid) GT.Warning else tileColor.palette().glow,
+                        ambient = ambient,
+                    )
+                    // 끌고 있는 타일에도 작은 '+' 표시
+                    drawOutlinedText(
+                        text = "+1",
+                        cx = cx + r * 0.62f,
+                        cy = cy - r * 0.62f,
+                        sizePx = r * 0.42f,
+                        fill = Color.White.copy(alpha = 0.95f),
+                        strokeWidthPx = r * 0.11f,
+                    )
+                }
+                // 손가락 위치에서 타일로 이어지는 은은한 빛줄기
+                if (drag.fingerY - drag.ghostY > 4f) {
+                    drawLine(
+                        brush = Brush.linearGradient(
+                            colors = listOf(halo.copy(alpha = 0.05f), halo.copy(alpha = 0.28f)),
+                            start = Offset(drag.fingerX, drag.fingerY),
+                            end = Offset(cx, cy),
+                        ),
+                        start = Offset(drag.fingerX, drag.fingerY),
+                        end = Offset(cx, cy),
+                        strokeWidth = 3.dp.toPx(),
+                    )
+                }
+            }
+        }
+
+        // ---- 프리즘 색 선택 팝업 ----
+        session.prismPick?.let { pick ->
+            PrismColorPicker(
+                onPick = { color -> session.onPrismColorChosen(color) },
+                onCancel = { session.cancelPrismPick() },
+            )
         }
 
         // ---- 클리어 / 실패 팝업 ----
@@ -199,6 +420,163 @@ fun GameScreen(
                 },
             )
         }
+    }
+}
+
+/** 트레이 옆 태양꽃 버튼: 꽃 아이콘 + 에너지 3칸 게이지 + 보유 태양꽃 개수. */
+@Composable
+private fun SunflowerButton(
+    session: GameSession,
+    clock: FrameClock,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val energy = session.sunflowerEnergy
+    val charges = session.sunflowerCharges
+    val active = session.selectingSunflower
+    val usable = charges > 0 && !session.busy && session.result == null
+    val shape = RoundedCornerShape(18.dp)
+    val ambient = clock.nowMs / 1000f
+    val pulse = 0.5f + 0.5f * sin(ambient * 3.4f)
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    if (active) listOf(Color(0xFF4A3B12), Color(0xFF2A2008))
+                    else listOf(Color(0xFF143D45), Color(0xFF082229)),
+                ),
+            )
+            .border(
+                width = if (active) 2.dp else 1.dp,
+                color = when {
+                    active -> GT.GoldLight
+                    usable -> GT.Gold.copy(alpha = 0.65f + 0.25f * pulse)
+                    else -> GT.Line.copy(alpha = 0.30f)
+                },
+                shape = shape,
+            )
+            .clickable { onClick() },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Canvas(Modifier.size(46.dp)) {
+            val c = Offset(size.width / 2f, size.height / 2f)
+            val sz = size.minDimension * 0.42f
+            drawSunflowerGlyph(
+                center = c,
+                size = sz,
+                ambient = ambient,
+                glow = if (usable) 0.45f + 0.35f * pulse else 0.15f,
+                dim = charges <= 0 && energy == 0,
+            )
+            // 보유 태양꽃 개수 배지
+            if (charges > 0) {
+                val bx = size.width * 0.80f
+                val by = size.height * 0.20f
+                drawCircle(Color(0xFF2A1C02), radius = size.width * 0.17f, center = Offset(bx, by))
+                drawCircle(GT.GoldLight, radius = size.width * 0.17f, center = Offset(bx, by), style = Stroke(width = 2.dp.toPx()))
+                drawOutlinedText(
+                    text = "x$charges",
+                    cx = bx,
+                    cy = by,
+                    sizePx = size.width * 0.19f,
+                    fill = GT.GoldLight,
+                    strokeWidthPx = 0f,
+                )
+            }
+        }
+        // 에너지 게이지 3칸
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (k in 0 until Rules.SUNFLOWER_CHARGE_COST) {
+                val filled = k < energy
+                Box(
+                    Modifier
+                        .size(8.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(if (filled) GT.Gold else Color(0xFF0B2B33))
+                        .border(1.dp, GT.Gold.copy(alpha = if (filled) 0.85f else 0.30f), RoundedCornerShape(50)),
+                )
+            }
+        }
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = if (active) "대상 선택" else "태양꽃",
+            color = if (active || usable) GT.GoldLight else GT.TextDim.copy(alpha = 0.7f),
+            fontSize = 9.5.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+        )
+    }
+}
+
+/** 프리즘 타일을 빈 칸에 놓을 때 4색 중 하나를 고르는 팝업. */
+@Composable
+private fun PrismColorPicker(
+    onPick: (TileColor) -> Unit,
+    onCancel: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(GT.Scrim.copy(alpha = 0.72f))
+            .pointerInput(Unit) { detectTapGestures { } },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(horizontal = 32.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFF164855), Color(0xFF082329))))
+                .border(1.5.dp, GT.Accent.copy(alpha = 0.65f), RoundedCornerShape(24.dp))
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("프리즘 타일", color = GT.Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Spacer(Modifier.height(2.dp))
+            Text("어떤 색으로 피어날까요?", color = GT.Text, fontSize = 18.sp, fontWeight = FontWeight.Black)
+            Spacer(Modifier.height(4.dp))
+            Text("빈 칸에 놓을 색을 골라 주세요.", color = GT.TextDim, fontSize = 11.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(12.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (c in listOf(TileColor.CORAL, TileColor.MINT)) ColorChoiceTile(c, Modifier.weight(1f)) { onPick(c) }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (c in listOf(TileColor.BLUE, TileColor.GOLD)) ColorChoiceTile(c, Modifier.weight(1f)) { onPick(c) }
+            }
+            Spacer(Modifier.height(12.dp))
+            GlassButton(text = "취소", primary = false, height = 42.dp, onClick = onCancel)
+        }
+    }
+}
+
+@Composable
+private fun ColorChoiceTile(color: TileColor, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    val pal = color.palette()
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(Color(0xFF0B2B33))
+            .border(1.dp, pal.main.copy(alpha = 0.6f), shape)
+            .clickable { onClick() }
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Canvas(Modifier.size(48.dp)) {
+            drawGem(
+                center = Offset(size.width / 2f, size.height / 2f),
+                r = size.minDimension * 0.46f,
+                color = color,
+                count = 1,
+                showCount = false,
+                glow = 0.25f,
+            )
+        }
+        Spacer(Modifier.height(3.dp))
+        Text(color.labelKo, color = GT.Text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -231,8 +609,7 @@ private fun GoalChip(text: String, done: Boolean) {
     ) {
         Box(
             Modifier
-                .width(6.dp)
-                .height(6.dp)
+                .size(6.dp)
                 .clip(RoundedCornerShape(50))
                 .background(if (done) GT.Gold else GT.Accent.copy(alpha = 0.55f)),
         )

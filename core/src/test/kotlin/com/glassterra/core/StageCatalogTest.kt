@@ -1,6 +1,7 @@
 package com.glassterra.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -8,17 +9,43 @@ import org.junit.Test
 class StageCatalogTest {
 
     @Test
-    fun `stages json 은 스테이지 1~10 을 순서대로 담는다`() {
+    fun `stages json 은 스테이지 1~15 를 순서대로 담는다`() {
         val stages = StageCatalog.loadDefault()
-        assertEquals(10, stages.size)
-        assertEquals((1..10).toList(), stages.map { it.stage })
+        assertEquals(StageCatalog.STAGE_COUNT, stages.size)
+        assertEquals(15, stages.size)
+        assertEquals((1..15).toList(), stages.map { it.stage })
         assertEquals(
             listOf(
                 "첫 번째 정원", "같은 색의 힘", "세 가지 선택", "공간을 생각하자", "첫 번째 연쇄",
                 "새로운 목표", "선택과 판단", "연쇄를 노려라", "정원의 시험", "첫 번째 온실의 시작",
+                "프리즘의 빛", "햇살의 꽃", "봉인된 유리", "온실의 시험", "햇살 온실 완성",
             ),
             stages.map { it.title },
         )
+        // 1~10 규칙 v1 스테이지는 Phase 2 기믹이 꺼져 있다.
+        for (s in stages.take(10)) {
+            assertEquals("스테이지 ${s.stage}: 프리즘", 0.0, s.prismRate, 0.0)
+            assertFalse("스테이지 ${s.stage}: 태양꽃", s.sunflowerEnabled)
+            assertTrue("스테이지 ${s.stage}: 봉인", s.sealed.isEmpty())
+        }
+        // 11~15 Phase 2 스테이지: 프리즘·태양꽃·봉인이 자연스럽게 등장한다.
+        val byStage = stages.associateBy { it.stage }
+        val s11 = byStage.getValue(11)
+        assertTrue(s11.hasPrism)
+        assertTrue(s11.initialTray!!.any { it.isPrism })
+        val s12 = byStage.getValue(12)
+        assertTrue(s12.sunflowerEnabled)
+        assertTrue(s12.sunflowerStart in 1..Rules.SUNFLOWER_MAX_CHARGES)
+        val s13 = byStage.getValue(13)
+        assertEquals(2, s13.sealed.size)
+        assertEquals(listOf(GoalType.TOTAL_EXPLOSIONS, GoalType.SEAL_BREAKS), s13.goals.map { it.type })
+        val s14 = byStage.getValue(14)
+        assertTrue(s14.hasPrism && s14.sunflowerEnabled && s14.sealed.isNotEmpty())
+        val s15 = byStage.getValue(15)
+        assertTrue(s15.hasPrism && s15.sunflowerEnabled && s15.sealed.isNotEmpty())
+        assertEquals(1, s15.seedFirstClear)
+        assertTrue(s15.goals.any { it.type == GoalType.SEAL_BREAKS })
+        assertTrue(s15.goals.any { it.type == GoalType.MAX_CHAIN && it.target == 3 })
     }
 
     @Test
@@ -65,10 +92,11 @@ class StageCatalogTest {
             setOf(GoalType.COLOR_EXPLOSIONS, GoalType.MAX_CHAIN, GoalType.TOTAL_EXPLOSIONS),
             stages.getValue(10).goals.map { it.type }.toSet(),
         )
-        // 마일스톤(5·10)만 최초 클리어 씨앗 1개
+        // 마일스톤(5·10·15)만 최초 클리어 씨앗 1개
         assertEquals(1, stages.getValue(5).seedFirstClear)
         assertEquals(1, stages.getValue(10).seedFirstClear)
-        for (i in 1..10) if (i != 5 && i != 10) assertEquals(0, stages.getValue(i).seedFirstClear)
+        assertEquals(1, stages.getValue(15).seedFirstClear)
+        for (i in 1..15) if (i != 5 && i != 10 && i != 15) assertEquals(0, stages.getValue(i).seedFirstClear)
     }
 
     @Test

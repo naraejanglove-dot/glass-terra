@@ -6,7 +6,9 @@ package com.glassterra.core
  * 사람이 하는 식의 판단을 흉내 낸다:
  * - 같은 색 스택에 합치기(빈 칸을 아껴 공간을 관리)
  * - 10이 되는 폭발을 우선하고, 9 스택·연쇄 파문을 노린다
- * - 스테이지 목표(총 폭발·색 폭발·연쇄)에 직접 기여하는 수를 크게 평가한다
+ * - 스테이지 목표(총 폭발·색 폭발·연쇄·봉인 해제)에 직접 기여하는 수를 크게 평가한다
+ * - 프리즘 타일은 빈 칸에서 4색을 모두, 기존 스택에서는 그 색을 시험해 가장 좋은 색을 고른다
+ * - 태양꽃 타일은 봉인되지 않은 스택을 즉시 터뜨렸을 때의 결과를 같은 기준으로 평가한다
  * - 한 수를 두기 전에 실제 폭발·파문 결과를 끝까지 시뮬레이션해 비교한다 (1수 탐색)
  *
  * 점수 계산은 결정적이며, 모든 합법 수 중 평가값이 가장 높은 수를 고른다(동점이면 먼저 발견한 수).
@@ -14,12 +16,14 @@ package com.glassterra.core
 class HeuristicPlayer(
     private val weights: Weights = Weights(),
 ) {
-    /** 휴리스틱 가중치. 기본값은 docs/glass-terra-rules-v1.md 14장의 시뮬레이션 설정과 같다. */
+    /** 휴리스틱 가중치. 기본값은 docs/glass-terra-rules-v1.md 15장의 시뮬레이션 설정과 같다. */
     data class Weights(
         val goalWeightTotal: Double = 900.0,
         val goalWeightColor: Double = 1400.0,
         val goalWeightChain: Double = 1600.0,
         val goalWeightScore: Double = 0.05,
+        val goalWeightSeal: Double = 1600.0,
+        val sealDamageBonus: Double = 140.0,
         val explosionBase: Double = 250.0,
         val chainExtra: Double = 250.0,
         val existingStackBonus: Double = 60.0,
@@ -36,6 +40,8 @@ class HeuristicPlayer(
         val nearReadyChainPartialBonus: Double = 100.0,
         /** CHAIN_BURSTS 목표용 '2연쇄 이상 준비된 덩어리' 가산점. */
         val readyChainBurstBonus: Double = 400.0,
+        /** 태양꽃 타일 사용에 붙는 아껴 쓰기 비용. */
+        val sunflowerUsePenalty: Double = 60.0,
         /** 이 값 이하로 빈 칸이 줄어드는 '빈 칸에 놓기'에 대한 벌점. */
         val emptyPlacePenalty: (Int) -> Double = { emptyAfter ->
             when {
@@ -58,33 +64,118 @@ class HeuristicPlayer(
         }
     }
 
-    /** 고른 수. */
-    data class Choice(val slot: Int, val coord: HexCoord, val value: Double, val color: TileColor)
+    /**
+     * 고른 행동.
+     * @param slot 트레이 슬롯(태양꽃이면 -1)
+     * @param color 실제로 놓일 색(태양꽃이면 터뜨릴 스택 색)
+     * @param chosenColor 프리즘 타일을 빈 칸에 놓을 때 고른 색 (기본 타일이면 null)
+     * @param useSunflower 태양꽃 타일 사용
+     */
+    data class Choice(
+        val slot: Int,
+        val coord: HexCoord,
+        val value: Double,
+        val color: TileColor,
+        val chosenColor: TileColor? = null,
+        val useSunflower: Boolean = false,
+        val isPrism: Boolean = false,
+    )
 
     /** 지금 둘 수 있는 수 중 가장 좋은 하나. 둘 수 있는 수가 없으면 null. */
     fun chooseMove(engine: GameEngine): Choice? {
         val scratch = engine.board.copy()
         var best: Choice? = null
+        fun consider(c: Choice) {
+            if (best == null || c.value > best!!.value) best = c
+        }
+
         for (slot in 0 until Rules.TRAY_SIZE) {
-            val color = engine.tray[slot] ?: continue
-            for (coord in engine.board.placeableCells(color)) {
-                val value = evaluate(engine, scratch, color, coord)
-                if (best == null || value > best.value) {
-                    best = Choice(slot, coord, value, color)
+            val tile = engine.tray.tile(slot) ?: continue
+            if (tile.isPrism) {
+                for (coord in Board.COORDS) {
+                    val existing = engine.board.colorAt(coord)
+                    if (existing != null) {
+                        val value = evaluatePlacement(engine, scratch, existing, coord)
+                        consider(Choice(slot, coord, value, existing, chosenColor = existing, isPrism = true))
+                    } else {
+                        for (c in TileColor.entries) {
+                            val value = evaluatePlacement(engine, scratch, c, coord)
+                            consider(Choice(slot, coord, value, c, chosenColor = c, isPrism = true))
+                        }
+                    }
                 }
+            } else {
+                val color = tile.color!!
+                for (coord in engine.board.placeableCells(color)) {
+                    val value = evaluatePlacement(engine, scratch, color, coord)
+                    consider(Choice(slot, coord, value, color))
+                }
+            }
+        }
+
+        if (engine.canUseSunflower()) {
+            for (coord in Board.COORDS) {
+                val stack = engine.board[coord] ?: continue
+                if (engine.board.isSealed(coord)) continue // 봉인된 유리 칸은 태양꽃 타깃이 아니다.
+                val value = evaluateSunflower(engine, scratch, coord)
+                consider(
+                    Choice(
+                        slot = -1,
+                        coord = coord,
+                        value = value,
+                        color = stack.color,
+                        useSunflower = true,
+                    ),
+                )
             }
         }
         return best
     }
 
-    private fun evaluate(engine: GameEngine, scratch: Board, color: TileColor, coord: HexCoord): Double {
+    private fun evaluatePlacement(
+        engine: GameEngine,
+        scratch: Board,
+        color: TileColor,
+        coord: HexCoord,
+    ): Double {
         scratch.copyFrom(engine.board)
         val idx = Board.INDEX.getValue(coord)
         val placedOnEmpty = scratch.isEmpty(coord)
         val beforeCount = if (placedOnEmpty) 0 else scratch.countAt(coord)
         scratch.setCell(idx, color, beforeCount + 1)
         val burst = BurstResolver.resolve(scratch, idx)
+        return scoreOutcome(
+            engine = engine,
+            scratch = scratch,
+            burst = burst,
+            placedOnEmpty = placedOnEmpty,
+            beforeCount = beforeCount,
+            isPlacement = true,
+        )
+    }
 
+    private fun evaluateSunflower(engine: GameEngine, scratch: Board, coord: HexCoord): Double {
+        scratch.copyFrom(engine.board)
+        val idx = Board.INDEX.getValue(coord)
+        val burst = BurstResolver.resolveForced(scratch, idx, Rules.SUNFLOWER_REMOVE)
+        return scoreOutcome(
+            engine = engine,
+            scratch = scratch,
+            burst = burst,
+            placedOnEmpty = false,
+            beforeCount = 0,
+            isPlacement = false,
+        ) - weights.sunflowerUsePenalty
+    }
+
+    private fun scoreOutcome(
+        engine: GameEngine,
+        scratch: Board,
+        burst: BurstResolver.Burst,
+        placedOnEmpty: Boolean,
+        beforeCount: Int,
+        isPlacement: Boolean,
+    ): Double {
         var value = 0.0
         var allSatisfied = true
         for (goal in engine.config.goals) {
@@ -96,6 +187,7 @@ class HeuristicPlayer(
                 GoalType.CHAIN_BURSTS -> engine.chainBursts + (if (burst.isChain) 1 else 0)
                 GoalType.MAX_CHAIN -> maxOf(engine.maxChain, burst.explosionCount)
                 GoalType.SCORE -> engine.score + burstScore(burst)
+                GoalType.SEAL_BREAKS -> engine.sealsBroken + burst.sealsBroken
             }
             if (next < goal.target) allSatisfied = false
             val delta = (minOf(next, goal.target) - minOf(cur, goal.target)).toDouble()
@@ -104,10 +196,16 @@ class HeuristicPlayer(
                 GoalType.COLOR_EXPLOSIONS -> weights.goalWeightColor
                 GoalType.CHAIN_BURSTS, GoalType.MAX_CHAIN -> weights.goalWeightChain
                 GoalType.SCORE -> weights.goalWeightScore
+                GoalType.SEAL_BREAKS -> weights.goalWeightSeal
             }
             value += delta * w
         }
         if (allSatisfied) value += 1_000_000.0
+
+        // 봉인 해제 목표가 있으면 봉인을 때리는 것(해제 전 내구도 감소)에도 가산점.
+        if (engine.config.goals.any { it.type == GoalType.SEAL_BREAKS && engine.currentValue(it) < it.target }) {
+            value += burst.sealDamageCount * weights.sealDamageBonus
+        }
 
         val e = burst.explosionCount
         if (e > 0) {
@@ -116,10 +214,12 @@ class HeuristicPlayer(
 
         // 공간 관리: 빈 칸에 새 스택을 만드는 것보다 기존 스택에 합치는 쪽을 선호.
         val emptyAfter = scratch.emptyCount()
-        if (placedOnEmpty) {
-            value -= weights.emptyPlacePenalty(emptyAfter)
-        } else {
-            value += weights.existingStackBonus + weights.existingStackCountFactor * beforeCount
+        if (isPlacement) {
+            if (placedOnEmpty) {
+                value -= weights.emptyPlacePenalty(emptyAfter)
+            } else {
+                value += weights.existingStackBonus + weights.existingStackCountFactor * beforeCount
+            }
         }
 
         // 미래 잠재력: 스택 누적도 + 인접 같은 색 쌍(파문 연쇄 준비).

@@ -5,7 +5,12 @@ data class InitialTile(val q: Int, val r: Int, val color: TileColor, val count: 
     val coord: HexCoord get() = HexCoord(q, r)
 }
 
-/** 목표 유형 (규칙 v1). 점수 목표는 구조만 열어 두고 2차에서 사용한다. */
+/** 봉인된 유리(장애물, v2.7 §4.1) 칸 하나. [hp] 는 폭발이 일어날 때마다 1씩 줄어 0이 되면 해제된다. */
+data class SealedCell(val q: Int, val r: Int, val hp: Int = Rules.SEAL_HP) {
+    val coord: HexCoord get() = HexCoord(q, r)
+}
+
+/** 목표 유형 (규칙 v1 + Phase 2 봉인 해제). 점수 목표는 구조만 열어 두고 아직 쓰지 않는다. */
 enum class GoalType {
     /** 전체 폭발 횟수. */
     TOTAL_EXPLOSIONS,
@@ -21,6 +26,9 @@ enum class GoalType {
 
     /** 누적 점수(2차 예정). */
     SCORE,
+
+    /** 봉인된 유리 해제 횟수 (Phase 2, v2.7 §4.1). */
+    SEAL_BREAKS,
 }
 
 /** 스테이지 목표 한 줄. */
@@ -42,18 +50,22 @@ data class Goal(val type: GoalType, val target: Int, val color: TileColor? = nul
 /**
  * 스테이지 한 개의 정의. `core/src/main/resources/stages.json` 에서 읽는다.
  *
- * @param stage 1~10
+ * @param stage 1~15 (1~10 규칙 v1, 11~15 Phase 2)
  * @param title 스테이지 이름 (v2.5)
  * @param subtitle 한 줄 설명
  * @param hint 플레이 화면의 한 줄 힌트 (v2.8: 긴 튜토리얼 대신 한 줄 안내)
  * @param moves 최대 배치 수(이동 수). 0이 되고 목표 미달이면 실패.
  * @param initialTiles 초기 보드 프리필
- * @param initialTray 선택. 초기 트레이 3칸을 고정할 때 쓴다(없으면 생성기가 뽑는다).
+ * @param initialTray 선택. 초기 트레이 3칸을 고정할 때 쓴다(없으면 생성기가 뽑는다). "prism" 가능.
  * @param goals 목표 목록 (모두 만족하면 클리어)
  * @param star2Score 별 2개 기준 최종 점수
  * @param star3Score 별 3개 기준 최종 점수
  * @param dropletsClear 클리어 시 기본 물방울
- * @param seedFirstClear 최초 클리어 씨앗 (5·10 마일스톤 = 1)
+ * @param seedFirstClear 최초 클리어 씨앗 (마일스톤 = 1)
+ * @param prismRate 트레이 보충 시 프리즘 타일이 나올 확률(0 이면 프리즘 비활성, v2.7 §2.1)
+ * @param sunflowerEnabled 태양꽃 에너지·타일 사용 가능 여부(v2.7 §2.2)
+ * @param sunflowerStart 스테이지 시작 시 들고 시작하는 태양꽃 타일 개수(튜토리얼용)
+ * @param sealed 봉인된 유리 칸 목록(v2.7 §4.1)
  */
 data class StageConfig(
     val stage: Int,
@@ -62,20 +74,31 @@ data class StageConfig(
     val hint: String,
     val moves: Int,
     val initialTiles: List<InitialTile>,
-    val initialTray: List<TileColor>?,
+    val initialTray: List<TrayTile>?,
     val goals: List<Goal>,
     val star2Score: Int,
     val star3Score: Int,
     val dropletsClear: Int = Rules.DROPLETS_ON_CLEAR,
     val seedFirstClear: Int = 0,
+    val prismRate: Double = 0.0,
+    val sunflowerEnabled: Boolean = false,
+    val sunflowerStart: Int = 0,
+    val sealed: List<SealedCell> = emptyList(),
 ) {
     init {
         require(moves > 0) { "moves 는 1 이상이어야 합니다." }
         require(goals.isNotEmpty()) { "목표가 비어 있습니다." }
         require(star3Score >= star2Score) { "star3Score 는 star2Score 이상이어야 합니다." }
         initialTray?.let { require(it.size == Rules.TRAY_SIZE) { "initialTray 는 3칸이어야 합니다." } }
+        require(prismRate in 0.0..1.0) { "prismRate 는 0~1 이어야 합니다: $prismRate" }
+        require(sunflowerStart in 0..Rules.SUNFLOWER_MAX_CHARGES) {
+            "sunflowerStart 는 0~${Rules.SUNFLOWER_MAX_CHARGES} 이어야 합니다: $sunflowerStart"
+        }
     }
 
-    /** 이 스테이지의 초기 보드. */
-    fun createBoard(): Board = Board.of(initialTiles)
+    /** 프리즘 타일이 등장하는 스테이지인가. */
+    val hasPrism: Boolean get() = prismRate > 0.0
+
+    /** 이 스테이지의 초기 보드(초기 타일 + 봉인된 유리). */
+    fun createBoard(): Board = Board.of(initialTiles, sealed.map { it.coord to it.hp })
 }

@@ -18,7 +18,7 @@ enum class GameState {
     FAILED,
 }
 
-/** 배치가 거부된 이유. 거부된 배치는 타일을 소모하지 않는다. */
+/** 배치·태양꽃 사용이 거부된 이유. 거부된 행동은 타일·이동·태양꽃을 소모하지 않는다. */
 enum class RejectReason {
     /** 이미 클리어·실패했거나 처리 중. */
     STATE_NOT_PLAYABLE,
@@ -31,9 +31,21 @@ enum class RejectReason {
 
     /** 그 칸에는 다른 색 스택이 있다. */
     COLOR_MISMATCH,
+
+    /** 프리즘 타일을 빈 칸에 놓았는데 색을 고르지 않았다(v2.7 §2.1). */
+    NEED_COLOR_CHOICE,
+
+    /** 이 스테이지는 태양꽃을 쓸 수 없거나 들고 있는 태양꽃 타일이 없다. */
+    NO_SUNFLOWER_CHARGE,
+
+    /** 그 칸에 탈 수 있는 일반 스택이 없다(태양꽃 타깃). */
+    NO_STACK,
+
+    /** 봉인된 유리 칸은 태양꽃의 직접 타깃이 될 수 없다(v2.7 §2.2: 장애물에는 기본적으로 효과가 없다). */
+    SEALED_TARGET,
 }
 
-/** 한 번의 `select`/`place` 호출 결과. */
+/** 한 번의 `select`/`place`/`useSunflower` 호출 결과. */
 data class MoveResult(
     val accepted: Boolean,
     val rejection: RejectReason? = null,
@@ -46,19 +58,35 @@ data class MoveResult(
     val scoreGained: Int = 0,
     /** 호출 직후 엔진 상태. */
     val state: GameState,
+    /** 이번 행동으로 봉인이 해제된 개수. */
+    val sealsBroken: Int = 0,
+    /** 이번 행동으로 얻은 태양꽃 에너지. */
+    val sunflowerEnergyGained: Int = 0,
+    /** 이번 행동으로 새로 얻은 태양꽃 타일 개수. */
+    val sunflowersGained: Int = 0,
+    /** 태양꽃 타일로 실행한 행동인가. */
+    val usedSunflower: Boolean = false,
 ) {
     val isChain: Boolean get() = explosionCount >= 2
 }
 
 /**
- * GLASS TERRA 규칙 v1 순수 Kotlin 게임 엔진 (Android 의존 0).
+ * GLASS TERRA 규칙 v1 + Phase 2(v2.7 특수 타일 3종) 순수 Kotlin 게임 엔진 (Android 의존 0).
  *
  * 한 번의 배치 처리 순서(v2.6 §5·§11, 규칙 v1 9장):
- * 1. 선택한 타일 확인 → 칸이 합법인지 확인(불가하면 타일 미소모)
- * 2. 칸에 수량 +1 (빈 칸이면 타일 색으로 새 스택)
- * 3. 폭발·파문 연쇄 처리(10 이상이면 자동 폭발, 10 제거·초과분 보존, 파문 +1)
+ * 1. 선택한 타일 확인 → 칸이 합법인지 확인(불가하면 타일 미소모). 프리즘은 빈 칸이면 색 선택 필요.
+ * 2. 칸에 수량 +1 (빈 칸이면 타일 색으로 새 스택, 프리즘은 고른 색)
+ * 3. 폭발·파문 연쇄 처리(10 이상이면 자동 폭발, 10 제거·초과분 보존, 파문 +1, 폭발한 칸의 봉인 피해)
  * 4. 사용한 트레이 슬롯 즉시 보충
  * 5. 클리어 확인 → 미달이면 실패 확인(이동 소진 → 보드 막힘) → 아니면 다음 입력 대기
+ *
+ * Phase 2 추가:
+ * - **프리즘**(v2.7 §2.1): 트레이에 드물게 등장하는 색 없는 타일. 빈 칸에서는 원하는 색을 골라 놓고,
+ *   기존 스택 위에서는 그 스택 색으로 자동으로 맞춰진다. 놓인 뒤에는 일반 타일과 똑같이 +1 이다.
+ * - **태양꽃**(v2.7 §2.2): 한 배치로 2회 이상 연속 폭발하면 에너지 +1, 3개가 모이면 태양꽃 타일 1개 획득.
+ *   [useSunflower] 로 봉인되지 않은 일반 스택 한 칸을 즉시 폭발시킨다(이동 수 소모 없음, 장애물 직접 타격 불가).
+ * - **봉인된 유리**(v2.7 §4.1): 보드 칸에 내구도 2로 놓인 장애물. 그 칸에서 폭발이 일어날 때마다 내구도 -1,
+ *   0이 되면 해제되어 일반 칸이 된다. 봉인 칸에도 일반 타일을 놓을 수 있다.
  *
  * @param config 스테이지 설정
  * @param seed 타일 생성 시드 (같은 시드 → 같은 타일 순서)
@@ -69,7 +97,7 @@ class GameEngine(
     val seed: Long,
     val firstClear: Boolean = true,
 ) {
-    private val generator = TileGenerator(seed)
+    private val generator = TileGenerator(seed, prismRate = config.prismRate)
 
     var board: Board = config.createBoard()
         private set
@@ -102,6 +130,26 @@ class GameEngine(
     var maxChain: Int = 0
         private set
 
+    /** 해제한 봉인된 유리 개수(Phase 2 목표 SEAL_BREAKS). */
+    var sealsBroken: Int = 0
+        private set
+
+    /** 모인 태양꽃 에너지 (0 .. [Rules.SUNFLOWER_CHARGE_COST]-1). */
+    var sunflowerEnergy: Int = 0
+        private set
+
+    /** 들고 있는 태양꽃 타일 개수 (0 .. [Rules.SUNFLOWER_MAX_CHARGES]). */
+    var sunflowerCharges: Int = config.sunflowerStart
+        private set
+
+    /** 이번 판에서 태양꽃 타일을 사용한 횟수. */
+    var sunflowersUsed: Int = 0
+        private set
+
+    /** 이번 판에서 프리즘 타일을 놓은 횟수. */
+    var prismTilesPlaced: Int = 0
+        private set
+
     private val colorExplosionMap = IntArray(TileColor.entries.size)
 
     /** 최종 점수(클리어 전에는 null). */
@@ -125,8 +173,8 @@ class GameEngine(
         require(config.initialTray?.size.let { it == null || it == Rules.TRAY_SIZE }) {
             "initialTray 는 3칸이어야 합니다."
         }
-        val initial: List<TileColor?> = config.initialTray?.toList()
-            ?: List(Rules.TRAY_SIZE) { generator.draw(board.presentColors()) }
+        val initial: List<TrayTile?> = config.initialTray?.toList()
+            ?: List(Rules.TRAY_SIZE) { generator.drawTile(board.presentColors()) }
         tray = Tray(initial)
     }
 
@@ -143,17 +191,23 @@ class GameEngine(
         GoalType.CHAIN_BURSTS -> chainBursts
         GoalType.MAX_CHAIN -> maxChain
         GoalType.SCORE -> score
+        GoalType.SEAL_BREAKS -> sealsBroken
     }
 
     fun goalProgress(): List<GoalProgress> = config.goals.map { GoalProgress(it, currentValue(it)) }
 
     fun isGoalSatisfied(): Boolean = config.goals.all { currentValue(it) >= it.target }
 
+    /** 태양꽃 타일을 지금 쓸 수 있는가(스테이지 허용 + 들고 있는 타일 + 입력 가능 상태). */
+    fun canUseSunflower(): Boolean =
+        config.sunflowerEnabled && sunflowerCharges > 0 &&
+            (state == GameState.IDLE || state == GameState.TILE_SELECTED)
+
     /** 트레이 [slot] 타일을 고른다. 게임이 끝났으면 null. 같은 슬롯을 다시 고르면 선택 해제. */
     fun select(slot: Int): TileSelected? {
         require(slot in 0 until Rules.TRAY_SIZE) { "트레이 슬롯은 0..2 입니다: $slot" }
         if (state != GameState.IDLE && state != GameState.TILE_SELECTED) return null
-        val color = tray[slot] ?: error("빈 트레이 슬롯입니다: $slot")
+        val tile = tray.tile(slot) ?: error("빈 트레이 슬롯입니다: $slot")
         if (selectedSlot == slot) {
             selectedSlot = -1
             state = GameState.IDLE
@@ -161,7 +215,8 @@ class GameEngine(
         }
         selectedSlot = slot
         state = GameState.TILE_SELECTED
-        return TileSelected(slot, color, board.placeableCells(color).size)
+        val placeableCount = if (tile.isPrism) Board.SIZE else board.placeableCells(tile.color!!).size
+        return TileSelected(slot, tile.color, placeableCount, tile.kind)
     }
 
     /** 선택을 취소한다. */
@@ -172,33 +227,48 @@ class GameEngine(
         }
     }
 
-    /** 트레이 [slot] 을 고르고 바로 [coord] 에 놓는다. */
-    fun place(slot: Int, coord: HexCoord): MoveResult {
+    /**
+     * 트레이 [slot] 을 고르고 바로 [coord] 에 놓는다.
+     * 프리즘을 빈 칸에 놓을 때는 [chosenColor] 로 색을 정한다(없으면 [RejectReason.NEED_COLOR_CHOICE]).
+     */
+    fun place(slot: Int, coord: HexCoord, chosenColor: TileColor? = null): MoveResult {
         require(slot in 0 until Rules.TRAY_SIZE) { "트레이 슬롯은 0..2 입니다: $slot" }
         if (state != GameState.IDLE && state != GameState.TILE_SELECTED) {
             return MoveResult(false, RejectReason.STATE_NOT_PLAYABLE, state = state)
         }
         if (selectedSlot != slot) {
-            if (tray[slot] == null) return MoveResult(false, RejectReason.NO_TILE_SELECTED, state = state)
+            if (tray.tile(slot) == null) return MoveResult(false, RejectReason.NO_TILE_SELECTED, state = state)
             selectedSlot = slot
             state = GameState.TILE_SELECTED
         }
-        return place(coord)
+        return placeInternal(coord, chosenColor)
     }
 
     /** 선택한 타일을 [coord] 에 놓는다. */
-    fun place(coord: HexCoord): MoveResult {
+    fun place(coord: HexCoord, chosenColor: TileColor? = null): MoveResult {
         if (state != GameState.IDLE && state != GameState.TILE_SELECTED) {
             return MoveResult(false, RejectReason.STATE_NOT_PLAYABLE, state = state)
         }
         if (selectedSlot < 0) return MoveResult(false, RejectReason.NO_TILE_SELECTED, state = state)
+        return placeInternal(coord, chosenColor)
+    }
+
+    private fun placeInternal(coord: HexCoord, chosenColor: TileColor?): MoveResult {
         val slot = selectedSlot
-        val color = tray[slot] ?: return MoveResult(false, RejectReason.NO_TILE_SELECTED, state = state)
+        val tile = tray.tile(slot) ?: return MoveResult(false, RejectReason.NO_TILE_SELECTED, state = state)
         if (!board.contains(coord)) return MoveResult(false, RejectReason.OUT_OF_BOARD, state = state)
+
+        // 프리즘: 기존 스택 위에서는 그 색으로 자동, 빈 칸에서는 고른 색. 기본 타일: 자기 색 고정.
         val existing = board.colorAt(coord)
-        if (existing != null && existing != color) {
-            // 잘못된 칸: 타일 소모 없음, 선택 유지(v2.6 §5).
-            return MoveResult(false, RejectReason.COLOR_MISMATCH, state = state)
+        val color: TileColor = when {
+            tile.isPrism -> existing ?: chosenColor ?: return MoveResult(
+                false, RejectReason.NEED_COLOR_CHOICE, state = state,
+            )
+            existing != null && existing != tile.color -> {
+                // 잘못된 칸: 타일 소모 없음, 선택 유지(v2.6 §5).
+                return MoveResult(false, RejectReason.COLOR_MISMATCH, state = state)
+            }
+            else -> tile.color!!
         }
 
         // ---- 여기부터 실제 처리 ----
@@ -206,16 +276,94 @@ class GameEngine(
         selectedSlot = -1
         tray.consume(slot)
         movesUsed++
+        if (tile.isPrism) prismTilesPlaced++
 
         val events = ArrayList<GameEvent>()
-        events += TilePlaced(slot, color, coord)
+        events += TilePlaced(slot, color, coord, tile.kind)
 
         val idx = board.indexOf(coord)
         board.setCell(idx, color, board.countAt(idx) + 1)
         events += StackIncreased(coord, color, board.countAt(idx), 1, IncreaseSource.PLACEMENT)
+        if (tile.isPrism) events += SpecialTileActivated(coord, TileKind.PRISM.code.uppercase())
 
-        // 폭발·파문 연쇄
         val burst = BurstResolver.resolve(board, idx)
+        val outcome = applyBurst(burst, events)
+
+        // 사용한 슬롯 즉시 보충 (v2.6 §5 7단계)
+        tray.refill(slot, generator.drawTile(board.presentColors()))
+
+        // ② 클리어 확인 → ③ 실패 확인 → ④ 다음 행동
+        finishOrContinue(events, outcome, checkMoves = true)
+
+        return MoveResult(
+            accepted = true,
+            events = events,
+            explosionCount = burst.explosionCount,
+            colorExplosionCounts = burst.colorExplosionCounts,
+            scoreGained = outcome.burstScore,
+            state = state,
+            sealsBroken = burst.sealsBroken,
+            sunflowerEnergyGained = outcome.sunflowerEnergyGained,
+            sunflowersGained = outcome.sunflowersGained,
+        )
+    }
+
+    /**
+     * 태양꽃 타일 사용(v2.7 §2.2): [coord] 의 일반 스택을 즉시 폭발시킨다.
+     *
+     * - 들고 있는 태양꽃 타일 1개를 소모한다. 이동 횟수는 소모하지 않는다(무료 행동).
+     * - 봉인된 유리 칸은 직접 타깃이 될 수 없다(장애물에는 기본적으로 효과가 없다).
+     *   폭발 파문으로 다른 칸이 연쇄 폭발할 때 그 칸에 봉인이 있으면 일반 폭발과 같이 내구도가 줄어든다.
+     * - 터뜨린 결과가 2연쇄 이상이면 그 자체로 연쇄 폭발(목표·점수·태양꽃 에너지)로 인정된다.
+     */
+    fun useSunflower(coord: HexCoord): MoveResult {
+        if (state != GameState.IDLE && state != GameState.TILE_SELECTED) {
+            return MoveResult(false, RejectReason.STATE_NOT_PLAYABLE, state = state)
+        }
+        if (!config.sunflowerEnabled || sunflowerCharges <= 0) {
+            return MoveResult(false, RejectReason.NO_SUNFLOWER_CHARGE, state = state)
+        }
+        if (!board.contains(coord)) return MoveResult(false, RejectReason.OUT_OF_BOARD, state = state)
+        if (board.isEmpty(coord)) return MoveResult(false, RejectReason.NO_STACK, state = state)
+        if (board.isSealed(coord)) return MoveResult(false, RejectReason.SEALED_TARGET, state = state)
+
+        // ---- 여기부터 실제 처리 ----
+        state = GameState.RESOLVING
+        selectedSlot = -1
+        sunflowerCharges--
+        sunflowersUsed++
+
+        val events = ArrayList<GameEvent>()
+        events += SpecialTileActivated(coord, "SUNFLOWER")
+
+        val idx = board.indexOf(coord)
+        val burst = BurstResolver.resolveForced(board, idx, Rules.SUNFLOWER_REMOVE)
+        val outcome = applyBurst(burst, events)
+
+        finishOrContinue(events, outcome, checkMoves = false)
+
+        return MoveResult(
+            accepted = true,
+            events = events,
+            explosionCount = burst.explosionCount,
+            colorExplosionCounts = burst.colorExplosionCounts,
+            scoreGained = outcome.burstScore,
+            state = state,
+            sealsBroken = burst.sealsBroken,
+            sunflowerEnergyGained = outcome.sunflowerEnergyGained,
+            sunflowersGained = outcome.sunflowersGained,
+            usedSunflower = true,
+        )
+    }
+
+    private class BurstOutcome(
+        val burstScore: Int,
+        val sunflowerEnergyGained: Int,
+        val sunflowersGained: Int,
+    )
+
+    /** 폭발 묶음의 단계를 이벤트로 바꾸고 점수·목표·태양꽃 에너지·연쇄 집계를 갱신한다. */
+    private fun applyBurst(burst: BurstResolver.Burst, events: MutableList<GameEvent>): BurstOutcome {
         var burstScore = 0
         val explodedCoords = ArrayList<HexCoord>()
         for (step in burst.steps) {
@@ -241,14 +389,22 @@ class GameEngine(
                         burstSize = burst.explosionCount,
                     )
                 }
+
+                is BurstResolver.Step.SealDamaged -> events += ObstacleDamaged(step.coord, step.remainingHp)
+
+                is BurstResolver.Step.SealRemoved -> events += ObstacleRemoved(step.coord)
             }
         }
+
+        var energyGained = 0
+        var sunflowersGained = 0
 
         if (burst.explosionCount > 0) {
             score += burstScore
             totalExplosions += burst.explosionCount
             for ((c, n) in burst.colorExplosionCounts) colorExplosionMap[c.ordinal] += n
             if (burst.explosionCount > maxChain) maxChain = burst.explosionCount
+            sealsBroken += burst.sealsBroken
             if (burst.isChain) {
                 chainBursts++
                 events += ChainExploded(
@@ -257,31 +413,33 @@ class GameEngine(
                     scoreGained = burstScore,
                     chainBurstsSoFar = chainBursts,
                 )
+                // 태양꽃 에너지: 2연쇄 이상 폭발 1회로 +1, 3개가 모이면 태양꽃 타일 1개(v2.7 §2.2).
+                if (config.sunflowerEnabled) {
+                    energyGained = Rules.SUNFLOWER_ENERGY_PER_CHAIN
+                    sunflowerEnergy += energyGained
+                    while (sunflowerEnergy >= Rules.SUNFLOWER_CHARGE_COST &&
+                        sunflowerCharges < Rules.SUNFLOWER_MAX_CHARGES
+                    ) {
+                        sunflowerEnergy -= Rules.SUNFLOWER_CHARGE_COST
+                        sunflowerCharges++
+                        sunflowersGained++
+                    }
+                }
             }
         }
+        return BurstOutcome(burstScore, energyGained, sunflowersGained)
+    }
 
-        // 사용한 슬롯 즉시 보충 (v2.6 §5 7단계)
-        tray.refill(slot, generator.draw(board.presentColors()))
-
-        // ② 클리어 확인 → ③ 실패 확인 → ④ 다음 행동
+    private fun finishOrContinue(events: MutableList<GameEvent>, outcome: BurstOutcome, checkMoves: Boolean) {
         if (isGoalSatisfied()) {
             finishCleared(events)
-        } else if (movesRemaining == 0) {
+        } else if (checkMoves && movesRemaining == 0) {
             finishFailed(FailReason.MOVES_EXHAUSTED, events)
         } else if (board.isFull() && tray.allBlocked(board)) {
             finishFailed(FailReason.BOARD_BLOCKED, events)
         } else {
             state = GameState.IDLE
         }
-
-        return MoveResult(
-            accepted = true,
-            events = events,
-            explosionCount = burst.explosionCount,
-            colorExplosionCounts = burst.colorExplosionCounts,
-            scoreGained = burstScore,
-            state = state,
-        )
     }
 
     private fun finishCleared(events: MutableList<GameEvent>) {

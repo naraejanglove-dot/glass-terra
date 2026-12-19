@@ -67,6 +67,39 @@ data class ChainBannerFx(
     val durationMs: Long,
 )
 
+/** 폭발 충격파 링: 폭발한 칸에서 바깥으로 퍼지는 빛의 고리 (v2.2 반투명 유리 굴절광). */
+data class RingFx(
+    val cellIndex: Int,
+    val color: TileColor?,
+    val startMs: Long,
+    val durationMs: Long,
+    /** 1 = 일반 폭발, 2 이상 = 연쇄 강조 */
+    val strength: Int = 1,
+)
+
+/** 봉인된 유리 연출: 첫 폭발은 금이 가고([broken] = false), 두 번째에 빛으로 흩어지며 해제된다. */
+data class SealFx(
+    val cellIndex: Int,
+    val startMs: Long,
+    val broken: Boolean,
+    val hpAfter: Int,
+)
+
+/** 태양꽃 발동 꽃잎·빛 기둥 연출. */
+data class SunflowerFx(
+    val cellIndex: Int,
+    val startMs: Long,
+    val durationMs: Long = 520L,
+)
+
+/** 프리즘 타일이 색으로 물드는 무지갯빛 연출. */
+data class PrismFx(
+    val cellIndex: Int,
+    val color: TileColor,
+    val startMs: Long,
+    val durationMs: Long = 460L,
+)
+
 /** 연쇄 시 화면 전체가 짧게 번쩍이는 빛. */
 data class FlashFx(val startMs: Long, val durationMs: Long = 260L)
 
@@ -80,6 +113,8 @@ sealed interface StageResult {
         val previousBest: Int,
         val newBest: Boolean,
         val firstClear: Boolean,
+        /** 이 클리어로 온실 복원 단계가 올라갔으면 새 단계, 아니면 -1. */
+        val restoredStep: Int = -1,
     ) : StageResult
 
     data class Failed(
@@ -95,45 +130,132 @@ fun spawnExplosionParticles(
     color: TileColor,
     bornMs: Long,
     rnd: java.util.Random,
+    order: Int = 1,
 ) {
     val (ux0, uy0) = coord.toPixel()
     val ux = ux0.toFloat()
     val uy = uy0.toFloat()
     val twoPi = (Math.PI * 2.0).toFloat()
-    // 유리 파편 10개: 사방으로 튀어 오르며 회전한다.
-    for (i in 0 until 10) {
-        val ang = (i / 10f) * twoPi + (rnd.nextFloat() - 0.5f) * 0.55f
-        val speed = 1.55f + rnd.nextFloat() * 1.55f
+    val boost = when {
+        order >= 4 -> 1.35f
+        order == 3 -> 1.22f
+        order == 2 -> 1.12f
+        else -> 1f
+    }
+    // 유리 파편 12개: 사방으로 튀어 오르며 회전한다. 연쇄가 오를수록 속도·크기가 커진다.
+    val shardCount = if (order >= 2) 14 else 12
+    for (i in 0 until shardCount) {
+        val ang = (i / shardCount.toFloat()) * twoPi + (rnd.nextFloat() - 0.5f) * 0.55f
+        val speed = (1.55f + rnd.nextFloat() * 1.55f) * boost
         out += ParticleFx(
             x0 = ux,
             y0 = uy,
             vx = kotlin.math.cos(ang) * speed * 0.82f,
-            vy = kotlin.math.sin(ang) * speed * 0.82f - 0.85f,
-            size = 0.062f + rnd.nextFloat() * 0.055f,
+            vy = kotlin.math.sin(ang) * speed * 0.82f - 0.85f * boost,
+            size = (0.058f + rnd.nextFloat() * 0.055f) * boost,
             rot = rnd.nextFloat() * 360f,
             vr = (rnd.nextFloat() - 0.5f) * 760f,
             color = color,
             kind = 0,
             bornMs = bornMs,
-            lifeMs = 290L + rnd.nextInt(70),
+            lifeMs = (300L + rnd.nextInt(80)) + (order - 1).coerceAtMost(3) * 30L,
         )
     }
-    // 빛 입자 8개: 더 가볍고 오래 반짝인다.
-    for (i in 0 until 8) {
+    // 빛 입자 10개: 더 가볍고 오래 반짝인다.
+    val sparkCount = if (order >= 2) 12 else 10
+    for (i in 0 until sparkCount) {
         val ang = rnd.nextFloat() * twoPi
-        val speed = 0.35f + rnd.nextFloat() * 1.15f
+        val speed = (0.35f + rnd.nextFloat() * 1.15f) * boost
         out += ParticleFx(
             x0 = ux + (rnd.nextFloat() - 0.5f) * 0.30f,
             y0 = uy + (rnd.nextFloat() - 0.5f) * 0.30f,
             vx = kotlin.math.cos(ang) * speed,
-            vy = kotlin.math.sin(ang) * speed - 0.55f,
+            vy = kotlin.math.sin(ang) * speed - 0.55f * boost,
             size = 0.024f + rnd.nextFloat() * 0.032f,
             rot = 0f,
             vr = 0f,
             color = color,
             kind = 1,
             bornMs = bornMs,
-            lifeMs = 250L + rnd.nextInt(130),
+            lifeMs = 270L + rnd.nextInt(140),
+        )
+    }
+}
+
+/** 태양꽃 발동 꽃잎 파티클(따뜻한 금빛 꽃잎과 빛가루, v2.9 §5.2). */
+fun spawnSunflowerPetals(
+    out: MutableList<ParticleFx>,
+    coord: HexCoord,
+    bornMs: Long,
+    rnd: java.util.Random,
+) {
+    val (ux0, uy0) = coord.toPixel()
+    val ux = ux0.toFloat()
+    val uy = uy0.toFloat()
+    val twoPi = (Math.PI * 2.0).toFloat()
+    for (i in 0 until 14) {
+        val ang = (i / 14f) * twoPi + (rnd.nextFloat() - 0.5f) * 0.3f
+        val speed = 0.75f + rnd.nextFloat() * 0.95f
+        out += ParticleFx(
+            x0 = ux,
+            y0 = uy,
+            vx = kotlin.math.cos(ang) * speed,
+            vy = kotlin.math.sin(ang) * speed * 0.8f - 0.35f,
+            size = 0.085f + rnd.nextFloat() * 0.05f,
+            rot = rnd.nextFloat() * 360f,
+            vr = (rnd.nextFloat() - 0.5f) * 420f,
+            color = TileColor.GOLD,
+            kind = 2, // 꽃잎
+            bornMs = bornMs,
+            lifeMs = 520L + rnd.nextInt(160),
+        )
+    }
+    for (i in 0 until 8) {
+        val ang = rnd.nextFloat() * twoPi
+        val speed = 0.3f + rnd.nextFloat() * 0.7f
+        out += ParticleFx(
+            x0 = ux + (rnd.nextFloat() - 0.5f) * 0.35f,
+            y0 = uy + (rnd.nextFloat() - 0.5f) * 0.35f,
+            vx = kotlin.math.cos(ang) * speed,
+            vy = kotlin.math.sin(ang) * speed - 0.8f,
+            size = 0.03f + rnd.nextFloat() * 0.03f,
+            rot = 0f,
+            vr = 0f,
+            color = TileColor.GOLD,
+            kind = 1,
+            bornMs = bornMs + 40,
+            lifeMs = 420L + rnd.nextInt(160),
+        )
+    }
+}
+
+/** 프리즘 타일이 색으로 물들 때 퍼지는 무지갯빛 반짝임(v2.9 §5.1). */
+fun spawnPrismSparkles(
+    out: MutableList<ParticleFx>,
+    coord: HexCoord,
+    color: TileColor,
+    bornMs: Long,
+    rnd: java.util.Random,
+) {
+    val (ux0, uy0) = coord.toPixel()
+    val ux = ux0.toFloat()
+    val uy = uy0.toFloat()
+    val twoPi = (Math.PI * 2.0).toFloat()
+    for (i in 0 until 12) {
+        val ang = (i / 12f) * twoPi + (rnd.nextFloat() - 0.5f) * 0.4f
+        val speed = 0.45f + rnd.nextFloat() * 0.75f
+        out += ParticleFx(
+            x0 = ux,
+            y0 = uy,
+            vx = kotlin.math.cos(ang) * speed,
+            vy = kotlin.math.sin(ang) * speed - 0.35f,
+            size = 0.028f + rnd.nextFloat() * 0.03f,
+            rot = rnd.nextFloat() * 360f,
+            vr = (rnd.nextFloat() - 0.5f) * 300f,
+            color = if (i % 3 == 0) TileColor.GOLD else color,
+            kind = 3, // 프리즘 반짝임
+            bornMs = bornMs + (rnd.nextInt(70)).toLong(),
+            lifeMs = 420L + rnd.nextInt(180),
         )
     }
 }

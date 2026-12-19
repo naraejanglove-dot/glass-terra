@@ -11,6 +11,12 @@ data class GameRecord(
     val totalExplosions: Int,
     val chainBursts: Int,
     val maxChain: Int,
+    /** 봉인된 유리 해제 수 (Phase 2). */
+    val sealsBroken: Int = 0,
+    /** 태양꽃 타일 사용 횟수 (Phase 2). */
+    val sunflowersUsed: Int = 0,
+    /** 프리즘 타일 배치 횟수 (Phase 2). */
+    val prismPlaced: Int = 0,
 ) {
     enum class Outcome { CLEARED, FAILED_MOVES, FAILED_BLOCKED, STUCK }
 }
@@ -32,6 +38,12 @@ data class StageStats(
     val clearedFinalScores: List<Int>,
     val star2Score: Int,
     val star3Score: Int,
+    /** 판당 봉인 해제 수 (전체 판 기준). */
+    val sealsBrokenTotal: Long = 0,
+    /** 판당 태양꽃 사용 수 (전체 판 기준). */
+    val sunflowersUsedTotal: Long = 0,
+    /** 판당 프리즘 배치 수 (전체 판 기준). */
+    val prismPlacedTotal: Long = 0,
 ) {
     val clearRate: Double get() = clears.toDouble() / games
     val blockRate: Double get() = blockedFails.toDouble() / games
@@ -40,6 +52,9 @@ data class StageStats(
     val avgMovesCleared: Double get() = if (clears == 0) 0.0 else clearedMovesUsed.toDouble() / clears
     val avgMovesAll: Double get() = totalMovesUsed.toDouble() / games
     val avgChainBursts: Double get() = chainBurstsTotal.toDouble() / games
+    val avgSealsBroken: Double get() = sealsBrokenTotal.toDouble() / games
+    val avgSunflowersUsed: Double get() = sunflowersUsedTotal.toDouble() / games
+    val avgPrismPlaced: Double get() = prismPlacedTotal.toDouble() / games
 
     /** 클리어한 판 중 별 2개 이상을 받은 비율. */
     val twoStarRateAmongClears: Double
@@ -58,7 +73,7 @@ data class StageStats(
 }
 
 /**
- * 스테이지 1~10 자동 플레이 시뮬레이터 (규칙 v1 14장).
+ * 스테이지 1~15 자동 플레이 시뮬레이터 (규칙 v1 15장 + Phase 2).
  *
  * 각 판은 시드가 고정된 새 [GameEngine] 에서 [HeuristicPlayer] 가 합법 수를 골라 끝까지 둔다.
  */
@@ -79,9 +94,14 @@ object Simulator {
     ): GameRecord {
         val engine = GameEngine(config, seed, firstClear = false)
         var guard = 0
-        while (engine.state != GameState.CLEARED && engine.state != GameState.FAILED && guard++ <= config.moves + 2) {
+        val maxSteps = config.moves * 2 + 24
+        while (engine.state != GameState.CLEARED && engine.state != GameState.FAILED && guard++ <= maxSteps) {
             val choice = player.chooseMove(engine) ?: break
-            val result = engine.place(choice.slot, choice.coord)
+            val result = if (choice.useSunflower) {
+                engine.useSunflower(choice.coord)
+            } else {
+                engine.place(choice.slot, choice.coord, choice.chosenColor)
+            }
             check(result.accepted) { "휴리스틱이 고른 수가 거부되었습니다: ${result.rejection}" }
         }
         val outcome = when {
@@ -101,6 +121,9 @@ object Simulator {
             totalExplosions = engine.totalExplosions,
             chainBursts = engine.chainBursts,
             maxChain = engine.maxChain,
+            sealsBroken = engine.sealsBroken,
+            sunflowersUsed = engine.sunflowersUsed,
+            prismPlaced = engine.prismTilesPlaced,
         )
     }
 
@@ -119,6 +142,9 @@ object Simulator {
         var withChain = 0
         var chainBursts = 0L
         var maxChain = 0
+        var sealsBroken = 0L
+        var sunflowersUsed = 0L
+        var prismPlaced = 0L
         val scores = ArrayList<Int>()
         for (i in 0 until games) {
             val rec = playOne(config, seedFor(baseSeed, config.stage, i), player)
@@ -126,6 +152,9 @@ object Simulator {
             if (rec.chainBursts > 0) withChain++
             chainBursts += rec.chainBursts
             if (rec.maxChain > maxChain) maxChain = rec.maxChain
+            sealsBroken += rec.sealsBroken
+            sunflowersUsed += rec.sunflowersUsed
+            prismPlaced += rec.prismPlaced
             when (rec.outcome) {
                 GameRecord.Outcome.CLEARED -> {
                     clears++
@@ -153,6 +182,9 @@ object Simulator {
             clearedFinalScores = scores,
             star2Score = config.star2Score,
             star3Score = config.star3Score,
+            sealsBrokenTotal = sealsBroken,
+            sunflowersUsedTotal = sunflowersUsed,
+            prismPlacedTotal = prismPlaced,
         )
     }
 
@@ -163,11 +195,18 @@ object Simulator {
         player: HeuristicPlayer = HeuristicPlayer(),
     ): List<StageStats> = stages.map { runStage(it, games, baseSeed, player) }
 
-    /** 목표 커브(클리어율) 구간. */
+    /**
+     * 목표 커브(클리어율) 구간.
+     * 1~4: 95%+ · 5~8: 80~90% · 9~10: 65~80%
+     * 11(프리즘 입문): 80~92% · 12(태양꽃 입문): 70~92% · 13~15(봉인·종합): 65~85%.
+     */
     fun targetBand(stage: Int): ClosedFloatingPointRange<Double> = when (stage) {
         in 1..4 -> 0.95..1.0
         in 5..8 -> 0.80..0.90
-        else -> 0.65..0.80
+        in 9..10 -> 0.65..0.80
+        11 -> 0.80..0.92
+        12 -> 0.70..0.92
+        else -> 0.65..0.85
     }
 
     /** 클리어율이 목표 구간 안인가. */
@@ -191,6 +230,17 @@ object Simulator {
             append("%.2f | ".format(s.avgChainBursts))
             append("${s.maxChainObserved} | ")
             append("${pct(s.twoStarRateAmongClears)} / ${pct(s.threeStarRateAmongClears)} |")
+            appendLine()
+        }
+    }
+
+    /** Phase 2 기믹(프리즘·태양꽃·봉인) 사용 지표 표. */
+    fun phase2Table(stats: List<StageStats>): String = buildString {
+        appendLine("| 스테이지 | 프리즘 배치(판당) | 태양꽃 사용(판당) | 봉인 해제(판당) |")
+        appendLine("|---|---:|---:|---:|")
+        for (s in stats) {
+            if (s.stage < 11) continue
+            append("| ${s.stage} | ${"%.2f".format(s.avgPrismPlaced)} | ${"%.2f".format(s.avgSunflowersUsed)} | ${"%.2f".format(s.avgSealsBroken)} |")
             appendLine()
         }
     }

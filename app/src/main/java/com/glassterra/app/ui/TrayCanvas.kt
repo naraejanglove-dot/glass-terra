@@ -1,7 +1,8 @@
 package com.glassterra.app.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -13,6 +14,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import com.glassterra.app.game.FrameClock
 import com.glassterra.app.game.GameSession
@@ -22,21 +25,65 @@ import kotlin.math.sin
 
 /**
  * 하단 3슬롯 트레이 Canvas.
- * 선택한 슬롯은 위로 떠오르며 글로우 링이 생기고, 놓을 칸이 없는 타일을 누르면 흔들린다.
+ *
+ * - 탭: 슬롯 선택(기존 방식). 놓을 칸이 없는 타일을 누르면 흔들린다.
+ * - 드래그: 타일을 손가락으로 집어 보드 위로 끌어다 놓는다(드래그 상태·좌표 변환은 GameScreen 담당).
+ * - 프리즘 타일은 무지갯빛 프리즘 보석으로, 기본 타일은 색 유리 보석으로 그린다.
  */
 @Composable
 fun TrayCanvas(
     session: GameSession,
     clock: FrameClock,
     modifier: Modifier = Modifier,
+    drag: DragState? = null,
+    onDragStart: (slot: Int, localX: Float, localY: Float) -> Unit = { _, _, _ -> },
+    onDragMove: (localX: Float, localY: Float) -> Unit = { _, _ -> },
+    onDragEnd: () -> Unit = {},
+    onDragCancel: () -> Unit = {},
+    onLocated: (LayoutCoordinates) -> Unit = {},
 ) {
     Canvas(
         modifier = modifier
+            .onGloballyPositioned { onLocated(it) }
             .clipToBounds()
-            .pointerInput(session) {
-                detectTapGestures { off ->
-                    val slot = (off.x / (size.width / 3f)).toInt().coerceIn(0, 2)
-                    session.onTrayTap(slot)
+            .pointerInput(session, drag) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val width = size.width.toFloat()
+                    val slot = (down.position.x / (width / 3f)).toInt().coerceIn(0, 2)
+                    val tile = session.tray.getOrNull(slot)
+                    val canDrag = drag != null && tile != null && session.canDragTile(slot)
+                    val slop = viewConfiguration.touchSlop
+                    var started = false
+                    var blockedDrag = false
+                    var finished = false
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) {
+                            finished = true
+                            if (started) onDragEnd() else session.onTrayTap(slot) // 탭 또는 끌 수 없는 타일을 끌다 놓음
+                            change.consume()
+                            break
+                        }
+                        val d = change.position - down.position
+                        if (!started && d.getDistance() > slop) {
+                            if (canDrag) {
+                                started = true
+                                onDragStart(slot, change.position.x, change.position.y)
+                            } else {
+                                blockedDrag = true
+                            }
+                        }
+                        if (started) {
+                            onDragMove(change.position.x, change.position.y)
+                            change.consume()
+                        } else if (blockedDrag) {
+                            change.consume()
+                        }
+                    }
+                    // 포인터 취소 등으로 이벤트가 끊겼으면 드래그 상태를 정리한다.
+                    if (started && !finished) onDragCancel()
                 }
             },
     ) {
@@ -47,17 +94,35 @@ fun TrayCanvas(
         val ambient = now / 1000f
         val twoPi = (Math.PI * 2.0).toFloat()
 
-        // ---- 유리 독(패널) ----
+        // ---- 유리 독(패널): 반투명 유리 + 금속 테두리 + 안쪽 빛 ----
         val pad = 3.dp.toPx()
         val corner = CornerRadius(h * 0.24f)
         drawRoundRect(
-            brush = Brush.verticalGradient(listOf(Color(0xFF113943), Color(0xFF071C22))),
+            brush = Brush.verticalGradient(listOf(Color(0xE614414C), Color(0xE60B2C35), Color(0xE605181E))),
+            topLeft = Offset(pad, pad),
+            size = Size(w - pad * 2, h - pad * 2),
+            cornerRadius = corner,
+        )
+        // 안쪽 은은한 빛무리
+        drawRoundRect(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0x2234D8C8), Color.Transparent),
+                center = Offset(w * 0.5f, h * 0.1f),
+                radius = w * 0.6f,
+            ),
             topLeft = Offset(pad, pad),
             size = Size(w - pad * 2, h - pad * 2),
             cornerRadius = corner,
         )
         drawRoundRect(
-            color = Color(0xFF52E0D4).copy(alpha = 0.30f),
+            color = Color(0xFF021014).copy(alpha = 0.85f),
+            topLeft = Offset(pad, pad),
+            size = Size(w - pad * 2, h - pad * 2),
+            cornerRadius = corner,
+            style = Stroke(width = 2.2.dp.toPx()),
+        )
+        drawRoundRect(
+            brush = Brush.verticalGradient(listOf(Color(0xFF9BF4EA).copy(alpha = 0.55f), Color(0xFF2E8E96).copy(alpha = 0.30f))),
             topLeft = Offset(pad, pad),
             size = Size(w - pad * 2, h - pad * 2),
             cornerRadius = corner,
@@ -65,7 +130,7 @@ fun TrayCanvas(
         )
         // 상단 유리 하이라이트
         drawLine(
-            color = Color.White.copy(alpha = 0.08f),
+            color = Color.White.copy(alpha = 0.14f),
             start = Offset(pad + corner.x, pad + 2.dp.toPx()),
             end = Offset(w - pad - corner.x, pad + 2.dp.toPx()),
             strokeWidth = 1.5.dp.toPx(),
@@ -75,6 +140,7 @@ fun TrayCanvas(
         val r = min(slotW * 0.275f, h * 0.33f)
         val selected = session.selectedSlot
         val shake = session.trayShake
+        val draggingSlot = drag?.takeIf { it.active }?.slot ?: -1
 
         for (slot in 0 until 3) {
             val cx = slotW * (slot + 0.5f)
@@ -89,19 +155,25 @@ fun TrayCanvas(
             }
 
             val isSel = selected == slot
-            val color = session.tray.getOrNull(slot)
+            val tile = session.tray.getOrNull(slot)
+            val isDragged = draggingSlot == slot
 
             translate(left = dx, top = 0f) {
-                // 빈 슬롯 패드
+                // 빈 슬롯 패드 (오목한 유리 홈)
                 val padCenter = Offset(cx, cy)
-                drawPath(hexPath(padCenter, r * 0.95f), color = Color(0xFF03141A).copy(alpha = 0.80f))
+                drawPath(padCenter.let { hexPath(it, r * 0.95f) }, color = Color(0xFF03141A).copy(alpha = 0.85f))
                 drawPath(
                     path = hexPath(padCenter, r * 0.95f),
-                    color = if (isSel) GT.Accent.copy(alpha = 0.75f) else Color(0xFF4ADBD0).copy(alpha = 0.24f),
+                    color = Color(0xFF9BF4EA).copy(alpha = 0.10f),
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+                drawPath(
+                    path = hexPath(padCenter, r * 0.95f),
+                    color = if (isSel) GT.Accent.copy(alpha = 0.75f) else Color(0xFF4ADBD0).copy(alpha = 0.26f),
                     style = Stroke(width = (if (isSel) 2.2.dp else 1.2.dp).toPx()),
                 )
 
-                if (color != null) {
+                if (tile != null && !isDragged) {
                     // 보충 직후 살짝 튀어나오는 팝
                     var scale = 1f
                     val popStart = session.trayPops[slot]
@@ -111,24 +183,47 @@ fun TrayCanvas(
                     }
                     val lift = if (isSel) h * 0.085f + sin(ambient * 6f) * h * 0.012f else 0f
                     val pulse = 0.5f + 0.5f * sin(ambient * 5f)
+                    val center = Offset(cx, cy - lift)
+                    val glow = if (isSel) 0.45f + 0.45f * pulse else 0.12f
 
                     if (isSel) {
-                        val pal = color.palette()
+                        val pal = tile.color?.palette()
+                        val ringCol = pal?.glow ?: Color(0xFFFFF3C8)
                         drawPath(
-                            path = hexPath(Offset(cx, cy - lift), r * 1.06f),
-                            color = pal.glow.copy(alpha = 0.22f + 0.18f * pulse),
+                            path = hexPath(center, r * 1.06f),
+                            color = ringCol.copy(alpha = 0.22f + 0.18f * pulse),
                             style = Stroke(width = 4.5.dp.toPx()),
                         )
                     }
-                    drawGem(
-                        center = Offset(cx, cy - lift),
-                        r = r * (if (isSel) 1.04f else 0.96f),
-                        color = color,
-                        count = 1,
-                        scale = scale,
-                        alpha = if (isSel) 1f else 0.94f,
-                        showCount = false,
-                        glow = if (isSel) 0.45f + 0.45f * pulse else 0f,
+                    if (tile.isPrism) {
+                        drawPrismGem(
+                            center = center,
+                            r = r * (if (isSel) 1.04f else 0.96f),
+                            scale = scale,
+                            alpha = if (isSel) 1f else 0.96f,
+                            glow = glow,
+                            ambient = ambient,
+                        )
+                    } else {
+                        drawGem(
+                            center = center,
+                            r = r * (if (isSel) 1.04f else 0.96f),
+                            color = tile.color!!,
+                            count = 1,
+                            scale = scale,
+                            alpha = if (isSel) 1f else 0.94f,
+                            showCount = false,
+                            glow = glow,
+                            ambient = ambient,
+                        )
+                    }
+                } else if (isDragged) {
+                    // 집어 올린 슬롯은 비어 보이고 점선 같은 빛 테두리만 남는다
+                    val pulse = 0.5f + 0.5f * sin(ambient * 7f)
+                    drawPath(
+                        path = hexPath(padCenter, r * 0.95f),
+                        color = GT.Accent.copy(alpha = 0.28f + 0.20f * pulse),
+                        style = Stroke(width = 1.8.dp.toPx()),
                     )
                 }
 

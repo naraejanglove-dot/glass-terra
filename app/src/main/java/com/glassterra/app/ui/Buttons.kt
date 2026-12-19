@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-enum class IconKind { BACK, SOUND_ON, SOUND_OFF, VIBE_ON, VIBE_OFF, RESTART }
+enum class IconKind { BACK, SOUND_ON, SOUND_OFF, MUSIC_ON, MUSIC_OFF, VIBE_ON, VIBE_OFF, RESTART }
 
 /** 상단 바·팝업에 쓰는 작은 유리 버튼(아이콘은 직접 그린다). */
 @Composable
@@ -155,6 +155,27 @@ fun GlassIconButton(
                     }
                 }
 
+                IconKind.MUSIC_ON, IconKind.MUSIC_OFF -> {
+                    val on = icon == IconKind.MUSIC_ON
+                    val a = if (on) 1f else 0.5f
+                    // 여덟 번째 음표: 기둥 두 개 + 깃발 + 음표 머리 두 개
+                    drawLine(tint.copy(alpha = a), p(0.38f, 0.22f), p(0.38f, 0.70f), strokeWidth = w * 0.10f, cap = StrokeCap.Round)
+                    drawLine(tint.copy(alpha = a), p(0.78f, 0.14f), p(0.78f, 0.62f), strokeWidth = w * 0.10f, cap = StrokeCap.Round)
+                    drawLine(tint.copy(alpha = a), p(0.38f, 0.22f), p(0.78f, 0.14f), strokeWidth = w * 0.11f, cap = StrokeCap.Round)
+                    drawLine(tint.copy(alpha = a), p(0.38f, 0.34f), p(0.78f, 0.26f), strokeWidth = w * 0.08f, cap = StrokeCap.Round)
+                    drawOval(tint.copy(alpha = a), topLeft = p(0.14f, 0.60f), size = Size(0.32f * w, 0.24f * h))
+                    drawOval(tint.copy(alpha = a), topLeft = p(0.54f, 0.52f), size = Size(0.32f * w, 0.24f * h))
+                    if (!on) {
+                        drawLine(
+                            color = GT.Warning,
+                            start = p(0.16f, 0.18f),
+                            end = p(0.86f, 0.84f),
+                            strokeWidth = w * 0.13f,
+                            cap = StrokeCap.Round,
+                        )
+                    }
+                }
+
                 IconKind.RESTART -> {
                     drawArc(
                         color = tint,
@@ -257,5 +278,52 @@ fun StatPill(text: String, color: Color, modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         Text(text, color = color, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** 홈 화면용 사운드 토글 3종(배경음악·효과음·햅틱). 게임 화면 상단 바와 같은 아이콘을 쓴다. */
+@Composable
+fun SoundToggles(
+    bgmOn: Boolean,
+    sfxOn: Boolean,
+    hapticsOn: Boolean,
+    onToggleBgm: () -> Unit,
+    onToggleSfx: () -> Unit,
+    onToggleHaptics: () -> Unit,
+    onClickSound: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    androidx.compose.foundation.layout.Row(
+        modifier = modifier,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(5.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        GlassIconButton(
+            icon = if (bgmOn) IconKind.MUSIC_ON else IconKind.MUSIC_OFF,
+            size = 32.dp,
+            highlighted = bgmOn,
+            onClick = {
+                onClickSound()
+                onToggleBgm()
+            },
+        )
+        GlassIconButton(
+            icon = if (sfxOn) IconKind.SOUND_ON else IconKind.SOUND_OFF,
+            size = 32.dp,
+            highlighted = sfxOn,
+            onClick = {
+                onClickSound()
+                onToggleSfx()
+            },
+        )
+        GlassIconButton(
+            icon = if (hapticsOn) IconKind.VIBE_ON else IconKind.VIBE_OFF,
+            size = 32.dp,
+            highlighted = hapticsOn,
+            onClick = {
+                onClickSound()
+                onToggleHaptics()
+            },
+        )
     }
 }

@@ -24,12 +24,13 @@ class SimulatorTest {
         val stages = StageCatalog.loadDefault()
         val stats = Simulator.runAll(stages, games = GAMES_PER_STAGE, baseSeed = BASE_SEED)
 
-        println("=== GLASS TERRA 규칙 v1 시뮬레이션 (스테이지당 ${GAMES_PER_STAGE}판, 기본 시드 $BASE_SEED) ===")
+        println("=== GLASS TERRA 시뮬레이션 (스테이지당 ${GAMES_PER_STAGE}판, 기본 시드 $BASE_SEED) ===")
         println(Simulator.markdownTable(stats))
         println(Simulator.scoreDistributionReport(stats))
+        println(Simulator.phase2Table(stats))
 
-        assertEquals(10, stats.size)
-        assertEquals(10_000, stats.sumOf { it.games })
+        assertEquals(StageCatalog.STAGE_COUNT, stats.size)
+        assertEquals(StageCatalog.STAGE_COUNT * GAMES_PER_STAGE, stats.sumOf { it.games })
 
         for (s in stats) {
             val config = stages.first { it.stage == s.stage }
@@ -60,6 +61,16 @@ class SimulatorTest {
         // 실패는 주로 이동 소진이며, 합리적 플레이에서 보드 막힘은 일어나지 않는다(규칙 테스트는 GameEngineTest).
         for (s in stats.drop(4)) assertTrue("스테이지 ${s.stage}: 이동 소진 실패가 있어야 한다", s.movesFails > 0)
         assertEquals(0, stats.sumOf { it.blockedFails })
+
+        // Phase 2 기믹 지표: 11 은 프리즘을 실제로 쓰고, 12·14·15 는 태양꽃을 쓰며, 13~15 는 봉인을 깬다.
+        val byStage = stats.associateBy { it.stage }
+        assertTrue("스테이지 11: 프리즘 배치", byStage.getValue(11).avgPrismPlaced > 0.5)
+        for (stage in listOf(12, 14, 15)) {
+            assertTrue("스테이지 $stage: 태양꽃 사용", byStage.getValue(stage).avgSunflowersUsed > 0.1)
+        }
+        for (stage in listOf(13, 14, 15)) {
+            assertTrue("스테이지 $stage: 봉인 해제", byStage.getValue(stage).avgSealsBroken >= 0.9)
+        }
     }
 
     @Test

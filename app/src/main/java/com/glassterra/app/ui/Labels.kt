@@ -11,6 +11,7 @@ fun goalShortName(goal: Goal): String = when (goal.type) {
     GoalType.CHAIN_BURSTS -> "연쇄 폭발"
     GoalType.MAX_CHAIN -> "최대 연쇄"
     GoalType.SCORE -> "점수"
+    GoalType.SEAL_BREAKS -> "봉인 해제"
 }
 
 /** 스테이지 카드에 쓰는 한 줄 요약. */
@@ -20,6 +21,7 @@ fun goalSummary(goal: Goal): String = when (goal.type) {
     GoalType.CHAIN_BURSTS -> "연쇄 폭발 ${goal.target}회"
     GoalType.MAX_CHAIN -> "최대 연쇄 ${goal.target}"
     GoalType.SCORE -> "점수 ${goal.target}"
+    GoalType.SEAL_BREAKS -> "봉인 해제 ${goal.target}개"
 }
 
 /** 목표 칩 전체 문구: "총 폭발 2/3". */

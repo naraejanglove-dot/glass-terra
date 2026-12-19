@@ -104,7 +104,8 @@ private fun ClearContent(
     onExit: () -> Unit,
 ) {
     val data = r.data
-    val hasNext = data.stage < 10
+    val stageTotal = session.stages.size
+    val hasNext = data.stage < stageTotal
 
     // 별이 하나씩 터질 때 반짝임 소리
     LaunchedEffect(shownAt) {
@@ -123,7 +124,11 @@ private fun ClearContent(
     )
     Spacer(Modifier.height(2.dp))
     Text(
-        text = if (data.stage == 10) "첫 번째 온실 복원!" else "클리어!",
+        text = when (data.stage) {
+            10 -> "첫 번째 챕터 완료!"
+            stageTotal -> "햇살 온실 완성!"
+            else -> "클리어!"
+        },
         color = GT.Text,
         fontSize = 25.sp,
         fontWeight = FontWeight.Black,
@@ -176,10 +181,29 @@ private fun ClearContent(
             fontSize = 10.sp,
         )
     }
+    if (r.restoredStep >= 1) {
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "햇살 온실 복원 ${r.restoredStep}단계 달성! 보너스 물방울 +${com.glassterra.app.meta.Garden.RESTORE_REWARD_DROPLETS}",
+            color = GT.GoldLight,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+        )
+    }
     if (data.stage == 10) {
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "챕터 1의 모든 퍼즐을 풀었어요. 온실에 빛이 돌아왔습니다.",
+            text = "챕터 1을 완주했어요. 이제 프리즘·태양꽃·봉인된 유리의 챕터 2가 열립니다.",
+            color = GT.Accent,
+            fontSize = 11.sp,
+            textAlign = TextAlign.Center,
+        )
+    }
+    if (data.stage == stageTotal) {
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "모든 퍼즐을 풀어 햇살 온실에 빛이 가득 돌아왔어요. 온실에서 식물을 키워 도감을 완성해 보세요!",
             color = GT.Accent,
             fontSize = 11.sp,
             textAlign = TextAlign.Center,

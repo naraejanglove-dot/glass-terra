@@ -1,11 +1,16 @@
 package com.glassterra.core
 
 /**
- * `stages.json` 을 읽어 스테이지 1~10 설정을 검증·제공한다.
+ * `stages.json` 을 읽어 스테이지 1~15 설정을 검증·제공한다.
+ *
+ * 1~10 은 규칙 v1(기본 규칙만), 11~15 는 Phase 2(v2.7 프리즘·태양꽃·봉인된 유리) 스테이지다.
  */
 object StageCatalog {
 
     const val RESOURCE_PATH = "/stages.json"
+
+    /** 이 빌드의 스테이지 수 (1~15). */
+    const val STAGE_COUNT = 15
 
     /** 클래스패스의 stages.json 을 읽는다. */
     fun loadDefault(): List<StageConfig> {
@@ -15,7 +20,7 @@ object StageCatalog {
         return parse(text)
     }
 
-    /** stages.json 텍스트를 파싱하고 규칙 v1 제약을 검증한다. */
+    /** stages.json 텍스트를 파싱하고 규칙 v1 + Phase 2 제약을 검증한다. */
     fun parse(jsonText: String): List<StageConfig> {
         val root = MiniJson.parse(jsonText).asJsonObject()
         val stages = root["stages"].asJsonArray().map { parseStage(it.asJsonObject()) }
@@ -35,13 +40,21 @@ object StageCatalog {
             )
         }
         val tray = obj["initialTray"]?.let { arr ->
-            arr.asJsonArray().map { TileColor.fromCode(it.asJsonString()) }
+            arr.asJsonArray().map { TrayTile.fromCode(it.asJsonString()) }
         }
         val goals = obj["goals"].asJsonArray().map { g ->
             val o = g.asJsonObject()
             val type = GoalType.valueOf(o["type"].asJsonString())
             val color = o["color"]?.let { TileColor.fromCode(it.asJsonString()) }
             Goal(type = type, target = o["target"].asJsonInt(), color = color)
+        }
+        val sealed = (obj["sealed"] ?: emptyList<Any?>()).asJsonArray().map { s ->
+            val o = s.asJsonObject()
+            SealedCell(
+                q = o["q"].asJsonInt(),
+                r = o["r"].asJsonInt(),
+                hp = o["hp"]?.asJsonInt() ?: Rules.SEAL_HP,
+            )
         }
         return StageConfig(
             stage = stage,
@@ -56,17 +69,29 @@ object StageCatalog {
             star3Score = obj["star3Score"].asJsonInt(),
             dropletsClear = obj["dropletsClear"]?.asJsonInt() ?: Rules.DROPLETS_ON_CLEAR,
             seedFirstClear = obj["seedFirstClear"]?.asJsonInt() ?: 0,
+            prismRate = obj["prismRate"]?.asJsonDouble() ?: 0.0,
+            sunflowerEnabled = obj["sunflowerEnabled"]?.asJsonBoolean() ?: false,
+            sunflowerStart = obj["sunflowerStart"]?.asJsonInt() ?: 0,
+            sealed = sealed,
         )
     }
 
-    /** 규칙 v1 제약: 스테이지 1~10 연속, 보드 크기·프리필 유효성, 목표 유효성. */
+    /** 스테이지 1~15 연속, 보드 크기·프리필 유효성, 목표 유효성, Phase 2 기믹 유효성. */
     fun validate(stages: List<StageConfig>) {
-        require(stages.size == 10) { "스테이지는 정확히 10개여야 합니다 (현재 ${stages.size}개)." }
-        require(stages.map { it.stage } == (1..10).toList()) { "스테이지 번호는 1~10 연속이어야 합니다." }
+        require(stages.size == STAGE_COUNT) { "스테이지는 정확히 ${STAGE_COUNT}개여야 합니다 (현재 ${stages.size}개)." }
+        require(stages.map { it.stage } == (1..STAGE_COUNT).toList()) {
+            "스테이지 번호는 1~${STAGE_COUNT} 연속이어야 합니다."
+        }
         for (s in stages) {
             require(s.initialTiles.size <= Rules.BOARD_SIZE) { "스테이지 ${s.stage}: initialTiles 가 보드보다 많습니다." }
-            // Board.of 가 좌표·수량을 검증한다.
+            // Board.of 가 좌표·수량·봉인 칸을 검증한다.
             s.createBoard()
+            require(s.sunflowerStart == 0 || s.sunflowerEnabled) {
+                "스테이지 ${s.stage}: sunflowerStart 가 있는데 sunflowerEnabled 가 꺼져 있습니다."
+            }
+            require(s.sealed.isEmpty() || s.sealed.size <= Rules.BOARD_SIZE) {
+                "스테이지 ${s.stage}: sealed 칸이 너무 많습니다."
+            }
             for (g in s.goals) {
                 if (g.type == GoalType.COLOR_EXPLOSIONS) {
                     requireNotNull(g.color) { "스테이지 ${s.stage}: 색 목표에 color 가 없습니다." }
@@ -83,12 +108,18 @@ object StageCatalog {
                 if (g.type == GoalType.MAX_CHAIN) {
                     require(g.target in 2..s.moves) { "스테이지 ${s.stage}: 최대 연쇄 목표는 2 이상이어야 합니다." }
                 }
+                if (g.type == GoalType.SEAL_BREAKS) {
+                    require(s.sealed.isNotEmpty()) { "스테이지 ${s.stage}: 봉인 해제 목표가 있는데 봉인 칸이 없습니다." }
+                    require(g.target <= s.sealed.size) {
+                        "스테이지 ${s.stage}: 봉인 해제 목표(${g.target})가 봉인 칸 수(${s.sealed.size})보다 큽니다."
+                    }
+                }
             }
         }
     }
 
     /** 스테이지 설정을 다시 stages.json 형식의 문자열로 쓴다(시뮬레이터·문서용). */
-    fun toJson(stages: List<StageConfig>, version: String = "1.0"): String = buildString {
+    fun toJson(stages: List<StageConfig>, version: String = "2.0"): String = buildString {
         append("{\n  \"version\": \"").append(version).append("\",\n  \"stages\": [\n")
         stages.forEachIndexed { i, s ->
             append("    {\n")
@@ -112,9 +143,19 @@ object StageCatalog {
                 append("      ")
             }
             append("],\n")
-            append("      \"goals\": [").append(s.goals.joinToString(", ") { it.toJson() }).append("],\n")
+            if (s.goals.isNotEmpty()) {
+                append("      \"goals\": [").append(s.goals.joinToString(", ") { it.toJson() }).append("],\n")
+            }
             append("      \"star2Score\": ").append(s.star2Score).append(",\n")
             append("      \"star3Score\": ").append(s.star3Score).append(",\n")
+            if (s.prismRate > 0.0) append("      \"prismRate\": ").append(s.prismRate).append(",\n")
+            if (s.sunflowerEnabled) append("      \"sunflowerEnabled\": true,\n")
+            if (s.sunflowerStart > 0) append("      \"sunflowerStart\": ").append(s.sunflowerStart).append(",\n")
+            if (s.sealed.isNotEmpty()) {
+                append("      \"sealed\": [")
+                append(s.sealed.joinToString(", ") { "{\"q\": ${it.q}, \"r\": ${it.r}, \"hp\": ${it.hp}}" })
+                append("],\n")
+            }
             append("      \"dropletsClear\": ").append(s.dropletsClear).append(",\n")
             append("      \"seedFirstClear\": ").append(s.seedFirstClear).append("\n")
             append("    }")

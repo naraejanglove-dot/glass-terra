@@ -221,3 +221,12 @@ internal fun Any?.asJsonInt(): Int = when (this) {
     is Double -> this.toInt()
     else -> error("JSON 정수가 아닙니다: $this")
 }
+
+internal fun Any?.asJsonDouble(): Double = when (this) {
+    is Double -> this
+    is Long -> this.toDouble()
+    is Int -> this.toDouble()
+    else -> error("JSON 소수가 아닙니다: $this")
+}
+
+internal fun Any?.asJsonBoolean(): Boolean = this as? Boolean ?: error("JSON 불리언이 아닙니다: $this")

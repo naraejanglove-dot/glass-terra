@@ -1,15 +1,20 @@
 package com.glassterra.app.game
 
+import com.glassterra.core.ChainExploded
 import com.glassterra.core.GameEvent
+import com.glassterra.core.HexCoord
 import com.glassterra.core.IncreaseSource
+import com.glassterra.core.ObstacleDamaged
+import com.glassterra.core.ObstacleRemoved
+import com.glassterra.core.SpecialTileActivated
 import com.glassterra.core.StageCleared
 import com.glassterra.core.StageFailed
-import com.glassterra.core.ChainExploded
-import com.glassterra.core.HexCoord
 import com.glassterra.core.StackExploded
 import com.glassterra.core.StackIncreased
 import com.glassterra.core.TileColor
+import com.glassterra.core.TileKind
 import com.glassterra.core.TilePlaced
+import com.glassterra.core.TrayTile
 
 /**
  * v2.9 연출 타이밍(ms). 규칙 문서 14장의 참고값 밴드를 그대로 따른다.
@@ -32,6 +37,9 @@ object Timing {
     /** 연쇄 묶음 배너("3연쇄!")가 머무는 시간. */
     const val CHAIN_BANNER_MS = 280L
 
+    /** 태양꽃 타일이 꽃잎을 펼쳐 대상을 감싸는 준비 시간(v2.9 §5.2). */
+    const val SPECIAL_ACTIVATE_MS = 180L
+
     /** 마지막 폭발 뒤 결과 팝업이 뜨기까지의 여운. */
     const val RESULT_DELAY_MS = 240L
 
@@ -46,21 +54,25 @@ object Timing {
 sealed interface Cue {
     val timeMs: Long
 
-    /** 배치: 트레이 슬롯의 타일이 [coord] 칸에 +1 된다. */
+    /** 배치: 트레이 슬롯의 타일이 [coord] 칸에 +1 된다. [isPrism] 이면 프리즘 타일 발동 연출. */
     data class PlaceStart(
         val slot: Int,
         val coord: HexCoord,
         val color: TileColor,
         val newCount: Int,
         override val timeMs: Long,
+        val isPrism: Boolean = false,
     ) : Cue
 
     /** 사용한 트레이 슬롯이 새 타일로 즉시 보충된다. */
     data class Refill(
         val slot: Int,
-        val color: TileColor,
+        val tile: TrayTile?,
         override val timeMs: Long,
-    ) : Cue
+    ) : Cue {
+        val color: TileColor? get() = tile?.color
+        val isPrism: Boolean get() = tile?.isPrism == true
+    }
 
     /** 한 칸 폭발 시작: 10개 제거, [remaining] 초과분 보존. */
     data class ExplodeStart(
@@ -88,6 +100,26 @@ sealed interface Cue {
         val to: HexCoord,
         val color: TileColor,
         val newCount: Int,
+        override val timeMs: Long,
+    ) : Cue
+
+    /** 태양꽃 타일 발동(꽃잎이 펼쳐지고 대상 스택을 빛으로 감싼 뒤 폭발). */
+    data class SpecialActivated(
+        val coord: HexCoord,
+        val kind: String,
+        override val timeMs: Long,
+    ) : Cue
+
+    /** 봉인된 유리가 폭발로 금이 갔다(내구도 [remainingHp]). */
+    data class SealCrack(
+        val coord: HexCoord,
+        val remainingHp: Int,
+        override val timeMs: Long,
+    ) : Cue
+
+    /** 봉인된 유리가 완전히 해제되어 일반 칸이 됐다. */
+    data class SealBreak(
+        val coord: HexCoord,
         override val timeMs: Long,
     ) : Cue
 
@@ -127,13 +159,16 @@ data class MoveTimeline(
  * ExplodeStart#2(665) → RippleStart/Arrive(985) → 정지 65 → ExplodeStart#3(1180) → ChainStart(1500) …
  *
  * 같은 폭발에서 나온 연속 파문(이웃 여러 칸)은 동시에 출발시켜 한 번의 이동 시간만 쓴다.
+ * 태양꽃 사용(SpecialTileActivated "SUNFLOWER")은 배치 없이 SpecialActivated 로 시작한다.
  */
 object MoveTimelineBuilder {
 
-    fun build(events: List<GameEvent>, refillColors: List<TileColor?>): MoveTimeline {
+    fun build(events: List<GameEvent>, refillTiles: List<TrayTile?>): MoveTimeline {
         val cues = ArrayList<Cue>()
         var t = 0L
         var placedSlot = -1
+        var placedPrism = false
+        var lastExplodeTime = 0L
         var hasResult = false
         var i = 0
 
@@ -142,16 +177,15 @@ object MoveTimelineBuilder {
             when (ev) {
                 is TilePlaced -> {
                     placedSlot = ev.slot
+                    placedPrism = ev.kind == TileKind.PRISM
                 }
 
                 is StackIncreased -> when (ev.source) {
                     IncreaseSource.PLACEMENT -> {
                         if (placedSlot >= 0) {
-                            cues += Cue.PlaceStart(placedSlot, ev.coord, ev.color, ev.count, t)
+                            cues += Cue.PlaceStart(placedSlot, ev.coord, ev.color, ev.count, t, isPrism = placedPrism)
                             t += Timing.PLACE_MS
-                            refillColors.getOrNull(placedSlot)?.let { next ->
-                                cues += Cue.Refill(placedSlot, next, t)
-                            }
+                            cues += Cue.Refill(placedSlot, refillTiles.getOrNull(placedSlot), t)
                         }
                     }
 
@@ -184,6 +218,7 @@ object MoveTimelineBuilder {
                         // 2연쇄 이상: 다음 폭발 전에 짧게 멈춰 강조한다.
                         t += Timing.CHAIN_HOLD_MS
                     }
+                    lastExplodeTime = t
                     cues += Cue.ExplodeStart(
                         coord = ev.coord,
                         color = ev.color,
@@ -193,6 +228,22 @@ object MoveTimelineBuilder {
                         timeMs = t,
                     )
                     t += Timing.EXPLODE_MS
+                }
+
+                is ObstacleDamaged -> {
+                    cues += Cue.SealCrack(ev.coord, ev.remainingHp, lastExplodeTime)
+                }
+
+                is ObstacleRemoved -> {
+                    cues += Cue.SealBreak(ev.coord, lastExplodeTime)
+                }
+
+                is SpecialTileActivated -> {
+                    // 프리즘은 TilePlaced.kind 로 이미 PlaceStart 에 반영된다. 태양꽃만 별도 큐.
+                    if (ev.kind != "PRISM") {
+                        cues += Cue.SpecialActivated(ev.coord, ev.kind, t)
+                        t += Timing.SPECIAL_ACTIVATE_MS
+                    }
                 }
 
                 is ChainExploded -> {
@@ -213,7 +264,7 @@ object MoveTimelineBuilder {
                 }
 
                 else -> {
-                    // 특수 타일·장애물·식물·온실 이벤트(v2.7 확장)는 P0 에서 발생하지 않는다.
+                    // 식물·온실 이벤트(PlantGrown 등)는 퍼즐 타임라인에서 다루지 않는다.
                 }
             }
             i++

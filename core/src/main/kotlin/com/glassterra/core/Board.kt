@@ -18,6 +18,7 @@ data class BoardCell(val coord: HexCoord, val stack: TileStack?)
 class Board private constructor(
     private val colors: ByteArray, // -1 = 빈 칸, 그 외 = TileColor.ordinal
     private val counts: IntArray,
+    private val sealHp: IntArray, // 0 = 봉인 없음, 1 이상 = 봉인된 유리 내구도
 ) {
 
     /** 보드 안의 칸인가. */
@@ -104,13 +105,44 @@ class Board private constructor(
         BoardCell(coord, if (c < 0) null else TileStack(TileColor.entries[c], counts[i]))
     }
 
-    /** 현재 보드의 깊은 복사본. */
-    fun copy(): Board = Board(colors.copyOf(), counts.copyOf())
+    /** 지금 보드의 깊은 복사본. */
+    fun copy(): Board = Board(colors.copyOf(), counts.copyOf(), sealHp.copyOf())
 
     /** [other] 의 내용을 이 보드로 복사한다(시뮬레이터 평가용 임시 보드 재사용). */
     internal fun copyFrom(other: Board) {
         System.arraycopy(other.colors, 0, colors, 0, SIZE)
         System.arraycopy(other.counts, 0, counts, 0, SIZE)
+        System.arraycopy(other.sealHp, 0, sealHp, 0, SIZE)
+    }
+
+    // ---- 봉인된 유리(장애물, v2.7 §4.1) ----
+
+    /** [coord] 칸의 봉인 내구도(봉인 없음 = 0). */
+    fun sealHpAt(coord: HexCoord): Int = sealAt(indexOf(coord))
+
+    /** 인덱스 [idx] 칸의 봉인 내구도(봉인 없음 = 0). */
+    fun sealAt(idx: Int): Int = sealHp[idx]
+
+    /** [coord] 칸이 아직 봉인되어 있는가. */
+    fun isSealed(coord: HexCoord): Boolean = sealHpAt(coord) > 0
+
+    /** 지금 보드에 남은 봉인 칸 목록(행 우선 순서, (좌표, 내구도)). */
+    fun sealedCells(): List<Pair<HexCoord, Int>> =
+        COORDS.indices.filter { sealHp[it] > 0 }.map { COORDS[it] to sealHp[it] }
+
+    /** 아직 깨지지 않은 봉인 칸 수. */
+    fun sealedCount(): Int = sealHp.count { it > 0 }
+
+    /**
+     * 폭발로 봉인 내구도를 1 줄인다. 봉인이 없으면 0, 줄인 뒤 내구도를 돌려준다(0이면 해제).
+     * 내부 전용 — [BurstResolver] 만 호출한다.
+     */
+    internal fun damageSeal(idx: Int, amount: Int = Rules.SEAL_DAMAGE_PER_EXPLOSION): Int {
+        val hp = sealHp[idx]
+        if (hp <= 0) return 0
+        val next = (hp - amount).coerceAtLeast(0)
+        sealHp[idx] = next
+        return next
     }
 
     /**
@@ -192,10 +224,16 @@ class Board private constructor(
         private val ROW_MAJOR: Comparator<HexCoord> = HexCoord.ROW_MAJOR_ORDER
 
         /** 빈 보드. */
-        fun empty(): Board = Board(ByteArray(SIZE) { -1 }, IntArray(SIZE))
+        fun empty(): Board = Board(ByteArray(SIZE) { -1 }, IntArray(SIZE), IntArray(SIZE))
 
-        /** 초기 타일 프리필로 보드를 만든다. 좌표 중복·보드 밖·수량 10 이상은 거부한다. */
-        fun of(tiles: List<InitialTile>): Board {
+        /**
+         * 초기 타일 프리필로 보드를 만든다. 좌표 중복·보드 밖·수량 10 이상은 거부한다.
+         * [sealed] 는 봉인된 유리(장애물) 칸과 내구도다. 봉인 칸에도 초기 타일을 놓을 수 있다.
+         */
+        fun of(
+            tiles: List<InitialTile>,
+            sealed: List<Pair<HexCoord, Int>> = emptyList(),
+        ): Board {
             val board = empty()
             for (t in tiles) {
                 require(t.coord in INDEX) { "initialTiles 좌표가 보드 밖입니다: ${t.coord}" }
@@ -205,6 +243,13 @@ class Board private constructor(
                 val idx = INDEX.getValue(t.coord)
                 require(board.colors[idx].toInt() < 0) { "initialTiles 좌표가 중복입니다: ${t.coord}" }
                 board.setCell(idx, t.color, t.count)
+            }
+            for ((coord, hp) in sealed) {
+                require(coord in INDEX) { "sealed 좌표가 보드 밖입니다: $coord" }
+                require(hp in 1..9) { "sealed 내구도는 1~9여야 합니다: $coord hp=$hp" }
+                val idx = INDEX.getValue(coord)
+                require(board.sealHp[idx] == 0) { "sealed 좌표가 중복입니다: $coord" }
+                board.sealHp[idx] = hp
             }
             return board
         }

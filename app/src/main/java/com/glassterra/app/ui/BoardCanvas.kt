@@ -10,33 +10,43 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import com.glassterra.app.game.FrameClock
 import com.glassterra.app.game.GameSession
+import com.glassterra.app.game.RingFx
 import com.glassterra.app.game.ShakeKind
 import com.glassterra.core.Board
+import com.glassterra.core.TileColor
+import com.glassterra.core.TrayTile
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
  * 30칸 육각 보드 단일 Canvas.
  *
- * 그리는 순서: 앰비언트 빛 → 칸 바닥 → 유리 타일(스택) → 배치 가능 하이라이트 →
- * 폭발 플래시 → 파문 → 파편·빛 입자 → 떠오르는 점수 → 연쇄 배너 → 거부 흔들림.
+ * 그리는 순서: 앰비언트 빛 → 유리 보드 프레임 → 칸 바닥 → 유리 타일(스택) → 봉인된 유리 테두리 →
+ * 선택/태양꽃/드래그 호버 하이라이트와 미리보기 → 폭발 충격파 링 → 연쇄 번쩍임 → 파문 →
+ * 태양꽃·프리즘 발동 → 파편·빛 입자 → 균열 → 떠오르는 점수 → 연쇄 배너 → 거부 흔들림.
  */
 @Composable
 fun BoardCanvas(
     session: GameSession,
     clock: FrameClock,
     modifier: Modifier = Modifier,
+    drag: DragState? = null,
+    onLocated: (LayoutCoordinates) -> Unit = {},
 ) {
     Canvas(
         modifier = modifier
+            .onGloballyPositioned { onLocated(it) }
             .clipToBounds()
             .pointerInput(session) {
                 detectTapGestures { off ->
@@ -53,11 +63,16 @@ fun BoardCanvas(
         val twoPi = (Math.PI * 2.0).toFloat()
 
         drawBoardAmbient(g, ambient)
+        drawBoardFrame(g)
 
-        val selColor = session.selectedColor()
+        val selTile = if (session.selectingSunflower) null else session.selectedTile()
+        val selColor = selTile?.color
+        val selPrism = selTile?.isPrism == true
+        val sunflowerMode = session.selectingSunflower
         val shake = session.cellShake
+        val dragInner = drag?.takeIf { it.active }
 
-        // ---- 칸 바닥 + 유리 타일 ----
+        // ---- 칸 바닥 + 유리 타일 + 봉인 프레임 ----
         for (i in Board.COORDS.indices) {
             val center = g.center(i)
             var sx = 0f
@@ -68,8 +83,9 @@ fun BoardCanvas(
                 }
             }
             translate(left = sx, top = 0f) {
-                val placeable = selColor != null && session.isPlaceable(i, selColor)
-                drawCellBase(center, g.r, emphasized = placeable)
+                val emphasized = (selColor != null && session.isPlaceable(i, selColor)) ||
+                    (selPrism && !session.busy) || (sunflowerMode && session.isSunflowerTarget(i))
+                drawCellBase(center, g.r, emphasized = emphasized, ambient = ambient + i * 0.31f)
 
                 val cell = session.cells.getOrNull(i)
                 if (cell != null) {
@@ -94,47 +110,127 @@ fun BoardCanvas(
                         count = cell.count,
                         scale = scale,
                         glow = glow,
+                        ambient = ambient,
                     )
                 }
+                // 봉인된 유리: 아직 깨지지 않은 칸 테두리와 내구도
+                val hp = session.seals.getOrNull(i) ?: 0
+                if (hp > 0) drawSealFrame(center, g.r, hp, ambient)
             }
         }
 
-        // ---- 배치 가능 칸 하이라이트 (선택한 타일 색) ----
-        if (selColor != null) {
-            val pal = selColor.palette()
-            val pulse = 0.5f + 0.5f * sin(ambient * 5.2f)
-            val ringW = 2.2.dp.toPx()
-            for (i in Board.COORDS.indices) {
-                val center = g.center(i)
-                val cell = session.cells.getOrNull(i)
-                if (cell == null || cell.color == selColor) {
+        // ---- 선택한 타일 / 태양꽃 모드 / 드래그 호버 하이라이트 ----
+        val pulse = 0.5f + 0.5f * sin(ambient * 5.2f)
+        val ringW = 2.2.dp.toPx()
+        if (selTile != null) {
+            if (selPrism) {
+                // 프리즘 선택: 모든 칸에 무지갯빛 스펙트럼 링 (v2.9 §5.1)
+                val rainbow = listOf(Color(0xFFFFA8C8), Color(0xFFFFD98A), Color(0xFFB8FFD8), Color(0xFF9BE8FF), Color(0xFFB8B3FF), Color(0xFFF2A8FF))
+                for (i in Board.COORDS.indices) {
+                    val center = g.center(i)
+                    val cell = session.cells.getOrNull(i)
                     if (cell == null) {
-                        drawPath(
-                            path = hexPath(center, g.r * 0.90f),
-                            color = pal.main.copy(alpha = 0.10f + 0.08f * pulse),
-                        )
+                        drawPath(hexPath(center, g.r * 0.90f), color = Color.White.copy(alpha = 0.06f + 0.05f * pulse))
                     }
                     drawPath(
                         path = hexPath(center, g.r * 0.945f),
-                        color = pal.light.copy(alpha = 0.40f + 0.50f * pulse),
+                        brush = Brush.linearGradient(
+                            colors = rainbow,
+                            start = Offset(center.x - g.r, center.y - g.r),
+                            end = Offset(center.x + g.r, center.y + g.r),
+                        ),
+                        alpha = 0.45f + 0.45f * pulse,
                         style = Stroke(width = ringW),
                     )
-                    if (cell != null) {
-                        // 같은 색 스택: 다음 수량(+1) 미리보기
-                        drawOutlinedText(
-                            text = "+1",
-                            cx = center.x - g.r * 0.34f,
-                            cy = center.y - g.r * 0.46f,
-                            sizePx = g.r * 0.30f,
-                            fill = Color.White.copy(alpha = 0.92f),
-                            strokeWidthPx = g.r * 0.08f,
+                }
+            } else if (selColor != null) {
+                val pal = selColor.palette()
+                for (i in Board.COORDS.indices) {
+                    val center = g.center(i)
+                    val cell = session.cells.getOrNull(i)
+                    if (cell == null || cell.color == selColor) {
+                        if (cell == null) {
+                            drawPath(
+                                path = hexPath(center, g.r * 0.90f),
+                                color = pal.main.copy(alpha = 0.10f + 0.08f * pulse),
+                            )
+                        }
+                        drawPath(
+                            path = hexPath(center, g.r * 0.945f),
+                            color = pal.light.copy(alpha = 0.40f + 0.50f * pulse),
+                            style = Stroke(width = ringW),
+                        )
+                        if (cell != null) {
+                            drawOutlinedText(
+                                text = "+1",
+                                cx = center.x - g.r * 0.34f,
+                                cy = center.y - g.r * 0.46f,
+                                sizePx = g.r * 0.30f,
+                                fill = Color.White.copy(alpha = 0.92f),
+                                strokeWidthPx = g.r * 0.08f,
+                            )
+                        }
+                    } else {
+                        drawPath(
+                            path = hexPath(center, g.r * 0.95f),
+                            color = Color(0xFF010C10).copy(alpha = 0.44f),
+                        )
+                    }
+                }
+            }
+        }
+        if (sunflowerMode) {
+            // 태양꽃 대상 선택 모드: 봉인되지 않은 스택 칸만 따뜻한 금빛 링으로, 나머지는 어둡게
+            for (i in Board.COORDS.indices) {
+                val center = g.center(i)
+                if (session.isSunflowerTarget(i)) {
+                    drawPath(hexPath(center, g.r * 0.88f), color = GT.Gold.copy(alpha = 0.10f + 0.08f * pulse))
+                    drawPath(
+                        path = hexPath(center, g.r * 0.955f),
+                        color = GT.GoldLight.copy(alpha = 0.55f + 0.40f * pulse),
+                        style = Stroke(width = ringW * 1.15f),
+                    )
+                } else {
+                    drawPath(hexPath(center, g.r * 0.95f), color = Color(0xFF010C10).copy(alpha = 0.48f))
+                }
+            }
+        }
+        if (dragInner != null) {
+            val hi = dragInner.hoverIndex
+            if (hi in Board.COORDS.indices) {
+                val center = g.center(hi)
+                val tile = dragInner.tile
+                val cell = session.cells.getOrNull(hi)
+                if (dragInner.hoverValid && tile != null) {
+                    // 유효한 호버: 밝은 링 + 칸 안 미리보기(고스트 타일이 칸에 앉을 모습)
+                    val col = if (tile.isPrism) Color(0xFFFFF3C8) else cell?.color?.palette()?.light ?: tile.color!!.palette().light
+                    drawPath(hexPath(center, g.r * 0.90f), color = col.copy(alpha = 0.16f + 0.10f * pulse))
+                    drawPath(
+                        path = hexPath(center, g.r * 0.945f),
+                        color = col.copy(alpha = 0.75f + 0.25f * pulse),
+                        style = Stroke(width = ringW * 1.35f),
+                    )
+                    if (tile.isPrism) {
+                        drawPrismGem(center, g.r, scale = 0.92f, alpha = 0.62f, glow = 0.35f, ambient = ambient)
+                    } else {
+                        val previewColor = cell?.color ?: tile.color!!
+                        drawGem(
+                            center = center,
+                            r = g.r,
+                            color = previewColor,
+                            count = (cell?.count ?: 0) + 1,
+                            scale = 0.92f,
+                            alpha = 0.62f,
+                            glow = 0.35f,
+                            ambient = ambient,
                         )
                     }
                 } else {
-                    // 다른 색 스택: 놓을 수 없으므로 어둡게 가린다
+                    // 놓을 수 없는 칸: 붉은 경고 링
                     drawPath(
-                        path = hexPath(center, g.r * 0.95f),
-                        color = Color(0xFF010C10).copy(alpha = 0.44f),
+                        path = hexPath(center, g.r * 0.945f),
+                        color = GT.Warning.copy(alpha = 0.60f + 0.30f * pulse),
+                        style = Stroke(width = ringW * 1.2f),
                     )
                 }
             }
@@ -163,6 +259,11 @@ fun BoardCanvas(
             }
         }
 
+        // ---- 폭발 충격파 링 (v2.2 빛의 파동) ----
+        for (rg in session.rings) {
+            drawRingFx(g, rg, tick)
+        }
+
         // ---- 연쇄 파문 (+1 이동 연출) ----
         for (rp in session.ripples) {
             val p = ((tick - rp.startMs) / rp.durationMs.toFloat()).coerceIn(0f, 1f)
@@ -187,41 +288,136 @@ fun BoardCanvas(
             drawCircle(pal.glow.copy(alpha = 0.38f), radius = g.r * 0.48f, center = p1)
             drawCircle(pal.light.copy(alpha = 0.95f), radius = g.r * 0.24f, center = p1)
             drawCircle(Color.White.copy(alpha = 0.95f), radius = g.r * 0.12f, center = p1)
+            // 꼬리를 따라 작은 빛 입자
+            for (k in 1..3) {
+                val tt = (headT - 0.12f * k).coerceAtLeast(tailT)
+                val pk = Offset(from.x + (to.x - from.x) * tt, from.y + (to.y - from.y) * tt)
+                drawCircle(pal.light.copy(alpha = 0.5f - 0.12f * k), radius = g.r * (0.10f - 0.02f * k), center = pk)
+            }
         }
 
-        // ---- 폭발 파편 10개 + 빛 입자 ----
+        // ---- 태양꽃 발동: 빛기둥 + 꽃잎 고리 ----
+        for (sf in session.sunflowerFx) {
+            val p = ((tick - sf.startMs) / sf.durationMs.toFloat()).coerceIn(0f, 1f)
+            if (p in 0f..1f) {
+                val c = g.center(sf.cellIndex)
+                val a = 1f - p
+                val beamW = g.r * (2.6f * (1f - p * 0.5f))
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, Color(0xFFFFE08A).copy(alpha = 0.42f * a), Color(0xFFFFF3C8).copy(alpha = 0.30f * a), Color.Transparent),
+                        startY = c.y - g.s * 3.2f,
+                        endY = c.y + g.r,
+                    ),
+                    topLeft = Offset(c.x - beamW / 2f, c.y - g.s * 3.2f),
+                    size = androidx.compose.ui.geometry.Size(beamW, g.s * 3.2f + g.r),
+                )
+                val ringR = g.r * (0.4f + 1.5f * easeOutCubic(p))
+                drawCircle(
+                    color = Color(0xFFFFE08A).copy(alpha = 0.75f * a),
+                    radius = ringR,
+                    center = c,
+                    style = Stroke(width = g.r * 0.16f * a + 1f),
+                )
+                drawCircle(
+                    color = Color(0xFFFFF6C8).copy(alpha = 0.30f * a),
+                    radius = ringR * 0.72f,
+                    center = c,
+                    style = Stroke(width = g.r * 0.07f * a + 1f),
+                )
+            }
+        }
+
+        // ---- 프리즘 발동: 무지갯빛 고리 ----
+        for (pf in session.prismFx) {
+            val p = ((tick - pf.startMs) / pf.durationMs.toFloat()).coerceIn(0f, 1f)
+            if (p in 0f..1f) {
+                val c = g.center(pf.cellIndex)
+                val a = 1f - p
+                val rainbow = listOf(Color(0xFFFFA8C8), Color(0xFFFFD98A), Color(0xFFB8FFD8), Color(0xFF9BE8FF), Color(0xFFB8B3FF), Color(0xFFF2A8FF))
+                drawPath(
+                    path = hexPath(c, g.r * (0.95f + 0.55f * easeOutCubic(p))),
+                    brush = Brush.linearGradient(rainbow, start = Offset(c.x - g.r, c.y - g.r), end = Offset(c.x + g.r, c.y + g.r)),
+                    alpha = 0.85f * a,
+                    style = Stroke(width = g.r * 0.14f * a + 1f),
+                )
+            }
+        }
+
+        // ---- 폭발 파편·꽃잎·빛 입자 ----
         for (pt in session.particles) {
             val ageMs = tick - pt.bornMs
             if (ageMs < 0 || ageMs > pt.lifeMs) continue
             val age = ageMs / 1000f
             val q = ageMs / pt.lifeMs.toFloat()
+            val hasGravity = pt.kind != 2 // 꽃잎은 천천히 떠내려간다
             val ux = pt.x0 + pt.vx * age
-            val uy = pt.y0 + pt.vy * age + 0.5f * 6.2f * age * age
+            val uy = pt.y0 + pt.vy * age + (if (hasGravity) 0.5f * 6.2f * age * age else 0.5f * 1.6f * age * age)
             val pos = g.toPx(ux, uy)
             val pal = pt.color.palette()
             val a = (1f - q * q).coerceIn(0f, 1f)
-            if (pt.kind == 0) {
-                val sz = pt.size * g.s * (0.45f + 0.55f * (1f - q))
-                rotate(degrees = pt.rot + pt.vr * age, pivot = pos) {
-                    val shard = Path().apply {
-                        moveTo(pos.x, pos.y - sz)
-                        lineTo(pos.x + sz * 0.72f, pos.y + sz * 0.58f)
-                        lineTo(pos.x - sz * 0.62f, pos.y + sz * 0.42f)
-                        close()
+            when (pt.kind) {
+                0 -> {
+                    val sz = pt.size * g.s * (0.45f + 0.55f * (1f - q))
+                    rotate(degrees = pt.rot + pt.vr * age, pivot = pos) {
+                        val shard = Path().apply {
+                            moveTo(pos.x, pos.y - sz)
+                            lineTo(pos.x + sz * 0.72f, pos.y + sz * 0.58f)
+                            lineTo(pos.x - sz * 0.62f, pos.y + sz * 0.42f)
+                            close()
+                        }
+                        drawPath(shard, pal.light.copy(alpha = a))
+                        drawPath(shard, pal.main.copy(alpha = a * 0.85f), style = Stroke(width = sz * 0.20f))
+                        drawCircle(
+                            color = Color.White.copy(alpha = a * 0.85f),
+                            radius = sz * 0.16f,
+                            center = Offset(pos.x - sz * 0.12f, pos.y - sz * 0.22f),
+                        )
                     }
-                    drawPath(shard, pal.light.copy(alpha = a))
-                    drawPath(shard, pal.main.copy(alpha = a * 0.85f), style = Stroke(width = sz * 0.20f))
-                    drawCircle(
-                        color = Color.White.copy(alpha = a * 0.85f),
-                        radius = sz * 0.16f,
-                        center = Offset(pos.x - sz * 0.12f, pos.y - sz * 0.22f),
-                    )
                 }
-            } else {
-                val rad = pt.size * g.s * (0.55f + 0.6f * (1f - q))
-                drawCircle(pal.glow.copy(alpha = a * 0.32f), radius = rad * 2.4f, center = pos)
-                drawCircle(pal.light.copy(alpha = a), radius = rad, center = pos)
-                drawCircle(Color.White.copy(alpha = a * 0.95f), radius = rad * 0.48f, center = pos)
+                1 -> {
+                    val rad = pt.size * g.s * (0.55f + 0.6f * (1f - q))
+                    drawCircle(pal.glow.copy(alpha = a * 0.32f), radius = rad * 2.4f, center = pos)
+                    drawCircle(pal.light.copy(alpha = a), radius = rad, center = pos)
+                    drawCircle(Color.White.copy(alpha = a * 0.95f), radius = rad * 0.48f, center = pos)
+                    // 십자 반짝임
+                    if (rad > 3f) {
+                        drawLine(Color.White.copy(alpha = a * 0.55f), Offset(pos.x - rad * 1.8f, pos.y), Offset(pos.x + rad * 1.8f, pos.y), strokeWidth = rad * 0.22f, cap = StrokeCap.Round)
+                        drawLine(Color.White.copy(alpha = a * 0.55f), Offset(pos.x, pos.y - rad * 1.8f), Offset(pos.x, pos.y + rad * 1.8f), strokeWidth = rad * 0.22f, cap = StrokeCap.Round)
+                    }
+                }
+                2 -> {
+                    // 태양꽃 꽃잎
+                    val sz = pt.size * g.s * (0.7f + 0.5f * (1f - q))
+                    rotate(degrees = pt.rot + pt.vr * age, pivot = pos) {
+                        drawOval(
+                            color = Color(0xFFFFD872).copy(alpha = a),
+                            topLeft = Offset(pos.x - sz, pos.y - sz * 0.42f),
+                            size = androidx.compose.ui.geometry.Size(sz * 2f, sz * 0.84f),
+                        )
+                        drawOval(
+                            color = Color(0xFFFFF3C8).copy(alpha = a * 0.7f),
+                            topLeft = Offset(pos.x - sz * 0.6f, pos.y - sz * 0.20f),
+                            size = androidx.compose.ui.geometry.Size(sz * 1.2f, sz * 0.34f),
+                        )
+                    }
+                }
+                else -> {
+                    // 프리즘 반짝임 (4각 별)
+                    val sz = pt.size * g.s * (0.8f + 0.8f * (1f - q))
+                    rotate(degrees = pt.rot + pt.vr * age, pivot = pos) {
+                        drawPath(starPath(pos, sz * 2.1f, sz * 0.55f, points = 4, rotationDeg = 0f), pal.light.copy(alpha = a))
+                        drawCircle(Color.White.copy(alpha = a * 0.95f), radius = sz * 0.55f, center = pos)
+                    }
+                }
+            }
+        }
+
+        // ---- 봉인된 유리 균열·해제 연출 ----
+        for (sf in session.sealFx) {
+            val p = ((tick - sf.startMs) / (if (sf.broken) 560f else 460f)).coerceIn(0f, 1f)
+            if (p <= 1f) {
+                drawSealCrackFx(g.center(sf.cellIndex), g.r, p, sf.broken)
             }
         }
 
@@ -233,8 +429,12 @@ fun BoardCanvas(
             val a = (1f - p * p * p).coerceIn(0f, 1f)
             val scale = 0.75f + 0.35f * easeOutBack((p / 0.22f).coerceAtMost(1f))
             val isChain = f.sub != null
-            val col = if (isChain) GT.GoldLight else Color.White
-            val sizePx = g.r * (if (isChain) 0.80f else 0.70f) * scale
+            val isSeal = f.text.startsWith("봉인")
+            val col = when {
+                isChain || isSeal -> GT.GoldLight
+                else -> Color.White
+            }
+            val sizePx = g.r * (if (isChain || isSeal) 0.80f else 0.70f) * scale
             drawOutlinedText(
                 text = f.text,
                 cx = c0.x,
@@ -302,13 +502,48 @@ fun BoardCanvas(
     }
 }
 
-/** 보드 뒤의 온실 빛무리 + 돔 아치 + 떠다니는 빛 입자. */
-private fun DrawScope.drawBoardAmbient(g: BoardGeom, ambient: Float) {
-    val center = Offset(g.cx, g.cy)
-    val rad = g.s * 4.7f
+/** 폭발 충격파 링: 바깥으로 퍼지는 빛 고리 + 가운데 잔광. */
+private fun DrawScope.drawRingFx(g: BoardGeom, rg: RingFx, tick: Long) {
+    val p = ((tick - rg.startMs) / rg.durationMs.toFloat())
+    if (p < 0f || p > 1f) return
+    val c = g.center(rg.cellIndex)
+    val pal = rg.color?.palette()
+    val strength = rg.strength.coerceAtMost(4)
+    val ease = easeOutCubic(p)
+    val a = (1f - p) * (1f - p)
+    val r0 = g.r * (0.55f + (1.35f + 0.28f * strength) * ease)
+    val glowCol = if (strength >= 2) Color(0xFFFFE08A) else pal?.light ?: Color.White
+    // 가운데 잔광
+    val coreR = g.r * (1.25f + 0.25f * strength)
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(Color(0x4D2BC8BC), Color(0x1F2BC8BC), Color.Transparent),
+            colors = listOf(glowCol.copy(alpha = 0.42f * a), glowCol.copy(alpha = 0.14f * a), Color.Transparent),
+            center = c,
+            radius = coreR,
+        ),
+        radius = coreR,
+        center = c,
+    )
+    // 퍼지는 고리 2겹
+    drawCircle(glowCol.copy(alpha = 0.75f * a), radius = r0, center = c, style = Stroke(width = g.r * 0.10f * (0.6f + 0.2f * strength) * a + 1f))
+    drawCircle((pal?.light ?: Color.White).copy(alpha = 0.45f * a), radius = r0 * 0.72f, center = c, style = Stroke(width = g.r * 0.055f * a + 1f))
+    if (strength >= 2) {
+        // 연쇄 강조: 육각 파문 테두리
+        drawPath(
+            path = hexPath(c, r0 * 0.95f),
+            color = glowCol.copy(alpha = 0.35f * a),
+            style = Stroke(width = g.r * 0.06f * a + 1f, join = StrokeJoin.Round),
+        )
+    }
+}
+
+/** 보드 뒤의 온실 빛무리 + 돔 아치 + 떠다니는 빛 입자 + 따스한 햇살 줄기. */
+private fun DrawScope.drawBoardAmbient(g: BoardGeom, ambient: Float) {
+    val center = Offset(g.cx, g.cy)
+    val rad = g.s * 4.9f
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0x5A2BC8BC), Color(0x262BC8BC), Color.Transparent),
             center = center,
             radius = rad,
         ),
@@ -318,24 +553,40 @@ private fun DrawScope.drawBoardAmbient(g: BoardGeom, ambient: Float) {
     // 온실 돔 골조 (아주 옅은 유리 아치)
     for (i in 1..3) {
         drawCircle(
-            color = Color(0x1089F5EA),
+            color = Color(0x1289F5EA),
             radius = g.s * (2.9f + i * 1.05f),
             center = Offset(g.cx, g.cy + g.s * 3.8f),
             style = Stroke(width = 1.2.dp.toPx()),
         )
     }
+    // 따스한 햇살 줄기 (v2.2 따뜻한 자연광)
+    for (k in 0..2) {
+        val x0 = g.cx - g.s * 3.3f + k * g.s * 1.9f + sin(ambient * 0.25f + k) * g.s * 0.12f
+        drawLine(
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0x14FFE9A8), Color(0x06FFE9A8), Color.Transparent),
+                start = Offset(x0, g.cy - g.s * 3.4f),
+                end = Offset(x0 + g.s * 1.0f, g.cy - g.s * 0.2f),
+            ),
+            start = Offset(x0, g.cy - g.s * 3.4f),
+            end = Offset(x0 + g.s * 1.0f, g.cy - g.s * 0.2f),
+            strokeWidth = g.s * 0.42f,
+            cap = StrokeCap.Round,
+        )
+    }
     // 떠다니는 빛 입자
-    for (i in 0 until 16) {
+    for (i in 0 until 20) {
         val a = i * 2.399963f
         val bx = sin(a * 3.7f + i) * 0.5f + 0.5f
         val by = cos(a * 2.3f + i * 1.3f) * 0.5f + 0.5f
         val speed = 0.02f + 0.006f * (i % 4)
-        val px = g.cx + (bx - 0.5f) * g.s * 6.4f + sin(ambient * 0.5f + i) * g.s * 0.12f
-        val py = g.cy + ((by - ambient * speed + 1f).mod(1f) - 0.5f) * g.s * 6.4f
+        val px = g.cx + (bx - 0.5f) * g.s * 6.6f + sin(ambient * 0.5f + i) * g.s * 0.12f
+        val py = g.cy + ((by - ambient * speed + 1f).mod(1f) - 0.5f) * g.s * 6.6f
         val tw = 0.5f + 0.5f * sin(ambient * (0.8f + (i % 5) * 0.17f) + i * 1.9f)
         val radius = g.s * (0.025f + 0.03f * ((i * 7) % 5) / 5f) * (0.7f + 0.5f * tw)
+        val warm = i % 3 == 0
         drawCircle(
-            color = Color(0xFFC9FFF6).copy(alpha = 0.05f + 0.16f * tw),
+            color = (if (warm) Color(0xFFFFF0B8) else Color(0xFFC9FFF6)).copy(alpha = 0.05f + 0.18f * tw),
             radius = radius,
             center = Offset(px, py),
         )

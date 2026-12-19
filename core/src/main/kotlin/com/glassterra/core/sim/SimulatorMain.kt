@@ -30,6 +30,9 @@ fun main(args: Array<String>) {
     println("## 클리어 최종 점수 분포 (별 기준점 조정용)")
     println()
     println(Simulator.scoreDistributionReport(stats))
+    println("## Phase 2 기믹 지표 (스테이지 11~15)")
+    println()
+    println(Simulator.phase2Table(stats))
     println("## 목표 커브 대비")
     println()
     for (s in stats) {

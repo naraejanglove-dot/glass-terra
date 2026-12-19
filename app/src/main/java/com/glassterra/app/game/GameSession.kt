@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import com.glassterra.app.ProgressStore
+import com.glassterra.app.audio.BgmPlayer
 import com.glassterra.app.audio.Haptics
 import com.glassterra.app.audio.Sfx
 import com.glassterra.app.audio.SfxPlayer
@@ -23,22 +24,28 @@ import com.glassterra.core.Rules
 import com.glassterra.core.StageCatalog
 import com.glassterra.core.StageConfig
 import com.glassterra.core.TileColor
-import kotlin.math.cos
-import kotlin.math.sin
+import com.glassterra.core.TrayTile
 import java.util.Random
+
+/** 프리즘 타일을 빈 칸에 놓을 때 색을 고르는 팝업 상태. */
+data class PrismPick(val slot: Int, val coord: HexCoord)
 
 /**
  * 한 판(스테이지 플레이)의 모든 상태를 들고 있는 컨트롤러.
  *
  * - 규칙은 `core` 의 [GameEngine] 이 단독으로 판정한다(배치 성공/거부, 폭발, 클리어·실패).
- * - 화면([cells], [tray], [score], 목표 진행도 …)은 엔진 결과를 [MoveTimelineBuilder] 가 푼
+ * - 화면([cells], [seals], [tray], [score], 목표 진행도 …)은 엔진 결과를 [MoveTimelineBuilder] 가 푼
  *   연출 큐([Cue])를 따라 [runTimeline] 프레임 루프가 하나씩 반영한다.
  *   즉, 엔진은 이미 최종 상태지만 화면은 v2.9 타이밍(배치→폭발→파문→연쇄)대로 재생된다.
+ *
+ * Phase 2: 프리즘(색 선택 팝업), 태양꽃 모드(트레이 옆 버튼 → 대상 스택 탭), 봉인된 유리(칸별 내구도),
+ * 드래그 앤 드롭 배치([onDragPlace])를 지원한다. 탭 선택 배치도 그대로 동작한다.
  */
 class GameSession(
     val store: ProgressStore,
     val sfx: SfxPlayer,
     val haptics: Haptics,
+    val bgm: BgmPlayer? = null,
 ) {
     lateinit var clock: FrameClock
 
@@ -53,10 +60,22 @@ class GameSession(
 
     // ---- 화면에 보이는 상태 ----
     val cells = mutableStateListOf<CellView?>()
-    val tray = mutableStateListOf<TileColor?>()
+
+    /** 칸별 봉인된 유리 내구도(0 = 봉인 없음). */
+    val seals = mutableStateListOf<Int>()
+    val tray = mutableStateListOf<TrayTile?>()
 
     var selectedSlot by mutableIntStateOf(-1)
         private set
+
+    /** 태양꽃 타일 사용 모드(대상 스택을 기다리는 중). */
+    var selectingSunflower by mutableStateOf(false)
+        private set
+
+    /** 프리즘 타일 색 선택 팝업. null 이 아니면 팝업이 열려 있다. */
+    var prismPick by mutableStateOf<PrismPick?>(null)
+        private set
+
     var busy by mutableStateOf(false)
         private set
 
@@ -78,7 +97,17 @@ class GameSession(
         private set
     var maxChain by mutableIntStateOf(0)
         private set
+    var sealsBroken by mutableIntStateOf(0)
+        private set
     val colorExplosions = mutableStateMapOf<TileColor, Int>()
+
+    /** 모인 태양꽃 에너지 (0 .. [Rules.SUNFLOWER_CHARGE_COST]-1). */
+    var sunflowerEnergy by mutableIntStateOf(0)
+        private set
+
+    /** 들고 있는 태양꽃 타일 개수. */
+    var sunflowerCharges by mutableIntStateOf(0)
+        private set
 
     var result by mutableStateOf<StageResult?>(null)
         private set
@@ -89,6 +118,10 @@ class GameSession(
     val ripples = mutableStateListOf<RippleFx>()
     val particles = mutableStateListOf<ParticleFx>()
     val floaters = mutableStateListOf<FloaterFx>()
+    val rings = mutableStateListOf<RingFx>()
+    val sealFx = mutableStateListOf<SealFx>()
+    val sunflowerFx = mutableStateListOf<SunflowerFx>()
+    val prismFx = mutableStateListOf<PrismFx>()
     var banner by mutableStateOf<ChainBannerFx?>(null)
         private set
     var flash by mutableStateOf<FlashFx?>(null)
@@ -102,6 +135,8 @@ class GameSession(
     private var nextCue = 0
     private var timelineTotal = 0L
     private val rng = Random(20261219L)
+
+    val sunflowerEnabled: Boolean get() = config?.sunflowerEnabled == true
 
     // ------------------------------------------------------------------
     // 스테이지 시작 / 재시작
@@ -131,6 +166,8 @@ class GameSession(
         tickMs = 0L
         busy = false
         selectedSlot = -1
+        selectingSunflower = false
+        prismPick = null
         result = null
         clearFx()
         syncAllFromEngine(e)
@@ -144,17 +181,23 @@ class GameSession(
 
     private fun syncBoardFromEngine(e: GameEngine) {
         cells.clear()
-        for (c in e.board.cells()) {
+        seals.clear()
+        val cellsView = e.board.cells()
+        for ((i, c) in cellsView.withIndex()) {
             val s = c.stack
             cells += if (s == null) null else CellView(s.color, s.count)
+            seals += e.board.sealAt(i)
         }
         tray.clear()
-        for (i in 0 until Rules.TRAY_SIZE) tray += e.tray[i]
+        for (i in 0 until Rules.TRAY_SIZE) tray += e.tray.tile(i)
         movesRemaining = e.movesRemaining
         score = e.finalScore ?: e.score
         totalExplosions = e.totalExplosions
         chainBursts = e.chainBursts
         maxChain = e.maxChain
+        sealsBroken = e.sealsBroken
+        sunflowerEnergy = e.sunflowerEnergy
+        sunflowerCharges = e.sunflowerCharges
         colorExplosions.clear()
         for ((color, n) in e.colorExplosions()) if (n > 0) colorExplosions[color] = n
         selectedSlot = e.selectedSlot
@@ -166,6 +209,10 @@ class GameSession(
         ripples.clear()
         particles.clear()
         floaters.clear()
+        rings.clear()
+        sealFx.clear()
+        sunflowerFx.clear()
+        prismFx.clear()
         banner = null
         flash = null
         cellShake = null
@@ -173,15 +220,16 @@ class GameSession(
     }
 
     // ------------------------------------------------------------------
-    // 입력 (트레이·보드 터치)
+    // 입력 (트레이·보드 터치, 태양꽃, 프리즘 색 선택)
     // ------------------------------------------------------------------
 
     /** 트레이 슬롯 선택/해제. 놓을 칸이 없는 타일이면 흔들림 피드백(선택 불가). */
     fun onTrayTap(slot: Int) {
         val e = engine ?: return
-        if (busy || result != null) return
+        if (busy || result != null || prismPick != null) return
         if (slot !in 0 until Rules.TRAY_SIZE) return
-        if (tray.getOrNull(slot) == null) return
+        val tile = tray.getOrNull(slot) ?: return
+        if (selectingSunflower) selectingSunflower = false
 
         if (e.selectedSlot == slot) {
             e.clearSelection()
@@ -209,11 +257,39 @@ class GameSession(
     /** 보드의 [index] 칸 터치. 불가 칸이면 흔들림(타일 미소모·선택 유지). */
     fun onCellTap(index: Int) {
         val e = engine ?: return
-        if (busy || result != null) return
+        if (busy || result != null || prismPick != null) return
         if (index !in Board.COORDS.indices) return
-        if (e.selectedSlot < 0) return
-
         val coord = Board.COORDS[index]
+
+        if (selectingSunflower) {
+            val move = e.useSunflower(coord)
+            if (!move.accepted) {
+                when (move.rejection) {
+                    RejectReason.SEALED_TARGET, RejectReason.NO_STACK -> {
+                        cellShake = ShakeFx(ShakeKind.CELL, index, clock.nowMs)
+                        sfx.play(Sfx.ERROR)
+                        haptics.error()
+                    }
+                    RejectReason.NO_SUNFLOWER_CHARGE -> selectingSunflower = false
+                    else -> Unit
+                }
+                return
+            }
+            selectingSunflower = false
+            startPlayback(e, move)
+            return
+        }
+
+        if (e.selectedSlot < 0) return
+        val tile = e.tray.tile(e.selectedSlot) ?: return
+
+        // 프리즘을 빈 칸에 놓으면 색 선택 팝업을 연다.
+        if (tile.isPrism && e.board.isEmpty(coord)) {
+            prismPick = PrismPick(e.selectedSlot, coord)
+            sfx.play(Sfx.SELECT, volume = 0.75f, rate = 1.12f)
+            return
+        }
+
         val move = e.place(coord)
         if (!move.accepted) {
             when (move.rejection) {
@@ -229,24 +305,140 @@ class GameSession(
         startPlayback(e, move)
     }
 
+    /** 프리즘 색 선택 팝업에서 색을 골랐을 때. */
+    fun onPrismColorChosen(color: TileColor) {
+        val e = engine ?: return
+        val pick = prismPick ?: return
+        if (busy || result != null) return
+        prismPick = null
+        val move = e.place(pick.coord, color)
+        if (!move.accepted) {
+            val idx = Board.INDEX[pick.coord] ?: -1
+            if (idx >= 0 && move.rejection == RejectReason.COLOR_MISMATCH) {
+                cellShake = ShakeFx(ShakeKind.CELL, idx, clock.nowMs)
+                sfx.play(Sfx.ERROR)
+                haptics.error()
+            }
+            return
+        }
+        startPlayback(e, move)
+    }
+
+    /** 프리즘 색 선택 취소(타일을 소모하지 않고 선택 유지). */
+    fun cancelPrismPick() {
+        if (prismPick != null) {
+            prismPick = null
+            sfx.play(Sfx.SELECT, volume = 0.55f, rate = 0.86f)
+        }
+    }
+
+    /** 태양꽃 버튼 토글: 대상 스택을 고르는 모드로 들어가거나 나온다. */
+    fun onSunflowerTap() {
+        val e = engine ?: return
+        if (busy || result != null || prismPick != null) return
+        if (selectingSunflower) {
+            selectingSunflower = false
+            sfx.play(Sfx.SELECT, volume = 0.55f, rate = 0.86f)
+            return
+        }
+        if (!e.canUseSunflower()) {
+            sfx.play(Sfx.ERROR)
+            haptics.error()
+            return
+        }
+        if (e.state == GameState.TILE_SELECTED) e.clearSelection()
+        selectedSlot = -1
+        selectingSunflower = true
+        sfx.play(Sfx.SUNFLOWER, volume = 0.62f, rate = 1.15f)
+        haptics.place()
+    }
+
     /** 보드 밖 빈 곳 터치: 선택 해제. */
     fun onBackgroundTap() {
         val e = engine ?: return
-        if (busy || result != null) return
+        if (busy || result != null || prismPick != null) return
+        if (selectingSunflower) selectingSunflower = false
         if (e.selectedSlot >= 0) {
             e.clearSelection()
             selectedSlot = -1
         }
     }
 
+    // ------------------------------------------------------------------
+    // 드래그 앤 드롭 (트레이 → 보드)
+    // ------------------------------------------------------------------
+
+    /** 이 슬롯의 타일을 지금 집어 들 수 있는가. */
+    fun canDragTile(slot: Int): Boolean {
+        val e = engine ?: return false
+        if (busy || result != null || prismPick != null) return false
+        if (slot !in 0 until Rules.TRAY_SIZE) return false
+        val tile = tray.getOrNull(slot) ?: return false
+        return if (tile.isPrism) Board.SIZE > 0 else e.tray.isPlayable(e.board, slot)
+    }
+
+    /** 드래그 중인 타일이 [index] 칸에 놓아질 수 있는가(호버 판정). */
+    fun canDropAt(index: Int, tile: TrayTile?): Boolean {
+        val e = engine ?: return false
+        if (busy || result != null) return false
+        if (tile == null) return false
+        if (index !in Board.COORDS.indices) return false
+        if (tile.isPrism) return true // 빈 칸은 색 선택 팝업, 기존 스택은 자동 맞춤
+        val coord = Board.COORDS[index]
+        val existing = e.board.colorAt(coord)
+        return existing == null || existing == tile.color
+    }
+
+    /**
+     * 드래그로 [slot] 타일을 [index] 칸에 놓았을 때(손을 뗐을 때 호버 칸이 유효할 때만 호출된다).
+     * 성공하면 즉시 연출을 시작하고 true. 프리즘을 빈 칸에 놓으면 색 선택 팝업을 연다.
+     */
+    fun onDragPlace(slot: Int, index: Int): Boolean {
+        val e = engine ?: return false
+        if (busy || result != null || prismPick != null) return false
+        if (slot !in 0 until Rules.TRAY_SIZE) return false
+        val coord = Board.COORDS.getOrNull(index) ?: return false
+        val tile = tray.getOrNull(slot) ?: return false
+        selectingSunflower = false
+        if (e.state == GameState.TILE_SELECTED) e.clearSelection()
+
+        if (tile.isPrism && e.board.isEmpty(coord)) {
+            val selected = e.select(slot) ?: return false
+            selectedSlot = e.selectedSlot
+            prismPick = PrismPick(slot, coord)
+            sfx.play(Sfx.SELECT, volume = 0.75f, rate = 1.12f)
+            return true
+        }
+
+        val move = e.place(slot, coord)
+        if (!move.accepted) {
+            if (move.rejection == RejectReason.COLOR_MISMATCH) {
+                cellShake = ShakeFx(ShakeKind.CELL, index, clock.nowMs)
+                sfx.play(Sfx.ERROR)
+                haptics.error()
+            }
+            return false
+        }
+        startPlayback(e, move)
+        return true
+    }
+
+    /** 드래그를 보드 밖에서 놓아 취소했을 때의 조용한 피드백. */
+    fun onDragCancelled() {
+        if (busy || result != null) return
+        sfx.play(Sfx.SELECT, volume = 0.4f, rate = 0.8f)
+    }
+
     private fun startPlayback(e: GameEngine, move: com.glassterra.core.MoveResult) {
-        val tl = MoveTimelineBuilder.build(move.events, e.tray.colors())
+        val tl = MoveTimelineBuilder.build(move.events, e.tray.tiles())
         cues = tl.cues
         nextCue = 0
         timelineTotal = tl.totalMs
         tickMs = 0L
         clearFx()
         selectedSlot = -1
+        selectingSunflower = false
+        prismPick = null
         busy = true
         playToken++
     }
@@ -295,14 +487,31 @@ class GameSession(
                 pops[idx] = cue.timeMs
                 if (cue.slot in 0 until Rules.TRAY_SIZE) tray[cue.slot] = null
                 movesRemaining = (movesRemaining - 1).coerceAtLeast(0)
-                sfx.play(Sfx.PLACE, volume = 0.95f)
+                if (cue.isPrism) {
+                    // 프리즘: 무지갯빛이 선택한 색으로 물든다(v2.9 §5.1).
+                    sfx.play(Sfx.PRISM, volume = 0.90f)
+                    prismFx += PrismFx(idx, cue.color, cue.timeMs)
+                    spawnPrismSparkles(particles, cue.coord, cue.color, cue.timeMs, rng)
+                } else {
+                    sfx.play(Sfx.PLACE, volume = 0.95f)
+                }
                 haptics.place()
             }
 
             is Cue.Refill -> {
                 if (cue.slot in 0 until Rules.TRAY_SIZE) {
-                    tray[cue.slot] = cue.color
+                    tray[cue.slot] = cue.tile
                     trayPops[cue.slot] = cue.timeMs
+                }
+            }
+
+            is Cue.SpecialActivated -> {
+                val idx = Board.INDEX[cue.coord] ?: return
+                if (cue.kind == "SUNFLOWER") {
+                    sunflowerFx += SunflowerFx(idx, cue.timeMs)
+                    spawnSunflowerPetals(particles, cue.coord, cue.timeMs, rng)
+                    sfx.play(Sfx.SUNFLOWER, volume = 0.95f)
+                    haptics.explode(1)
                 }
             }
 
@@ -315,7 +524,8 @@ class GameSession(
                 colorExplosions[cue.color] = (colorExplosions[cue.color] ?: 0) + 1
                 if (cue.order > maxChain) maxChain = cue.order
 
-                spawnExplosionParticles(particles, cue.coord, cue.color, cue.timeMs, rng)
+                spawnExplosionParticles(particles, cue.coord, cue.color, cue.timeMs, rng, cue.order)
+                rings += RingFx(idx, cue.color, cue.timeMs, 420L + 55L * cue.order.coerceAtMost(4), cue.order)
                 floaters += FloaterFx(
                     text = "+$gained",
                     sub = if (cue.order >= 2) "${cue.order}연쇄!" else null,
@@ -341,6 +551,29 @@ class GameSession(
                 haptics.explode(cue.order)
             }
 
+            is Cue.SealCrack -> {
+                val idx = Board.INDEX[cue.coord] ?: return
+                seals[idx] = cue.remainingHp
+                sealFx += SealFx(idx, cue.timeMs, broken = false, hpAfter = cue.remainingHp)
+                sfx.play(Sfx.SEAL_CRACK, volume = 0.88f)
+            }
+
+            is Cue.SealBreak -> {
+                val idx = Board.INDEX[cue.coord] ?: return
+                seals[idx] = 0
+                sealFx += SealFx(idx, cue.timeMs, broken = true, hpAfter = 0)
+                sealsBroken += 1
+                sfx.play(Sfx.SEAL_BREAK, volume = 0.95f)
+                spawnPrismSparkles(particles, cue.coord, TileColor.BLUE, cue.timeMs, rng)
+                floaters += FloaterFx(
+                    text = "봉인 해제!",
+                    sub = null,
+                    cellIndex = idx,
+                    color = TileColor.BLUE,
+                    startMs = cue.timeMs,
+                )
+            }
+
             is Cue.RippleStart -> {
                 val from = Board.INDEX[cue.from] ?: return
                 val to = Board.INDEX[cue.to] ?: return
@@ -358,13 +591,25 @@ class GameSession(
                 banner = ChainBannerFx(cue.burstSize, cue.scoreGained, cue.timeMs, Timing.CHAIN_BANNER_MS + 140L)
                 chainBursts += 1
                 haptics.chain(cue.burstSize)
+                bgm?.duck()
+                if (sunflowerEnabled) {
+                    // 엔진과 같은 규칙으로 HUD 에너지·태양꽃 타일을 미리 반영한다(끝나면 엔진 값으로 동기화).
+                    sunflowerEnergy += Rules.SUNFLOWER_ENERGY_PER_CHAIN
+                    while (sunflowerEnergy >= Rules.SUNFLOWER_CHARGE_COST &&
+                        sunflowerCharges < Rules.SUNFLOWER_MAX_CHARGES
+                    ) {
+                        sunflowerEnergy -= Rules.SUNFLOWER_CHARGE_COST
+                        sunflowerCharges += 1
+                        sfx.play(Sfx.STAR, volume = 0.7f, rate = 1.08f)
+                    }
+                }
             }
 
             is Cue.Clear -> {
                 val cfg = config ?: return
                 val data = cue.result
                 val before = store.bestScore(data.stage)
-                store.recordClear(data.stage, data.stars, data.finalScore, data.droplets, data.seeds)
+                val restoredStep = store.recordClear(data.stage, data.stars, data.finalScore, data.droplets, data.seeds)
                 score = data.finalScore
                 movesRemaining = data.movesRemaining
                 result = StageResult.Cleared(
@@ -373,9 +618,11 @@ class GameSession(
                     previousBest = before,
                     newBest = data.finalScore > before,
                     firstClear = engine?.firstClear ?: false,
+                    restoredStep = restoredStep,
                 )
                 sfx.play(Sfx.CLEAR, volume = 0.95f)
                 haptics.clear()
+                bgm?.unduck()
             }
 
             is Cue.Fail -> {
@@ -383,6 +630,7 @@ class GameSession(
                 result = StageResult.Failed(data = cue.result, config = cfg)
                 sfx.play(Sfx.FAIL, volume = 0.9f)
                 haptics.fail()
+                bgm?.unduck()
             }
         }
     }
@@ -390,12 +638,15 @@ class GameSession(
     private fun finishTimeline() {
         busy = false
         selectedSlot = -1
+        selectingSunflower = false
         clearFx()
         tickMs = 0L
         engine?.let { e ->
             // 마지막 화면을 엔진의 최종 상태와 정확히 맞춘다(안전망).
             syncBoardFromEngine(e)
+            selectedSlot = -1
         }
+        bgm?.unduck()
     }
 
     // ------------------------------------------------------------------
@@ -409,11 +660,25 @@ class GameSession(
         GoalType.CHAIN_BURSTS -> chainBursts
         GoalType.MAX_CHAIN -> maxChain
         GoalType.SCORE -> score
+        GoalType.SEAL_BREAKS -> sealsBroken
     }
 
     fun isPlaceable(index: Int, color: TileColor): Boolean {
         val c = cells.getOrNull(index) ?: return true
         return c.color == color
+    }
+
+    /** 지금 선택된 타일이 [index] 칸에 놓아질 수 있는가(프리즘은 모든 칸). */
+    fun isPlaceableForSelected(index: Int): Boolean {
+        val tile = selectedTile() ?: return false
+        if (tile.isPrism) return true
+        return isPlaceable(index, tile.color!!)
+    }
+
+    /** 태양꽃 타깃으로 고를 수 있는 칸인가(스택이 있고 봉인되지 않은 칸). */
+    fun isSunflowerTarget(index: Int): Boolean {
+        if (cells.getOrNull(index) == null) return false
+        return (seals.getOrNull(index) ?: 0) == 0
     }
 
     fun placeableCount(color: TileColor): Int {
@@ -422,16 +687,18 @@ class GameSession(
         return n
     }
 
-    fun selectedColor(): TileColor? {
+    fun selectedTile(): TrayTile? {
         val slot = selectedSlot
         if (slot !in 0 until Rules.TRAY_SIZE) return null
         return tray.getOrNull(slot)
     }
 
+    fun selectedColor(): TileColor? = selectedTile()?.color
+
     /** 재시작 버튼·뒤로가기 등 UI 동작 소리. */
     fun clickSound() = sfx.play(Sfx.SELECT, volume = 0.7f)
 
-    /** 다음 스테이지로(마지막이면 목록으로). GameScreen 팝업 버튼에서 호출. */
+    /** 다음 스테이지로(마지막이면 null). GameScreen 팝업 버튼에서 호출. */
     fun nextStageOrNull(): Int? {
         val next = stageIndex + 1
         return if (next in stages.indices) next else null

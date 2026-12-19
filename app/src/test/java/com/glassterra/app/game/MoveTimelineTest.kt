@@ -8,6 +8,11 @@ import com.glassterra.core.HexCoord
 import com.glassterra.core.MoveResult
 import com.glassterra.core.StageCatalog
 import com.glassterra.core.TileColor
+import com.glassterra.core.TrayTile
+import com.glassterra.core.TileKind
+import com.glassterra.core.SpecialTileActivated
+import com.glassterra.core.StackExploded
+import com.glassterra.core.StageCleared
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -25,7 +30,7 @@ class MoveTimelineTest {
     private val stages = StageCatalog.loadDefault()
 
     private fun build(engine: GameEngine, move: MoveResult): MoveTimeline =
-        MoveTimelineBuilder.build(move.events, engine.tray.colors())
+        MoveTimelineBuilder.build(move.events, engine.tray.tiles())
 
     @Test
     fun `배치만 있는 이동 - 배치는 100~180ms, 트레이 보충은 배치 직후`() {
@@ -121,7 +126,7 @@ class MoveTimelineTest {
             events = listOf(com.glassterra.core.TilePlaced(0, TileColor.CORAL, from)) +
                 com.glassterra.core.StackIncreased(from, TileColor.CORAL, 10, 1, com.glassterra.core.IncreaseSource.PLACEMENT) +
                 com.glassterra.core.StackExploded(from, TileColor.CORAL, 10, 0, 1, 1) + burst,
-            refillColors = listOf(TileColor.MINT, null, null),
+            refillTiles = listOf(TrayTile.basic(TileColor.MINT), null, null),
         )
         val starts = tl.cues.filterIsInstance<Cue.RippleStart>()
         assertEquals(2, starts.size)
@@ -187,6 +192,72 @@ class MoveTimelineTest {
         assertTrue(tl.hasResult)
     }
 
+    @Test
+    fun `프리즘 타일 배치 - 배치 큐에 프리즘 표시가 실리고 보충도 프리즘을 알려 준다`() {
+        val coord = HexCoord(0, 0)
+        val events = listOf(
+            com.glassterra.core.TilePlaced(0, TileColor.GOLD, coord, TileKind.PRISM),
+            com.glassterra.core.StackIncreased(coord, TileColor.GOLD, 1, 1, com.glassterra.core.IncreaseSource.PLACEMENT),
+            SpecialTileActivated(coord, "PRISM"),
+        )
+        val tl = MoveTimelineBuilder.build(events, listOf(TrayTile.prism(), TrayTile.basic(TileColor.MINT), null))
+        val place = tl.cues.filterIsInstance<Cue.PlaceStart>().single()
+        assertTrue("프리즘 배치 표시", place.isPrism)
+        assertEquals(TileColor.GOLD, place.color)
+        val refill = tl.cues.filterIsInstance<Cue.Refill>().single()
+        assertTrue("보충된 타일도 프리즘", refill.isPrism)
+        // 프리즘 발동은 PlaceStart.isPrism 으로 접히므로 별도 SpecialActivated 큐가 생기지 않는다.
+        assertTrue(tl.cues.none { it is Cue.SpecialActivated })
+        assertEquals(2, tl.cues.size)
+    }
+
+    @Test
+    fun `태양꽃 발동 - 배치 없이 SpecialActivated 뒤 폭발이 이어진다`() {
+        val coord = HexCoord(0, 0)
+        val events = listOf(
+            SpecialTileActivated(coord, "SUNFLOWER"),
+            StackExploded(coord, TileColor.CORAL, 5, 0, 1, 1),
+        )
+        val tl = MoveTimelineBuilder.build(events, listOf(null, null, null))
+        assertTrue(tl.cues.none { it is Cue.PlaceStart })
+        val special = tl.cues.filterIsInstance<Cue.SpecialActivated>().single()
+        assertEquals(coord, special.coord)
+        assertEquals("SUNFLOWER", special.kind)
+        assertEquals(0L, special.timeMs)
+        val explode = tl.cues.filterIsInstance<Cue.ExplodeStart>().single()
+        assertEquals(special.timeMs + Timing.SPECIAL_ACTIVATE_MS, explode.timeMs)
+        assertEquals(1, explode.order)
+    }
+
+    @Test
+    fun `봉인된 유리 - 폭발과 같은 시각에 균열·해제 큐가 생기고 다음 연쇄보다 먼저다`() {
+        val c0 = HexCoord(0, 0)
+        val c1 = HexCoord(1, 0)
+        val events = listOf(
+            SpecialTileActivated(c0, "SUNFLOWER"),
+            StackExploded(c0, TileColor.CORAL, 10, 0, 1, 2),
+            com.glassterra.core.ObstacleDamaged(c0, 1),
+            StackExploded(c1, TileColor.CORAL, 10, 0, 2, 2),
+            com.glassterra.core.ObstacleDamaged(c1, 0),
+            com.glassterra.core.ObstacleRemoved(c1),
+        )
+        val tl = MoveTimelineBuilder.build(events, listOf(null, null, null))
+        val cracks = tl.cues.filterIsInstance<Cue.SealCrack>()
+        assertEquals(2, cracks.size)
+        assertEquals(1, cracks[0].remainingHp)
+        assertEquals(0, cracks[1].remainingHp)
+        val broke = tl.cues.filterIsInstance<Cue.SealBreak>().single()
+        assertEquals(c1, broke.coord)
+        val explodes = tl.cues.filterIsInstance<Cue.ExplodeStart>()
+        assertEquals(2, explodes.size)
+        // 첫 폭발(0,0) 때의 균열은 첫 폭발 시각, 두 번째 폭발(1,0)의 해제는 두 번째 폭발 시각과 같다.
+        assertEquals(explodes[0].timeMs, cracks[0].timeMs)
+        assertEquals(explodes[1].timeMs, cracks[1].timeMs)
+        assertEquals(explodes[1].timeMs, broke.timeMs)
+        // 큐 정렬(시간 비내림차순) 유지
+        assertTrue(tl.cues.zipWithNext().all { (a, b) -> a.timeMs <= b.timeMs })
+    }
+
     /**
      * GameSession.applyCue 와 같은 규칙으로 큐를 화면 상태에 적용하는 테스트용 재생기.
      * 큐 스트림만으로 엔진의 최종 보드·트레이·점수·목표 진행도를 정확히 재구성할 수 있는지 검증한다.
@@ -196,6 +267,9 @@ class MoveTimelineTest {
             it.stack?.let { s -> CellView(s.color, s.count) }
         }.toMutableList()
         val tray: MutableList<TileColor?> = engine.tray.colors().toMutableList()
+        val seals: MutableList<Int> = (0 until Board.SIZE).map { engine.board.sealAt(it) }.toMutableList()
+        var sealsBroken = 0
+        var specialActivations = 0
         val colorExplosions = HashMap<TileColor, Int>()
         val pops = HashSet<Int>()
         var movesRemaining = cfgMoves
@@ -235,6 +309,19 @@ class MoveTimelineTest {
                     val idx = Board.INDEX[cue.to] ?: return
                     cells[idx] = CellView(cue.color, cue.newCount)
                     pops += idx
+                }
+
+                is Cue.SpecialActivated -> specialActivations++
+
+                is Cue.SealCrack -> {
+                    val idx = Board.INDEX[cue.coord] ?: return
+                    seals[idx] = cue.remainingHp
+                }
+
+                is Cue.SealBreak -> {
+                    val idx = Board.INDEX[cue.coord] ?: return
+                    sealsBroken++
+                    seals[idx] = 0
                 }
 
                 is Cue.ChainStart -> chainBursts++
@@ -283,7 +370,7 @@ class MoveTimelineTest {
                     }
                     val target = bestCoord ?: break
                     lastMove = engine.place(bestSlot, target)
-                    val tl = MoveTimelineBuilder.build(lastMove.events, engine.tray.colors())
+                    val tl = MoveTimelineBuilder.build(lastMove.events, engine.tray.tiles())
                     for (cue in tl.cues) replay.apply(cue)
 
                     // ---- 매 수마다 화면 상태 == 엔진 상태 ----
@@ -298,6 +385,10 @@ class MoveTimelineTest {
                         }
                     }
                     assertEquals("tray", engine.tray.colors(), replay.tray)
+                    for (i in Board.COORDS.indices) {
+                        assertEquals("stage ${cfg.stage} seed $seed seal $i", engine.board.sealAt(i), replay.seals[i])
+                    }
+                    assertEquals("sealsBroken", engine.sealsBroken, replay.sealsBroken)
                     assertEquals("moves", engine.movesRemaining, replay.movesRemaining)
                     assertEquals("score", engine.finalScore ?: engine.score, replay.score)
                     assertEquals("totalExplosions", engine.totalExplosions, replay.totalExplosions)

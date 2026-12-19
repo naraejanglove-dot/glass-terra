@@ -22,6 +22,9 @@ object Rules {
     /** 파문 규칙 v1: 폭발한 칸과 육각 인접한 같은 색 스택에 더해지는 수량. */
     const val RIPPLE_AMOUNT = 1
 
+    /** 봉인된 유리: 폭발 1회당 감소하는 내구도. */
+    const val SEAL_DAMAGE_PER_EXPLOSION = 1
+
     /** 기본 폭발 점수. 한 번의 폭발 묶음에서 n번째 폭발은 n × 이 값. */
     const val BASE_EXPLOSION_SCORE = 100
 
@@ -45,4 +48,26 @@ object Rules {
 
     /** 별 등급 수. 1★ = 클리어, 2★·3★ = 스테이지별 점수 기준. */
     const val MAX_STARS = 3
+
+    // ------------------------------------------------------------------
+    // Phase 2 — v2.7 특수 타일·장애물 수치 (docs/glass-terra-rules-v1.md 18장)
+    // ------------------------------------------------------------------
+
+    /** 봉인된 유리(장애물) 기본 내구도. 폭발이 일어날 때마다 1씩 줄고 0이면 해제된다. */
+    const val SEAL_HP = 2
+
+    /** 연쇄 폭발(2회 이상 폭발한 배치) 1회로 얻는 태양꽃 에너지. */
+    const val SUNFLOWER_ENERGY_PER_CHAIN = 1
+
+    /** 태양꽃 타일 1개를 만드는 데 필요한 에너지. */
+    const val SUNFLOWER_CHARGE_COST = 3
+
+    /** 한 스테이지에서 들고 있을 수 있는 태양꽃 타일 최대 개수. */
+    const val SUNFLOWER_MAX_CHARGES = 2
+
+    /** 태양꽃 타일이 즉시 폭발시킬 때 제거하는 최대 수량(일반 폭발과 같은 10개). */
+    const val SUNFLOWER_REMOVE = 10
+
+    /** 기본 프리즘 출현율(스테이지가 프리즘을 켰을 때의 기본값). */
+    const val DEFAULT_PRISM_RATE = 0.08
 }

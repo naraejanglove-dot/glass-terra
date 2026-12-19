@@ -24,7 +24,7 @@ class GameEngineTest {
         hint = "",
         moves = moves,
         initialTiles = tiles,
-        initialTray = tray,
+        initialTray = tray?.map { TrayTile.basic(it) },
         goals = goals,
         star2Score = star2,
         star3Score = star3,
@@ -436,14 +436,14 @@ class GameEngineTest {
         val board = Board.of(
             Board.COORDS.map { c -> InitialTile(c.q, c.r, TileColor.CORAL, 1) },
         )
-        val tray = Tray(listOf(TileColor.CORAL, TileColor.MINT, TileColor.GOLD))
+        val tray = Tray(listOf(TileColor.CORAL, TileColor.MINT, TileColor.GOLD).map { TrayTile.basic(it) })
         assertFalse(tray.isPlayable(board, 1))
         assertFalse(tray.isPlayable(board, 2))
         assertTrue(tray.isPlayable(board, 0))
         assertFalse(tray.allBlocked(board))
         assertEquals(listOf(1, 2), tray.blockedSlots(board))
 
-        val blockedTray = Tray(listOf(TileColor.MINT, TileColor.BLUE, TileColor.GOLD))
+        val blockedTray = Tray(listOf(TileColor.MINT, TileColor.BLUE, TileColor.GOLD).map { TrayTile.basic(it) })
         assertTrue(blockedTray.allBlocked(board))
     }
 }

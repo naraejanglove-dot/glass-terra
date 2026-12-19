@@ -52,22 +52,24 @@ sealed interface GameEvent {
     val level: EventLevel
 }
 
-/** 타일을 골랐을 때(트레이 슬롯 선택). */
+/** 타일을 골랐을 때(트레이 슬롯 선택). 프리즘 타일이면 [color] 가 null 이고 [kind] 가 [TileKind.PRISM] 이다. */
 data class TileSelected(
     val slot: Int,
-    val color: TileColor,
+    val color: TileColor?,
     /** 지금 이 타일을 놓을 수 있는 칸 수. 0이면 이 타일은 막혀 있다. */
     val placeableCellCount: Int,
+    val kind: TileKind = TileKind.BASIC,
 ) : GameEvent {
     override val type: GameEventType get() = GameEventType.TILE_SELECTED
     override val level: EventLevel get() = EventLevel.BASIC
 }
 
-/** 타일을 보드 칸에 배치했을 때. */
+/** 타일을 보드 칸에 배치했을 때. [color] 는 실제로 놓인 색(프리즘의 경우 선택•자동 결정된 색)이다. */
 data class TilePlaced(
     val slot: Int,
     val color: TileColor,
     val coord: HexCoord,
+    val kind: TileKind = TileKind.BASIC,
 ) : GameEvent {
     override val type: GameEventType get() = GameEventType.TILE_PLACED
     override val level: EventLevel get() = EventLevel.BASIC
@@ -116,7 +118,7 @@ data class ChainExploded(
     override val level: EventLevel get() = EventLevel.SPECIAL
 }
 
-/** 특수 타일 발동 (v2.7 확장 — P0 미사용). */
+/** 특수 타일 발동 (v2.7: 프리즘 = "PRISM", 태양꽃 = "SUNFLOWER"). */
 data class SpecialTileActivated(
     val coord: HexCoord,
     val kind: String,
@@ -125,7 +127,7 @@ data class SpecialTileActivated(
     override val level: EventLevel get() = EventLevel.SPECIAL
 }
 
-/** 봉인된 유리 등 장애물 피해 (v2.7 확장 — P0 미사용). */
+/** 봉인된 유리 등 장애물이 폭발로 손상됐을 때(v2.7). */
 data class ObstacleDamaged(
     val coord: HexCoord,
     val remainingHp: Int,
@@ -134,7 +136,7 @@ data class ObstacleDamaged(
     override val level: EventLevel get() = EventLevel.SUCCESS
 }
 
-/** 장애물 제거 (v2.7 확장 — P0 미사용). */
+/** 장애물 제거 — 봉인 해제(v2.7). */
 data class ObstacleRemoved(
     val coord: HexCoord,
 ) : GameEvent {
