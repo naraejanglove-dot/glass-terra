@@ -1,0 +1,126 @@
+package com.glassterra.core
+
+/**
+ * `stages.json` 을 읽어 스테이지 1~10 설정을 검증·제공한다.
+ */
+object StageCatalog {
+
+    const val RESOURCE_PATH = "/stages.json"
+
+    /** 클래스패스의 stages.json 을 읽는다. */
+    fun loadDefault(): List<StageConfig> {
+        val stream = StageCatalog::class.java.getResourceAsStream(RESOURCE_PATH)
+            ?: error("리소스 $RESOURCE_PATH 를 찾지 못했습니다.")
+        val text = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        return parse(text)
+    }
+
+    /** stages.json 텍스트를 파싱하고 규칙 v1 제약을 검증한다. */
+    fun parse(jsonText: String): List<StageConfig> {
+        val root = MiniJson.parse(jsonText).asJsonObject()
+        val stages = root["stages"].asJsonArray().map { parseStage(it.asJsonObject()) }
+        validate(stages)
+        return stages
+    }
+
+    private fun parseStage(obj: Map<String, Any?>): StageConfig {
+        val stage = obj["stage"].asJsonInt()
+        val tiles = (obj["initialTiles"] ?: emptyList<Any?>()).asJsonArray().map { t ->
+            val o = t.asJsonObject()
+            InitialTile(
+                q = o["q"].asJsonInt(),
+                r = o["r"].asJsonInt(),
+                color = TileColor.fromCode(o["color"].asJsonString()),
+                count = o["count"].asJsonInt(),
+            )
+        }
+        val tray = obj["initialTray"]?.let { arr ->
+            arr.asJsonArray().map { TileColor.fromCode(it.asJsonString()) }
+        }
+        val goals = obj["goals"].asJsonArray().map { g ->
+            val o = g.asJsonObject()
+            val type = GoalType.valueOf(o["type"].asJsonString())
+            val color = o["color"]?.let { TileColor.fromCode(it.asJsonString()) }
+            Goal(type = type, target = o["target"].asJsonInt(), color = color)
+        }
+        return StageConfig(
+            stage = stage,
+            title = obj["title"].asJsonString(),
+            subtitle = obj["subtitle"]?.asJsonString() ?: "",
+            hint = obj["hint"]?.asJsonString() ?: "",
+            moves = obj["moves"].asJsonInt(),
+            initialTiles = tiles,
+            initialTray = tray,
+            goals = goals,
+            star2Score = obj["star2Score"].asJsonInt(),
+            star3Score = obj["star3Score"].asJsonInt(),
+            dropletsClear = obj["dropletsClear"]?.asJsonInt() ?: Rules.DROPLETS_ON_CLEAR,
+            seedFirstClear = obj["seedFirstClear"]?.asJsonInt() ?: 0,
+        )
+    }
+
+    /** 규칙 v1 제약: 스테이지 1~10 연속, 보드 크기·프리필 유효성, 목표 유효성. */
+    fun validate(stages: List<StageConfig>) {
+        require(stages.size == 10) { "스테이지는 정확히 10개여야 합니다 (현재 ${stages.size}개)." }
+        require(stages.map { it.stage } == (1..10).toList()) { "스테이지 번호는 1~10 연속이어야 합니다." }
+        for (s in stages) {
+            require(s.initialTiles.size <= Rules.BOARD_SIZE) { "스테이지 ${s.stage}: initialTiles 가 보드보다 많습니다." }
+            // Board.of 가 좌표·수량을 검증한다.
+            s.createBoard()
+            for (g in s.goals) {
+                if (g.type == GoalType.COLOR_EXPLOSIONS) {
+                    requireNotNull(g.color) { "스테이지 ${s.stage}: 색 목표에 color 가 없습니다." }
+                }
+                if (g.type == GoalType.TOTAL_EXPLOSIONS && g.target > s.moves) {
+                    require(false) { "스테이지 ${s.stage}: 총 폭발 목표(${g.target})가 이동 수(${s.moves})보다 큽니다." }
+                }
+                if (g.type == GoalType.COLOR_EXPLOSIONS) {
+                    require(g.target <= s.moves) { "스테이지 ${s.stage}: 색 폭발 목표가 이동 수보다 큽니다." }
+                }
+                if (g.type == GoalType.CHAIN_BURSTS) {
+                    require(g.target <= s.moves) { "스테이지 ${s.stage}: 연쇄 목표가 이동 수보다 큽니다." }
+                }
+                if (g.type == GoalType.MAX_CHAIN) {
+                    require(g.target in 2..s.moves) { "스테이지 ${s.stage}: 최대 연쇄 목표는 2 이상이어야 합니다." }
+                }
+            }
+        }
+    }
+
+    /** 스테이지 설정을 다시 stages.json 형식의 문자열로 쓴다(시뮬레이터·문서용). */
+    fun toJson(stages: List<StageConfig>, version: String = "1.0"): String = buildString {
+        append("{\n  \"version\": \"").append(version).append("\",\n  \"stages\": [\n")
+        stages.forEachIndexed { i, s ->
+            append("    {\n")
+            append("      \"stage\": ").append(s.stage).append(",\n")
+            append("      \"title\": \"").append(s.title).append("\",\n")
+            append("      \"subtitle\": \"").append(s.subtitle).append("\",\n")
+            append("      \"hint\": \"").append(s.hint).append("\",\n")
+            append("      \"moves\": ").append(s.moves).append(",\n")
+            if (s.initialTray != null) {
+                append("      \"initialTray\": [").append(s.initialTray.joinToString(", ") { "\"${it.code}\"" }).append("],\n")
+            }
+            append("      \"initialTiles\": [")
+            if (s.initialTiles.isNotEmpty()) {
+                append("\n")
+                s.initialTiles.forEachIndexed { j, t ->
+                    append("        {\"q\": ").append(t.q).append(", \"r\": ").append(t.r)
+                        .append(", \"color\": \"").append(t.color.code).append("\", \"count\": ").append(t.count).append("}")
+                    if (j < s.initialTiles.lastIndex) append(",")
+                    append("\n")
+                }
+                append("      ")
+            }
+            append("],\n")
+            append("      \"goals\": [").append(s.goals.joinToString(", ") { it.toJson() }).append("],\n")
+            append("      \"star2Score\": ").append(s.star2Score).append(",\n")
+            append("      \"star3Score\": ").append(s.star3Score).append(",\n")
+            append("      \"dropletsClear\": ").append(s.dropletsClear).append(",\n")
+            append("      \"seedFirstClear\": ").append(s.seedFirstClear).append("\n")
+            append("    }")
+            if (i < stages.lastIndex) append(",")
+            append("\n")
+        }
+        append("  ]\n}\n")
+    }
+}
