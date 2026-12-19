@@ -1,0 +1,72 @@
+# GLASS TERRA — GitHub Actions 빌드 워크플로 예시
+#
+# 사용법: 이 파일 내용을 저장소의 `.github/workflows/build.yml` 로 추가(커밋)하면
+# main 에 푸시할 때마다 테스트와 디버그 APK 빌드가 돌고, Actions 실행 화면의
+# Artifacts 에서 `GlassTerra-debug-APK` (app-debug.apk) 를 내려받을 수 있다.
+# (GitHub 웹 UI: Add file → Create new file → 파일 이름에 .github/workflows/build.yml 입력)
+
+name: Build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-build:
+    name: Tests + Debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Core tests (rules v1, 59 tests)
+        run: ./gradlew --no-daemon --stacktrace :core:test
+
+      - name: App unit tests (v2.9 timeline, 6 tests)
+        run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
+
+      - name: Build debug APK
+        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
+
+      - name: Upload debug APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GlassTerra-debug-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            core/build/reports/tests/test
+            app/build/reports/tests/testDebugUnitTest
+          if-no-files-found: ignore
+          retention-days: 7

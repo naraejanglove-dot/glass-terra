@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "glass-terra"
 include(":core")
+include(":app")

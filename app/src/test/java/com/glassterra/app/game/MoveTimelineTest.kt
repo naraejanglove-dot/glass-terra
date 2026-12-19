@@ -1,0 +1,326 @@
+package com.glassterra.app.game
+
+import com.glassterra.core.Board
+import com.glassterra.core.FailReason
+import com.glassterra.core.GameEngine
+import com.glassterra.core.GameState
+import com.glassterra.core.HexCoord
+import com.glassterra.core.MoveResult
+import com.glassterra.core.StageCatalog
+import com.glassterra.core.TileColor
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * 연출 타임라인(v2.9 타이밍 밴드) 단위 테스트.
+ *
+ * - 배치 100~180ms · 폭발 250~400ms · 연쇄 간 100~180ms · 2연쇄 이상 강조 정지 50~80ms
+ * - 실제 GameEngine(규칙 v1) 이벤트로 타임라인을 만들어 검증한다.
+ */
+class MoveTimelineTest {
+
+    private val stages = StageCatalog.loadDefault()
+
+    private fun build(engine: GameEngine, move: MoveResult): MoveTimeline =
+        MoveTimelineBuilder.build(move.events, engine.tray.colors())
+
+    @Test
+    fun `배치만 있는 이동 - 배치는 100~180ms, 트레이 보충은 배치 직후`() {
+        val engine = GameEngine(stages[0], seed = 2026L) // 스테이지 1: (0,0) 산호 8
+        val move = engine.place(0, HexCoord(0, 0))        // 산호 8 → 9 (폭발 없음)
+        assertTrue(move.accepted)
+        assertEquals(0, move.explosionCount)
+
+        val tl = build(engine, move)
+        assertFalse(tl.hasResult)
+        assertEquals(2, tl.cues.size)
+
+        val place = tl.cues[0] as Cue.PlaceStart
+        val refill = tl.cues[1] as Cue.Refill
+        assertEquals(0L, place.timeMs)
+        assertEquals(HexCoord(0, 0), place.coord)
+        assertEquals(9, place.newCount)
+        assertEquals(Timing.PLACE_MS, refill.timeMs)
+        assertEquals(0, refill.slot)
+        assertNotNull(refill.color)
+        assertTrue("배치 연출은 100~180ms", Timing.PLACE_MS in 100L..180L)
+        assertTrue("배치 연출", refill.timeMs - place.timeMs in 100L..180L)
+        assertTrue("타임라인은 마지막 큐 뒤에 꼬리가 있다", tl.totalMs > refill.timeMs)
+    }
+
+    @Test
+    fun `3연쇄 - 폭발 250~400ms, 파문 100~180ms, 2연쇄 강조 정지 50~80ms`() {
+        // 스테이지 5: (-1,0)·(0,0)·(1,0) 산호 9 일직선, 초기 트레이 [산호, 민트, 블루]
+        val engine = GameEngine(stages[4], seed = 7L)
+        val move = engine.place(0, HexCoord(-1, 0))
+        assertTrue(move.accepted)
+        assertEquals(3, move.explosionCount)
+
+        val tl = build(engine, move)
+        assertTrue(tl.cues.zipWithNext().all { (a, b) -> a.timeMs <= b.timeMs })
+
+        val explodes = tl.cues.filterIsInstance<Cue.ExplodeStart>()
+        assertEquals(3, explodes.size)
+        assertEquals(listOf(1, 2, 3), explodes.map { it.order })
+        assertTrue(explodes.all { it.burstSize == 3 })
+
+        val ripples = tl.cues.filterIsInstance<Cue.RippleStart>()
+        val arrives = tl.cues.filterIsInstance<Cue.RippleArrive>()
+        assertEquals(2, ripples.size)
+        assertEquals(2, arrives.size)
+
+        // 배치 → 첫 폭발
+        val place = tl.cues.first() as Cue.PlaceStart
+        assertEquals(0L, place.timeMs)
+        assertTrue(explodes[0].timeMs - place.timeMs in 100L..180L)
+
+        // 폭발 1회 연출 250~400ms, 파문 이동 100~180ms, 그 뒤 50~80ms 강조 정지
+        for (k in 0..1) {
+            val explode = explodes[k]
+            val arrive = arrives[k]
+            val nextExplode = explodes[k + 1]
+            assertTrue("파문은 폭발 직후 출발", ripples[k].timeMs - explode.timeMs in 250L..400L)
+            assertTrue("파문 이동은 100~180ms", arrive.timeMs - ripples[k].timeMs in 100L..180L)
+            assertTrue("2연쇄 이상 강조 정지는 50~80ms", nextExplode.timeMs - arrive.timeMs in 50L..80L)
+        }
+
+        // 마지막 폭발 뒤 연쇄 요약 배너가 한 번
+        val chain = tl.cues.filterIsInstance<Cue.ChainStart>()
+        assertEquals(1, chain.size)
+        assertEquals(3, chain[0].burstSize)
+        assertEquals(100 + 200 + 300, chain[0].scoreGained)
+        assertTrue(chain[0].timeMs - explodes[2].timeMs in 250L..400L)
+
+        // 파문 도착 좌표 순서: (-1,0) 폭발 → (0,0), (0,0) 폭발 → (1,0)
+        assertEquals(HexCoord(0, 0), arrives[0].to)
+        assertEquals(10, arrives[0].newCount)
+        assertEquals(HexCoord(1, 0), arrives[1].to)
+        assertEquals(10, arrives[1].newCount)
+
+        // 스테이지 5 목표(총 7 + 연쇄 1)는 아직 미달 → 결과 큐 없음
+        assertFalse(tl.hasResult)
+    }
+
+    @Test
+    fun `같은 폭발에서 나온 여러 파문은 동시에 출발한다`() {
+        // 스테이지 6: (0,0)·(1,0) 블루 8. (0,0)에 블루를 두 번 넣으면 10 폭발 → (1,0) 8+1=9 (파문 1개)
+        // 스테이지 7: (-1,0) 산호 8, (0,-1) 산호 8 — 둘 다 (0,0)=민트 이웃이 아니다.
+        // 스테이지 5: (-1,0)·(0,0)·(1,0) 산호 9 → 폭발 1회차 때 이웃 중 같은 색은 (0,0) 하나뿐.
+        // 여러 파문이 동시에 나가는 배치를 직접 만들기 위해 스테이지 10의 초기 보드를 쓴다:
+        // (-1,1) 산호 9 · (0,1) 산호 8 · (1,1) 산호 9, (0,0) 블루 8 · (1,0) 민트 8 …
+        // 여기서는 엔진 이벤트 순서(같은 fromExplosion 연속 파문)를 합성 이벤트로 검증한다.
+        val from = HexCoord(-1, 1)
+        val burst = listOf(
+            com.glassterra.core.StackIncreased(HexCoord(0, 1), TileColor.CORAL, 9, 1, com.glassterra.core.IncreaseSource.RIPPLE, from),
+            com.glassterra.core.StackIncreased(HexCoord(1, 1), TileColor.CORAL, 10, 1, com.glassterra.core.IncreaseSource.RIPPLE, from),
+        )
+        val tl = MoveTimelineBuilder.build(
+            events = listOf(com.glassterra.core.TilePlaced(0, TileColor.CORAL, from)) +
+                com.glassterra.core.StackIncreased(from, TileColor.CORAL, 10, 1, com.glassterra.core.IncreaseSource.PLACEMENT) +
+                com.glassterra.core.StackExploded(from, TileColor.CORAL, 10, 0, 1, 1) + burst,
+            refillColors = listOf(TileColor.MINT, null, null),
+        )
+        val starts = tl.cues.filterIsInstance<Cue.RippleStart>()
+        assertEquals(2, starts.size)
+        assertEquals("여러 파문은 같은 시각에 출발", starts[0].timeMs, starts[1].timeMs)
+        val arriveTimes = tl.cues.filterIsInstance<Cue.RippleArrive>().map { it.timeMs }
+        assertEquals(1, arriveTimes.distinct().size)
+    }
+
+    @Test
+    fun `클리어 - 마지막 큐는 Clear이고 결과 플래그가 선다`() {
+        // 스테이지 1을 클리어할 수 있는 시드를 찾아 그 마지막 수의 타임라인을 검사한다.
+        var found: MoveTimeline? = null
+        var lastMove: MoveResult? = null
+        for (seed in 0L until 400L) {
+            val engine = GameEngine(stages[0], seed)
+            var m: MoveResult? = null
+            var guard = 0
+            while (engine.state != GameState.CLEARED && engine.state != GameState.FAILED && guard++ < 20) {
+                val tray = engine.tray.colors()
+                val coralSlot = tray.indexOf(TileColor.CORAL)
+                val slot = if (coralSlot >= 0) coralSlot else 0
+                val color = engine.tray[slot] ?: break
+                val cells = engine.board.placeableCells(color)
+                if (cells.isEmpty()) break
+                val target = if (color == TileColor.CORAL && cells.contains(HexCoord(0, 0))) HexCoord(0, 0) else cells.first()
+                m = engine.place(slot, target)
+            }
+            if (engine.state == GameState.CLEARED && m != null) {
+                found = build(engine, m)
+                lastMove = m
+                break
+            }
+        }
+        assertNotNull("스테이지 1을 클리어하는 시드를 찾지 못했다", found)
+        val tl = found!!
+        val last = tl.cues.last()
+        assertTrue("마지막 큐는 Clear", last is Cue.Clear)
+        assertTrue(tl.hasResult)
+        assertTrue(tl.totalMs > last.timeMs)
+        val cleared = last as Cue.Clear
+        assertTrue(cleared.result.stars in 1..3)
+        assertNotNull(lastMove)
+    }
+
+    @Test
+    fun `실패(이동 소진) - 마지막 큐는 Fail이고 사유가 MOVES_EXHAUSTED`() {
+        val engine = GameEngine(stages[0], seed = 11L)
+        var m: MoveResult? = null
+        var used = 0
+        while (engine.state != GameState.CLEARED && engine.state != GameState.FAILED) {
+            val slot = 0
+            val color = engine.tray[slot] ?: break
+            // 빈 칸마다 타일 하나씩만 놓아 폭발이 나지 않게 한다.
+            val empty = engine.board.placeableCells(color).firstOrNull { engine.board.isEmpty(it) } ?: break
+            m = engine.place(slot, empty)
+            used++
+            if (used > 30) break
+        }
+        assertEquals(GameState.FAILED, engine.state)
+        val tl = build(engine, m!!)
+        val fail = tl.cues.last() as Cue.Fail
+        assertEquals(FailReason.MOVES_EXHAUSTED, fail.result.reason)
+        assertTrue(tl.hasResult)
+    }
+
+    /**
+     * GameSession.applyCue 와 같은 규칙으로 큐를 화면 상태에 적용하는 테스트용 재생기.
+     * 큐 스트림만으로 엔진의 최종 보드·트레이·점수·목표 진행도를 정확히 재구성할 수 있는지 검증한다.
+     */
+    private class CueReplay(engine: GameEngine, cfgMoves: Int) {
+        val cells: MutableList<CellView?> = engine.board.cells().map {
+            it.stack?.let { s -> CellView(s.color, s.count) }
+        }.toMutableList()
+        val tray: MutableList<TileColor?> = engine.tray.colors().toMutableList()
+        val colorExplosions = HashMap<TileColor, Int>()
+        val pops = HashSet<Int>()
+        var movesRemaining = cfgMoves
+        var score = 0
+        var totalExplosions = 0
+        var chainBursts = 0
+        var maxChain = 0
+        var cleared: com.glassterra.core.StageCleared? = null
+        var failed: com.glassterra.core.StageFailed? = null
+
+        fun apply(cue: Cue) {
+            when (cue) {
+                is Cue.PlaceStart -> {
+                    val idx = Board.INDEX[cue.coord] ?: return
+                    cells[idx] = CellView(cue.color, cue.newCount)
+                    pops += idx
+                    if (cue.slot in 0..2) tray[cue.slot] = null
+                    movesRemaining--
+                }
+
+                is Cue.Refill -> {
+                    if (cue.slot in 0..2) tray[cue.slot] = cue.color
+                }
+
+                is Cue.ExplodeStart -> {
+                    val idx = Board.INDEX[cue.coord] ?: return
+                    cells[idx] = if (cue.remaining > 0) CellView(cue.color, cue.remaining) else null
+                    score += cue.order * 100
+                    totalExplosions++
+                    colorExplosions[cue.color] = (colorExplosions[cue.color] ?: 0) + 1
+                    if (cue.order > maxChain) maxChain = cue.order
+                }
+
+                is Cue.RippleStart -> Unit
+
+                is Cue.RippleArrive -> {
+                    val idx = Board.INDEX[cue.to] ?: return
+                    cells[idx] = CellView(cue.color, cue.newCount)
+                    pops += idx
+                }
+
+                is Cue.ChainStart -> chainBursts++
+
+                is Cue.Clear -> {
+                    cleared = cue.result
+                    score = cue.result.finalScore
+                    movesRemaining = cue.result.movesRemaining
+                }
+
+                is Cue.Fail -> failed = cue.result
+            }
+        }
+    }
+
+    @Test
+    fun `큐를 재생하면 엔진의 최종 보드·트레이·점수·목표 진행도와 항상 일치한다`() {
+        // 스테이지 1~10 × 여러 시드: 간단한 휴리스틱으로 끝까지 친 뒤, 매 수마다 타임라인을 재생해 대조한다.
+        for (stageIdx in stages.indices) {
+            val cfg = stages[stageIdx]
+            for (seed in 1L..4L) {
+                val engine = GameEngine(cfg, seed * 7919L + stageIdx)
+                val replay = CueReplay(engine, cfg.moves)
+                var lastMove: MoveResult? = null
+                var guard = 0
+                while (engine.state != GameState.CLEARED && engine.state != GameState.FAILED && guard++ < cfg.moves + 2) {
+                    // 여러 후보를 훑어 "같은 색 스택에 합치기 · 9에 놓기"를 우선하는 간단한 휴리스틱
+                    var bestSlot = -1
+                    var bestCoord: HexCoord? = null
+                    var bestEst = Int.MIN_VALUE
+                    for (slot in 0..2) {
+                        val c = engine.tray[slot] ?: continue
+                        for (coord in engine.board.placeableCells(c)) {
+                            val st = engine.board[coord]
+                            var est = 0
+                            if (st != null && st.color == c) {
+                                est = 10 + st.count
+                                if (st.count == 9) est += 100
+                            }
+                            if (est > bestEst) {
+                                bestEst = est
+                                bestSlot = slot
+                                bestCoord = coord
+                            }
+                        }
+                    }
+                    val target = bestCoord ?: break
+                    lastMove = engine.place(bestSlot, target)
+                    val tl = MoveTimelineBuilder.build(lastMove.events, engine.tray.colors())
+                    for (cue in tl.cues) replay.apply(cue)
+
+                    // ---- 매 수마다 화면 상태 == 엔진 상태 ----
+                    for (i in Board.COORDS.indices) {
+                        val want = engine.board[Board.COORDS[i]]
+                        val got = replay.cells[i]
+                        if (want == null) {
+                            assertEquals("stage ${cfg.stage} seed $seed cell $i", null, got)
+                        } else {
+                            assertEquals("stage ${cfg.stage} seed $seed cell $i color", want.color, got?.color)
+                            assertEquals("stage ${cfg.stage} seed $seed cell $i count", want.count, got?.count)
+                        }
+                    }
+                    assertEquals("tray", engine.tray.colors(), replay.tray)
+                    assertEquals("moves", engine.movesRemaining, replay.movesRemaining)
+                    assertEquals("score", engine.finalScore ?: engine.score, replay.score)
+                    assertEquals("totalExplosions", engine.totalExplosions, replay.totalExplosions)
+                    assertEquals("maxChain", engine.maxChain, replay.maxChain)
+                    assertEquals("chainBursts", engine.chainBursts, replay.chainBursts)
+                    assertEquals(
+                        "colorExplosions",
+                        engine.colorExplosions(),
+                        TileColor.entries.associateWith { replay.colorExplosions[it] ?: 0 },
+                    )
+                }
+                if (engine.state == GameState.CLEARED) {
+                    assertNotNull("clear cue", replay.cleared)
+                    assertEquals(engine.finalScore, replay.cleared?.finalScore)
+                    assertEquals(engine.stars, replay.cleared?.stars)
+                    assertEquals(engine.dropletsAwarded, replay.cleared?.droplets)
+                    assertEquals(engine.seedsAwarded, replay.cleared?.seeds)
+                } else if (engine.state == GameState.FAILED) {
+                    assertNotNull("fail cue", replay.failed)
+                    assertEquals(engine.failReason, replay.failed?.reason)
+                }
+                assertNotNull(lastMove)
+            }
+        }
+    }
+}

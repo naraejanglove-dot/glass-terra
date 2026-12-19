@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 유리 온실의 육각 보석 타일 아이콘 -->
+    <path
+        android:pathData="M54,25 L79,39.5 L79,68.5 L54,83 L29,68.5 L29,39.5 Z"
+        android:fillColor="#123F47"
+        android:strokeColor="#7FF2E6"
+        android:strokeWidth="2.4"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M54,34 L72,44.5 L72,63.5 L54,74 L36,63.5 L36,44.5 Z"
+        android:fillColor="#5FE3B0" />
+    <path
+        android:pathData="M54,34 L72,44.5 L72,52 L54,43 Z"
+        android:fillColor="#C6FFE9"
+        android:fillAlpha="0.85" />
+    <path
+        android:pathData="M54,45 L61.5,53.5 L54,62 L46.5,53.5 Z"
+        android:fillColor="#FFCB4D"
+        android:strokeColor="#FFF3C0"
+        android:strokeWidth="1.2"
+        android:strokeLineJoin="round" />
+</vector>
