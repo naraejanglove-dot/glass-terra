@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
@@ -94,46 +95,128 @@ fun TrayCanvas(
         val ambient = now / 1000f
         val twoPi = (Math.PI * 2.0).toFloat()
 
-        // ---- 유리 독(패널): 반투명 유리 + 금속 테두리 + 안쪽 빛 ----
-        val pad = 3.dp.toPx()
+        // ---- v2.2 유리 + 오크 트레이: 따뜻한 오크 받침 위에 반투명 유리 독 ----
+        val pad = 2.dp.toPx()
         val corner = CornerRadius(h * 0.24f)
+        val oakW = 5.dp.toPx()
+        // 깊이 그림자
         drawRoundRect(
-            brush = Brush.verticalGradient(listOf(Color(0xE614414C), Color(0xE60B2C35), Color(0xE605181E))),
-            topLeft = Offset(pad, pad),
+            color = Color(0xFF010A0D).copy(alpha = 0.42f),
+            topLeft = Offset(pad, pad + 4.dp.toPx()),
             size = Size(w - pad * 2, h - pad * 2),
-            cornerRadius = corner,
+            cornerRadius = CornerRadius(h * 0.27f),
         )
-        // 안쪽 은은한 빛무리
+        // 오크 나무 받침(전체 프레임)
         drawRoundRect(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0x2234D8C8), Color.Transparent),
-                center = Offset(w * 0.5f, h * 0.1f),
-                radius = w * 0.6f,
+            brush = Brush.verticalGradient(
+                colors = listOf(GT.OakHi, GT.OakLight, GT.Oak, GT.OakDark, GT.OakDeep),
+                startY = pad,
+                endY = h - pad,
             ),
             topLeft = Offset(pad, pad),
             size = Size(w - pad * 2, h - pad * 2),
             cornerRadius = corner,
         )
+        // 나뭇결 (아래쪽 오크 띠를 따라 흐르는 가는 결)
+        for (k in 0 until 2) {
+            val gy = h - pad - oakW * (0.35f + 0.32f * k)
+            drawLine(
+                color = GT.OakDeep.copy(alpha = 0.26f),
+                start = Offset(pad + corner.x, gy),
+                end = Offset(w - pad - corner.x, gy + sin(k * 2.1f) * 1.2.dp.toPx()),
+                strokeWidth = 1.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+        }
+        // 오크 테두리 하이라이트 + 어두운 외곽선
+        drawRoundRect(
+            color = GT.OakHi.copy(alpha = 0.68f),
+            topLeft = Offset(pad + 0.8.dp.toPx(), pad + 0.8.dp.toPx()),
+            size = Size(w - pad * 2 - 1.6.dp.toPx(), h - pad * 2 - 1.6.dp.toPx()),
+            cornerRadius = corner,
+            style = Stroke(1.4.dp.toPx()),
+        )
+        drawRoundRect(
+            color = Color(0xAA1A0E06),
+            topLeft = Offset(pad, pad),
+            size = Size(w - pad * 2, h - pad * 2),
+            cornerRadius = corner,
+            style = Stroke(1.1.dp.toPx()),
+        )
+        // 모서리 황동 나사 4개
+        for (sx in floatArrayOf(pad + oakW * 1.35f, w - pad - oakW * 1.35f)) {
+            for (sy in floatArrayOf(pad + oakW * 1.15f, h - pad - oakW * 1.15f)) {
+                drawCircle(GT.OakDeep.copy(alpha = 0.5f), radius = 3.0.dp.toPx(), center = Offset(sx, sy + 0.7.dp.toPx()))
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(GT.GoldLight, GT.Gold, Color(0xFF8A5A16)),
+                        center = Offset(sx - 0.8.dp.toPx(), sy - 0.8.dp.toPx()),
+                        radius = 2.8.dp.toPx(),
+                    ),
+                    radius = 2.3.dp.toPx(),
+                    center = Offset(sx, sy),
+                )
+            }
+        }
+        // 안쪽 반투명 유리 독
+        val gx = pad + oakW
+        val gy = pad + oakW
+        val gw = w - gx * 2
+        val gh = h - gy * 2
+        val gCorner = CornerRadius((corner.x - oakW * 0.8f).coerceAtLeast(5.dp.toPx()))
+        drawRoundRect(
+            brush = Brush.verticalGradient(listOf(Color(0xEA1F5863), Color(0xEA103844), Color(0xEA072128)), startY = gy, endY = gy + gh),
+            topLeft = Offset(gx, gy),
+            size = Size(gw, gh),
+            cornerRadius = gCorner,
+        )
+        // 안쪽 은은한 빛무리 + 왼쪽 위 사선 광택
+        drawRoundRect(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0x2A34D8C8), Color.Transparent),
+                center = Offset(w * 0.5f, gy),
+                radius = gw * 0.6f,
+            ),
+            topLeft = Offset(gx, gy),
+            size = Size(gw, gh),
+            cornerRadius = gCorner,
+        )
+        drawRoundRect(
+            brush = Brush.linearGradient(
+                colors = listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.03f), Color.Transparent),
+                start = Offset(gx, gy),
+                end = Offset(gx + gw * 0.6f, gy + gh * 0.8f),
+            ),
+            topLeft = Offset(gx, gy),
+            size = Size(gw, gh),
+            cornerRadius = gCorner,
+        )
         drawRoundRect(
             color = Color(0xFF021014).copy(alpha = 0.85f),
-            topLeft = Offset(pad, pad),
-            size = Size(w - pad * 2, h - pad * 2),
-            cornerRadius = corner,
-            style = Stroke(width = 2.2.dp.toPx()),
+            topLeft = Offset(gx, gy),
+            size = Size(gw, gh),
+            cornerRadius = gCorner,
+            style = Stroke(width = 2.0.dp.toPx()),
         )
+        // 얇은 흰색 하이라이트 테두리
         drawRoundRect(
-            brush = Brush.verticalGradient(listOf(Color(0xFF9BF4EA).copy(alpha = 0.55f), Color(0xFF2E8E96).copy(alpha = 0.30f))),
-            topLeft = Offset(pad, pad),
-            size = Size(w - pad * 2, h - pad * 2),
-            cornerRadius = corner,
-            style = Stroke(width = 1.2.dp.toPx()),
+            brush = Brush.verticalGradient(
+                colors = listOf(Color.White.copy(alpha = 0.80f), Color.White.copy(alpha = 0.16f), GT.Line.copy(alpha = 0.45f), Color.White.copy(alpha = 0.22f)),
+                startY = gy,
+                endY = gy + gh,
+            ),
+            topLeft = Offset(gx, gy),
+            size = Size(gw, gh),
+            cornerRadius = gCorner,
+            style = Stroke(width = 1.3.dp.toPx()),
         )
-        // 상단 유리 하이라이트
+        // 상단 유리 하이라이트 실선
         drawLine(
-            color = Color.White.copy(alpha = 0.14f),
-            start = Offset(pad + corner.x, pad + 2.dp.toPx()),
-            end = Offset(w - pad - corner.x, pad + 2.dp.toPx()),
-            strokeWidth = 1.5.dp.toPx(),
+            color = Color.White.copy(alpha = 0.30f),
+            start = Offset(gx + gCorner.x, gy + 1.6.dp.toPx()),
+            end = Offset(gx + gw - gCorner.x, gy + 1.6.dp.toPx()),
+            strokeWidth = 1.4.dp.toPx(),
+            cap = StrokeCap.Round,
         )
 
         // ---- 트레이 새로고침 연출: 패널 위로 스쳐 가는 은빛 쓸기 빛 (Phase 3) ----
@@ -142,14 +225,15 @@ fun TrayCanvas(
             if (p in 0f..1f) {
                 val bandX = -w * 0.35f + (w * 1.45f) * easeOutCubic(p)
                 val a = (1f - p).coerceIn(0f, 1f)
-                drawRect(
+                drawRoundRect(
                     brush = Brush.linearGradient(
                         colors = listOf(Color.Transparent, Color(0xFFD8F4FF).copy(alpha = 0.42f * a), Color(0xFFFFF3C8).copy(alpha = 0.20f * a), Color.Transparent),
                         start = Offset(bandX, 0f),
                         end = Offset(bandX + w * 0.28f, h),
                     ),
-                    topLeft = Offset(pad, pad),
-                    size = Size(w - pad * 2, h - pad * 2),
+                    topLeft = Offset(gx, gy),
+                    size = Size(gw, gh),
+                    cornerRadius = gCorner,
                 )
             }
         }

@@ -151,8 +151,24 @@ fun GameScreen(
         ) {
             Spacer(Modifier.height(6.dp))
 
-            // ---- 상단 바 ----
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // ---- 상단 바 (v2.2 유리 + 오크 헤더) ----
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .glassPanel(
+                        corner = 18.dp,
+                        top = Color(0xFF1F5460),
+                        mid = Color(0xFF103743),
+                        bottom = Color(0xFF08232B),
+                        accent = GT.Sage,
+                        accentAlpha = 0.40f,
+                        oakRim = true,
+                        oakWidth = 3.dp,
+                        elevation = 8.dp,
+                    )
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 GlassIconButton(
                     icon = IconKind.BACK,
                     size = 36.dp,
@@ -218,11 +234,25 @@ fun GameScreen(
 
             Spacer(Modifier.height(6.dp))
 
-            // ---- HUD: 목표 진행도 + 남은 이동 + 점수 ----
+            // ---- HUD: 목표 진행도 + 남은 이동 + 점수 (유리 HUD 카드) ----
             Row(verticalAlignment = Alignment.CenterVertically) {
                 GoalChips(session = session, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(8.dp))
-                Column(horizontalAlignment = Alignment.End) {
+                Column(
+                    modifier = Modifier
+                        .glassPanel(
+                            corner = 14.dp,
+                            top = Color(0xFF1B4E59),
+                            mid = Color(0xFF0E3541),
+                            bottom = Color(0xFF08242C),
+                            accent = GT.Gold,
+                            accentAlpha = 0.40f,
+                            elevation = 4.dp,
+                            sheen = 0.7f,
+                        )
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    horizontalAlignment = Alignment.End,
+                ) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
                             text = "이동",
@@ -465,21 +495,20 @@ private fun SunflowerButton(
     val pulse = 0.5f + 0.5f * sin(ambient * 3.4f)
     Column(
         modifier = modifier
-            .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    if (active) listOf(Color(0xFF4A3B12), Color(0xFF2A2008))
-                    else listOf(Color(0xFF143D45), Color(0xFF082229)),
-                ),
-            )
-            .border(
-                width = if (active) 2.dp else 1.dp,
-                color = when {
+            .glassPanel(
+                corner = 18.dp,
+                top = if (active) Color(0xFF5A4A1C) else Color(0xFF1F5560),
+                mid = if (active) Color(0xFF3A2F10) else Color(0xFF103844),
+                bottom = if (active) Color(0xFF211A06) else Color(0xFF08242C),
+                accent = when {
                     active -> GT.GoldLight
                     usable -> GT.Gold.copy(alpha = 0.65f + 0.25f * pulse)
                     else -> GT.Line.copy(alpha = 0.30f)
                 },
-                shape = shape,
+                accentAlpha = 0.85f,
+                oakRim = active,
+                oakWidth = 2.dp,
+                elevation = if (usable || active) 5.dp else 2.dp,
             )
             .clickable { onClick() },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -550,11 +579,19 @@ private fun PrismColorPicker(
     ) {
         Column(
             modifier = Modifier
-                .padding(horizontal = 32.dp)
+                .padding(horizontal = 30.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF164855), Color(0xFF082329))))
-                .border(1.5.dp, GT.Accent.copy(alpha = 0.65f), RoundedCornerShape(24.dp))
+                .glassPanel(
+                    corner = 22.dp,
+                    top = Color(0xFF205A66),
+                    mid = Color(0xFF103A46),
+                    bottom = Color(0xFF08242C),
+                    accent = GT.Accent,
+                    accentAlpha = 0.75f,
+                    oakRim = true,
+                    oakWidth = 6.dp,
+                    elevation = 18.dp,
+                )
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -583,9 +620,13 @@ private fun ColorChoiceTile(color: TileColor, modifier: Modifier = Modifier, onC
     val pal = color.palette()
     Column(
         modifier = modifier
-            .clip(shape)
-            .background(Color(0xFF0B2B33))
-            .border(1.dp, pal.main.copy(alpha = 0.6f), shape)
+            .glassChip(
+                corner = 16.dp,
+                accent = pal.main,
+                top = Color(0xFF1B4D58),
+                bottom = Color(0xFF092730),
+                accentAlpha = 0.70f,
+            )
             .clickable { onClick() }
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -626,9 +667,13 @@ private fun GoalChip(text: String, done: Boolean) {
     val shape = RoundedCornerShape(50)
     Row(
         modifier = Modifier
-            .clip(shape)
-            .background(if (done) GT.Gold.copy(alpha = 0.20f) else Color(0xFF0C2E36))
-            .border(1.dp, if (done) GT.Gold.copy(alpha = 0.75f) else GT.Line.copy(alpha = 0.30f), shape)
+            .glassChip(
+                corner = 50.dp,
+                accent = if (done) GT.Gold else GT.Line,
+                top = if (done) Color(0xFF4B3D17) else Color(0xFF1A4A55),
+                bottom = if (done) Color(0xFF2B230C) else Color(0xFF0A2A32),
+                accentAlpha = if (done) 0.85f else 0.35f,
+            )
             .padding(horizontal = 9.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -706,17 +751,15 @@ private fun BoosterButton(
     val shape = RoundedCornerShape(14.dp)
     Row(
         modifier = modifier
-            .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    if (active) listOf(Color(0xFF284650), Color(0xFF15303A))
-                    else listOf(Color(0xFF143D45), Color(0xFF082229)),
-                ),
-            )
-            .border(
-                width = if (active) 2.dp else 1.dp,
-                color = if (active) accent else accent.copy(alpha = if (usable) 0.72f else 0.24f),
-                shape = shape,
+            .glassPanel(
+                corner = 14.dp,
+                top = if (active) Color(0xFF2C5A66) else Color(0xFF1D525E),
+                mid = if (active) Color(0xFF1A414D) else Color(0xFF103743),
+                bottom = if (active) Color(0xFF0F2A34) else Color(0xFF08232B),
+                accent = accent,
+                accentAlpha = if (usable || active) 0.80f else 0.24f,
+                elevation = if (usable || active) 4.dp else 0.dp,
+                sheen = 0.8f,
             )
             .clickable { onClick() }
             .padding(horizontal = 10.dp),
@@ -760,9 +803,15 @@ private fun ScissorConfirmBar(session: GameSession, modifier: Modifier = Modifie
     val shape = RoundedCornerShape(14.dp)
     Row(
         modifier = modifier
-            .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color(0xFF1B3F4B), Color(0xFF0A2831))))
-            .border(1.5.dp, Color(0xFFC6EEFF).copy(alpha = 0.8f), shape)
+            .glassPanel(
+                corner = 14.dp,
+                top = Color(0xFF245A66),
+                mid = Color(0xFF123B47),
+                bottom = Color(0xFF08242C),
+                accent = Color(0xFFC6EEFF),
+                accentAlpha = 0.85f,
+                elevation = 5.dp,
+            )
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -797,9 +846,13 @@ private fun ConfirmPill(text: String, accent: Color, filled: Boolean, onClick: (
     val shape = RoundedCornerShape(50)
     Box(
         modifier = Modifier
-            .clip(shape)
-            .background(if (filled) accent else Color(0xFF0B2B33))
-            .border(1.dp, accent.copy(alpha = 0.75f), shape)
+            .glassChip(
+                corner = 50.dp,
+                accent = accent,
+                top = if (filled) Color(0xFFDCF6FF) else Color(0xFF1A4A55),
+                bottom = if (filled) Color(0xFF9FDCEC) else Color(0xFF0A2A32),
+                accentAlpha = 0.85f,
+            )
             .clickable { onClick() }
             .padding(horizontal = 12.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center,

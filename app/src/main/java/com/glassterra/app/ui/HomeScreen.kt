@@ -60,11 +60,32 @@ fun HomeScreen(
 @Composable
 private fun HomeNavBar(tab: HomeTab, onTabChange: (HomeTab) -> Unit) {
     val shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
-    Row(
+    // v2.2: 따뜻한 오크 상단 레일 + 반투명 유리 내비게이션 바
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color(0xF7123B44), Color(0xF7082329))))
+            .background(Brush.verticalGradient(listOf(Color(0xF7225A66), Color(0xF7113B46), Color(0xF708232B)))),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(5.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(GT.OakHi, GT.OakLight, GT.Oak, GT.OakDark, GT.OakDeep),
+                    ),
+                ),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Color.White.copy(alpha = 0.38f)),
+        )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -73,8 +94,17 @@ private fun HomeNavBar(tab: HomeTab, onTabChange: (HomeTab) -> Unit) {
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (selected) GT.Accent.copy(alpha = 0.14f) else Color.Transparent)
+                    .then(
+                        if (selected) {
+                            Modifier.glassChip(
+                                corner = 16.dp,
+                                accent = GT.Gold,
+                                top = Color(0xFF28606C),
+                                bottom = Color(0xFF0E3540),
+                                accentAlpha = 0.55f,
+                            )
+                        } else Modifier.clip(RoundedCornerShape(16.dp))
+                    )
                     .clickable { if (!selected) onTabChange(t) }
                     .padding(vertical = 7.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -138,5 +168,6 @@ private fun HomeNavBar(tab: HomeTab, onTabChange: (HomeTab) -> Unit) {
                 )
             }
         }
+    }
     }
 }

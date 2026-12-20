@@ -44,6 +44,9 @@ fun GreenhouseBackground(clock: FrameClock, modifier: Modifier = Modifier) {
             center = glowCenter,
         )
 
+        // 유리 돔으로 쏟아지는 은은한 빛줄기 (v2.2 God rays)
+        drawGodRays(w, h, t, Color(0xFFFFE9B0), alpha = 0.55f, rays = 4, lean = 0.27f)
+
         // 유리 돔 골조 아치 (아주 옅게)
         val archCenter = Offset(w * 0.5f, h * 1.02f)
         for (i in 1..5) {

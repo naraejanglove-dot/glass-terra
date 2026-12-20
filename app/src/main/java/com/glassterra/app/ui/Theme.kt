@@ -28,6 +28,19 @@ object GT {
     val Seed = Color(0xFF9BF29B)
     val Panel = Color(0xF2082127)
     val Scrim = Color(0xFF020D11)
+
+    // ---- v2.2 유리 + 오크(따뜻한 나무·세이지 포인트) 팔레트 ----
+    val OakDeep = Color(0xFF3B2414)
+    val OakDark = Color(0xFF5C3821)
+    val Oak = Color(0xFF8C5B35)
+    val OakLight = Color(0xFFC28B56)
+    val OakHi = Color(0xFFEDC48F)
+    val Sage = Color(0xFFA8CDAE)
+    val SageDeep = Color(0xFF3F6D58)
+    val GlassWhite = Color(0xFFF4FFFC)
+    val GlassStroke = Color(0xFFE8FFF9)
+    val GlassTint = Color(0xFF1B4F59)
+    val Shadow = Color(0xFF010B0E)
 }
 
 @Composable

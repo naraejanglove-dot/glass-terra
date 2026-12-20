@@ -32,8 +32,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -274,11 +277,13 @@ fun GreenhouseScreen(
                 .fillMaxWidth()
                 .weight(1f)
                 .clip(RoundedCornerShape(22.dp))
+                .background(Color(0xFF08232B))
                 .border(
-                    1.5.dp,
-                    ghAccent.copy(alpha = 0.35f),
-                    RoundedCornerShape(22.dp),
-                ),
+                    width = 4.dp,
+                    brush = Brush.verticalGradient(listOf(GT.OakHi, GT.OakLight, GT.Oak, GT.OakDark, GT.OakDeep)),
+                    shape = RoundedCornerShape(22.dp),
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.32f), RoundedCornerShape(22.dp)),
         ) {
             Image(
                 painter = painterResource(greenhouseBgRes(gh.id)),
@@ -320,6 +325,37 @@ fun GreenhouseScreen(
                         },
                     ),
             )
+            // 유리 돔 빛줄기(God rays) + 돔 상단 유리 림 하이라이트 (v2.2)
+            Canvas(Modifier.fillMaxSize()) {
+                val t = clock.nowMs / 1000f
+                val tint = when {
+                    isWinter -> Color(0xFFDFF6FF)
+                    isMoonlit -> Color(0xFFC8DCFF)
+                    isAutumn -> Color(0xFFFFE2A8)
+                    else -> Color(0xFFFFF0C0)
+                }
+                drawGodRays(
+                    w = size.width,
+                    h = size.height,
+                    t = t,
+                    tint = tint,
+                    alpha = (if (ghUnlocked) 0.95f else 0.40f) * (0.78f + 0.07f * restoreStep),
+                    rays = 5,
+                    lean = 0.30f,
+                )
+                // 유리 돔 상단을 가로지르는 은은한 흰 림빛 (둥근 돔 곡선)
+                drawArc(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.07f), Color.White.copy(alpha = 0.16f), Color.Transparent),
+                    ),
+                    startAngle = 196f,
+                    sweepAngle = 148f,
+                    useCenter = false,
+                    topLeft = Offset(-size.width * 0.08f, -size.height * 0.30f),
+                    size = Size(size.width * 1.16f, size.height * 0.62f),
+                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
+                )
+            }
             // 반딧불·달빛 입자 (복원 단계가 오를수록 많아진다)
             if (ghUnlocked) {
                 Canvas(Modifier.fillMaxSize()) {
@@ -380,14 +416,32 @@ fun GreenhouseScreen(
                     }
                 }
             }
-            // 복원 진행도 패널
+            // 화분을 받치는 오크 나무 선반 (v2.2 미니어처 온실 디테일)
+            if (ghUnlocked) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val t = clock.nowMs / 1000f
+                    val shelfW = size.width * 0.94f
+                    val left = (size.width - shelfW) / 2f
+                    val topY = size.height - 43.dp.toPx()
+                    drawOakShelf(left = left, topY = topY, width = shelfW, thickness = 30.dp.toPx(), ambient = t)
+                }
+            }
+
+            // 복원 진행도 패널 (유리 패널)
             Column(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(12.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xB3061F25))
-                    .border(1.dp, GT.Line.copy(alpha = 0.30f), RoundedCornerShape(14.dp))
+                    .glassPanel(
+                        corner = 14.dp,
+                        top = Color(0xB31B4F5A),
+                        mid = Color(0xB3103440),
+                        bottom = Color(0xCC081F26),
+                        accent = ghAccent,
+                        accentAlpha = 0.45f,
+                        elevation = 4.dp,
+                        sheen = 0.8f,
+                    )
                     .padding(horizontal = 10.dp, vertical = 7.dp),
             ) {
                 Text(
@@ -431,10 +485,18 @@ fun GreenhouseScreen(
                 Column(
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .padding(horizontal = 24.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color(0xE60A1A2C))
-                        .border(1.5.dp, ghSoft.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
+                        .padding(horizontal = 22.dp)
+                        .glassPanel(
+                            corner = 18.dp,
+                            top = Color(0xF01A2B40),
+                            mid = Color(0xF0102236),
+                            bottom = Color(0xF0081626),
+                            accent = ghSoft,
+                            accentAlpha = 0.65f,
+                            oakRim = true,
+                            oakWidth = 4.dp,
+                            elevation = 12.dp,
+                        )
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -488,12 +550,19 @@ fun GreenhouseScreen(
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(if (isSel) Color(0x33FFE08A) else Color.Transparent)
-                                .border(
-                                    if (isSel) 1.5.dp else 0.dp,
-                                    if (isSel) GT.GoldLight.copy(alpha = 0.85f) else Color.Transparent,
-                                    RoundedCornerShape(16.dp),
+                                .then(
+                                    if (isSel) {
+                                        Modifier.glassPanel(
+                                            corner = 16.dp,
+                                            top = Color(0x52FFE9A8),
+                                            mid = Color(0x2AFFD98A),
+                                            bottom = Color(0x1AFFC86A),
+                                            accent = GT.GoldLight,
+                                            accentAlpha = 0.85f,
+                                            elevation = 0.dp,
+                                            sheen = 0.7f,
+                                        )
+                                    } else Modifier.clip(RoundedCornerShape(16.dp))
                                 )
                                 .clickable { tapPlant(def) }
                                 .padding(vertical = 4.dp),
@@ -569,9 +638,15 @@ fun GreenhouseScreen(
                             .align(Alignment.TopCenter)
                             .padding(top = 78.dp, start = 12.dp, end = 12.dp)
                             .graphicsLayer { alpha = fadeOut }
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Color(0xE60A1C2A))
-                            .border(1.dp, ghAccent.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                            .glassPanel(
+                                corner = 14.dp,
+                                top = Color(0xEB1F4E5A),
+                                mid = Color(0xEB113743),
+                                bottom = Color(0xEE071F27),
+                                accent = ghAccent,
+                                accentAlpha = 0.70f,
+                                elevation = 6.dp,
+                            )
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -589,9 +664,17 @@ fun GreenhouseScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0xF2122A45), Color(0xF2081A2E))))
-                    .border(1.dp, ghAccent.copy(alpha = 0.30f), RoundedCornerShape(20.dp))
+                    .glassPanel(
+                        corner = 18.dp,
+                        top = Color(0xF2224A66),
+                        mid = Color(0xF2143050),
+                        bottom = Color(0xF20A1E34),
+                        accent = ghAccent,
+                        accentAlpha = 0.50f,
+                        oakRim = true,
+                        oakWidth = 3.dp,
+                        elevation = 8.dp,
+                    )
                     .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
                 Text(
@@ -647,9 +730,13 @@ fun GreenhouseScreen(
                     Row(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(shape)
-                            .background(if (isSel) Color(0xFF16434E) else Color(0xFF0B2A31))
-                            .border(1.dp, if (isSel) GT.Gold.copy(alpha = 0.8f) else GT.Line.copy(alpha = 0.25f), shape)
+                            .glassChip(
+                                corner = 14.dp,
+                                accent = if (isSel) GT.Gold else GT.Line,
+                                top = if (isSel) Color(0xFF215C68) else Color(0xFF194854),
+                                bottom = if (isSel) Color(0xFF0E3640) else Color(0xFF0A2A32),
+                                accentAlpha = if (isSel) 0.85f else 0.28f,
+                            )
                             .clickable { tapPlant(def) }
                             .padding(horizontal = 6.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -681,9 +768,17 @@ fun GreenhouseScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(0.9f)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Brush.verticalGradient(listOf(greenhousePanelTop(gh.id), Color(0xF2082229))))
-                    .border(1.dp, GT.Line.copy(alpha = 0.30f), RoundedCornerShape(20.dp))
+                    .glassPanel(
+                        corner = 18.dp,
+                        top = greenhousePanelTop(gh.id).copy(alpha = 0.94f),
+                        mid = Color(0xF2123A45),
+                        bottom = Color(0xF208232A),
+                        accent = ghAccent,
+                        accentAlpha = 0.45f,
+                        oakRim = true,
+                        oakWidth = 3.dp,
+                        elevation = 8.dp,
+                    )
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {

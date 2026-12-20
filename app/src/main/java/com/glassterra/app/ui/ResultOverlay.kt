@@ -66,21 +66,26 @@ fun ResultOverlay(
         contentAlignment = Alignment.Center,
     ) {
         val cardScale = 0.86f + 0.14f * easeOutBack(appear)
+        val cleared = result is StageResult.Cleared
         Column(
             modifier = Modifier
-                .padding(horizontal = 18.dp)
+                .padding(horizontal = 16.dp)
                 .fillMaxWidth()
                 .graphicsLayer {
                     scaleX = cardScale
                     scaleY = cardScale
                     alpha = appear
                 }
-                .clip(RoundedCornerShape(26.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF13424B), Color(0xFF082329))))
-                .border(
-                    1.5.dp,
-                    Brush.verticalGradient(listOf(GT.Accent.copy(alpha = 0.7f), Color(0xFF1E5C64))),
-                    RoundedCornerShape(26.dp),
+                .glassPanel(
+                    corner = 24.dp,
+                    top = Color(0xFF235E6A),
+                    mid = Color(0xFF113B47),
+                    bottom = Color(0xFF07232A),
+                    accent = if (cleared) GT.Gold else GT.Sage,
+                    accentAlpha = 0.65f,
+                    oakRim = true,
+                    oakWidth = 7.dp,
+                    elevation = 20.dp,
                 )
                 .padding(horizontal = 18.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -353,9 +358,13 @@ private fun FailContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF0B2E36))
-                    .border(1.dp, if (done) GT.Gold.copy(alpha = 0.5f) else GT.Line.copy(alpha = 0.22f), RoundedCornerShape(12.dp))
+                    .glassChip(
+                        corner = 12.dp,
+                        accent = if (done) GT.Gold else GT.Line,
+                        top = Color(0xFF194A55),
+                        bottom = Color(0xFF0A2A32),
+                        accentAlpha = if (done) 0.65f else 0.25f,
+                    )
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -427,9 +436,13 @@ private fun AchievementUnlockCard(list: List<com.glassterra.app.meta.Achievement
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(Color(0xFF2A230A))
-            .border(1.dp, GT.Gold.copy(alpha = 0.65f), shape)
+            .glassChip(
+                corner = 12.dp,
+                accent = GT.Gold,
+                top = Color(0xFF453A14),
+                bottom = Color(0xFF241D08),
+                accentAlpha = 0.80f,
+            )
             .padding(horizontal = 10.dp, vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -450,9 +463,13 @@ private fun AchievementUnlockCard(list: List<com.glassterra.app.meta.Achievement
 private fun Breakdown(label: String, value: String, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFF0A2A31))
-            .border(1.dp, GT.Line.copy(alpha = 0.18f), RoundedCornerShape(12.dp))
+            .glassChip(
+                corner = 12.dp,
+                accent = GT.Line,
+                top = Color(0xFF184651),
+                bottom = Color(0xFF0A2A32),
+                accentAlpha = 0.28f,
+            )
             .padding(horizontal = 6.dp, vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

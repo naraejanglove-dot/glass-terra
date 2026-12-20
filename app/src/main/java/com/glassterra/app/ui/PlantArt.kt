@@ -1,12 +1,19 @@
 package com.glassterra.app.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -14,17 +21,60 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import com.glassterra.app.R
 import com.glassterra.app.game.FrameClock
 import com.glassterra.app.meta.Garden
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * 햇살·가을·달빛·겨울 온실 식물 12종 × 4단계(씨앗→새싹→봉오리→개화) 벡터 드로잉.
+ * 햇살·가을·달빛·겨울 온실 식물 12종 × 4단계(씨앗→새싹→봉오리→개화).
  *
- * 화분(테라코타) 위에 식물을 단계별로 그리고, 개화 단계에는 빛무리·꽃가루를 띄운다.
- * 미소녀 캐릭터·인물은 전혀 그리지 않는다(v2.2 아트 디렉션: 식물·유리·자연광).
+ * - 0~1단계(씨앗·새싹): Canvas 벡터 드로잉 — 화분 흙에서 막 틔운 아기자기한 씨앗·새싹.
+ * - 2~3단계(봉오리·개화): `images` 로 그린 보태니컬 화분 일러스트
+ *   (`res/drawable-nodpi/plant_{id}.webp`, 흰 배경 제거·알파 투명화, tools/plant_cutout.py)가 피어난다.
+ *   봉오리는 살짝 작고 채도/밝기를 낮춘 모습, 개화는 꽃 에셋 + 부드러운 오라·반짝임·꽃가루로 완성된다.
+ * - 미소녀 캐릭터·인물은 전혀 그리지 않는다(v2.2 아트 디렉션: 식물·유리·자연광).
  */
+
+/** 식물 id → 보태니컬 일러스트 리소스(`res/drawable-nodpi/plant_{id}.webp`). */
+private fun plantIllustrationRes(plantId: String): Int? = when (plantId) {
+    "sunfern" -> R.drawable.plant_sunfern
+    "dewbell" -> R.drawable.plant_dewbell
+    "glasslily" -> R.drawable.plant_glasslily
+    "maplebonsai" -> R.drawable.plant_maplebonsai
+    "pumpkinlantern" -> R.drawable.plant_pumpkinlantern
+    "goldchrys" -> R.drawable.plant_goldchrys
+    "moonmoss" -> R.drawable.plant_moonmoss
+    "starorchid" -> R.drawable.plant_starorchid
+    "crystalfern" -> R.drawable.plant_crystalfern
+    "frostpine" -> R.drawable.plant_frostpine
+    "iciclebell" -> R.drawable.plant_iciclebell
+    "icelily" -> R.drawable.plant_icelily
+    else -> null
+}
+
+/** 식물별 오라 색 쌍(안쪽 밝은 빛, 바깥 은은한 빛). */
+private fun plantAuraColors(plantId: String): Pair<Color, Color> = when (plantId) {
+    "sunfern" -> Color(0xFFFFE08A) to Color(0xFF7FE0A0)
+    "dewbell" -> Color(0xFFBFE6FF) to Color(0xFF7FA8FF)
+    "glasslily" -> Color(0xFFFFF2D8) to Color(0xFFC8B8FF)
+    "maplebonsai" -> Color(0xFFFFC86A) to Color(0xFFE86A2B)
+    "pumpkinlantern" -> Color(0xFFFFC26A) to Color(0xFFFF7A2B)
+    "goldchrys" -> Color(0xFFFFE08A) to Color(0xFFFFB03A)
+    "moonmoss" -> Color(0xFFD8F0FF) to Color(0xFF7FA8FF)
+    "starorchid" -> Color(0xFFE0D8FF) to Color(0xFF8A6AFF)
+    "crystalfern" -> Color(0xFFE6F4FF) to Color(0xFF8AB8FF)
+    "frostpine" -> Color(0xFFEFFAFF) to Color(0xFF9AD0FF)
+    "iciclebell" -> Color(0xFFD8F6FF) to Color(0xFF7FC8FF)
+    "icelily" -> Color(0xFFE6FAFF) to Color(0xFF8AD8FF)
+    else -> Color(0xFFFFE9A8) to Color(0xFF9BF4EA)
+}
+
 @Composable
 fun PlantCanvas(
     plantId: String,
@@ -37,6 +87,127 @@ fun PlantCanvas(
     bloomStartMs: Long = 0L,
     dim: Boolean = false,
 ) {
+    val res = remember(plantId) { plantIllustrationRes(plantId) }
+    if (stage >= 2 && res != null) {
+        val planted = stage >= Garden.MAX_STAGE
+        val aura = remember(plantId) { plantAuraColors(plantId) }
+        val budFilter = remember {
+            ColorFilter.colorMatrix(
+                ColorMatrix().apply {
+                    setToSaturation(0.72f)
+                    for (r in 0..2) for (c in 0..2) set(r, c, get(r, c) * 0.84f)
+                },
+            )
+        }
+        val dimFilter = remember {
+            ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.10f) })
+        }
+        Box(modifier, contentAlignment = Alignment.Center) {
+            // ---- 오라 · 개화 반짝임 · 빛가루 ----
+            Canvas(Modifier.fillMaxSize()) {
+                if (dim) return@Canvas
+                val now = clock.nowMs
+                val ambient = now / 1000f
+                val w = size.width
+                val h = size.height
+                val cx = w / 2f
+                val cy = h * 0.47f
+                val open = if (planted) {
+                    if (bloomStartMs > 0) easeOutCubic(((now - bloomStartMs) / 900f).coerceIn(0f, 1f)) else 1f
+                } else 1f
+                if (planted) {
+                    val auraR = minOf(w, h) * 0.62f
+                    val tw = 0.5f + 0.5f * sin(ambient * 1.7f + plantId.length * 0.7f)
+                    val a = (0.30f + 0.08f * tw) * open
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(aura.first.copy(alpha = a), aura.second.copy(alpha = a * 0.34f), Color.Transparent),
+                            center = Offset(cx, cy),
+                            radius = auraR,
+                        ),
+                        radius = auraR,
+                        center = Offset(cx, cy),
+                    )
+                    // 개화 순간 퍼지는 빛 고리
+                    if (bloomStartMs > 0) {
+                        val bp = ((now - bloomStartMs) / 950f).coerceIn(0f, 1f)
+                        if (bp < 1f) {
+                            val ringR = minOf(w, h) * (0.18f + 0.52f * easeOutCubic(bp))
+                            val ra = (1f - bp) * 0.85f
+                            drawCircle(aura.first.copy(alpha = ra), radius = ringR, center = Offset(cx, cy), style = Stroke(width = 3.dp.toPx() * (1f - bp) + 1f))
+                            drawCircle(Color.White.copy(alpha = ra * 0.7f), radius = ringR * 0.72f, center = Offset(cx, cy), style = Stroke(width = 2.dp.toPx() * (1f - bp) + 1f))
+                        }
+                    }
+                    // 반짝이는 별가루(식물 주위를 천천히 맴돈다)
+                    for (i in 0 until 10) {
+                        val ang = i * 0.79f + ambient * (0.12f + 0.03f * (i % 3)) + i * 1.7f
+                        val rr = minOf(w, h) * (0.30f + 0.10f * ((i * 5) % 4))
+                        val px = cx + cos(ang) * rr * 0.92f
+                        val py = cy + sin(ang * 1.32f) * rr * 0.72f - minOf(w, h) * 0.05f
+                        val twi = 0.5f + 0.5f * sin(ambient * (1.6f + (i % 4) * 0.4f) + i * 1.9f)
+                        val size = minOf(w, h) * (0.012f + 0.007f * (i % 3)) * (0.7f + 0.6f * twi) * open
+                        drawPath(
+                            path = starPath(Offset(px, py), size * 2.4f, size * 0.55f, points = 4, rotationDeg = ambient * 16f * (if (i % 2 == 0) 1f else -1f)),
+                            color = Color.White.copy(alpha = (0.35f + 0.55f * twi) * open),
+                        )
+                    }
+                    // 위로 떠오르는 빛가루
+                    for (i in 0 until 7) {
+                        val ph = (ambient * (0.16f + 0.03f * (i % 3)) + i * 0.37f) % 1f
+                        val px = cx + sin(i * 2.4f + ambient * 0.4f) * w * 0.26f
+                        val py = h * 0.78f - ph * h * 0.62f
+                        val a2 = (sin(ph * Math.PI.toFloat()).coerceIn(0f, 1f)) * 0.75f * open
+                        drawCircle(aura.first.copy(alpha = a2 * 0.55f), radius = 2.6.dp.toPx(), center = Offset(px, py))
+                        drawCircle(Color.White.copy(alpha = a2 * 0.7f), radius = 1.2.dp.toPx(), center = Offset(px, py))
+                    }
+                } else {
+                    // 봉오리: 잎 뒤로 아주 은은한 기대감 빛
+                    val auraR = minOf(w, h) * 0.46f
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(aura.first.copy(alpha = 0.14f), Color.Transparent),
+                            center = Offset(cx, cy),
+                            radius = auraR,
+                        ),
+                        radius = auraR,
+                        center = Offset(cx, cy),
+                    )
+                }
+            }
+            // ---- 보태니컬 일러스트 에셋 ----
+            Image(
+                painter = painterResource(res),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val now = clock.nowMs
+                        val ambient = now / 1000f
+                        val pop = if (popStartMs > 0) {
+                            val p = ((now - popStartMs) / 520f).coerceIn(0f, 1f)
+                            1f + 0.22f * sin(p * Math.PI.toFloat()) * (1f - p * 0.35f)
+                        } else 1f
+                        val open = if (planted) {
+                            if (bloomStartMs > 0) easeOutCubic(((now - bloomStartMs) / 900f).coerceIn(0f, 1f)) else 1f
+                        } else 1f
+                        val base = if (planted) 0.86f + 0.14f * open else 0.80f
+                        val sway = if (dim) 0f else sin(ambient * (if (planted) 1.15f else 0.85f) + plantId.length * 0.9f) * 0.011f
+                        scaleX = base * pop
+                        scaleY = base * pop
+                        rotationZ = sway * 57.2958f
+                        translationY = if (dim) 0f else sin(ambient * 1.2f + 0.6f) * size.height * 0.006f
+                        alpha = if (dim) 0.42f else 1f
+                    },
+                colorFilter = when {
+                    dim -> dimFilter
+                    !planted -> budFilter
+                    else -> null
+                },
+            )
+        }
+        return
+    }
     Canvas(modifier) {
         val now = clock.nowMs
         val ambient = now / 1000f

@@ -62,11 +62,19 @@ fun SettingsSheet(
     ) {
         Column(
             modifier = Modifier
-                .padding(horizontal = 18.dp)
+                .padding(horizontal = 16.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(26.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF13424B), Color(0xFF082329))))
-                .border(1.5.dp, GT.Accent.copy(alpha = 0.55f), RoundedCornerShape(26.dp))
+                .glassPanel(
+                    corner = 24.dp,
+                    top = Color(0xFF235E6A),
+                    mid = Color(0xFF113B47),
+                    bottom = Color(0xFF07232A),
+                    accent = GT.Accent,
+                    accentAlpha = 0.60f,
+                    oakRim = true,
+                    oakWidth = 6.dp,
+                    elevation = 18.dp,
+                )
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -151,9 +159,13 @@ private fun SettingToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(Color(0xFF0B2A31))
-            .border(1.dp, accent.copy(alpha = if (on) 0.55f else 0.22f), shape)
+            .glassChip(
+                corner = 14.dp,
+                accent = accent,
+                top = if (on) Color(0xFF1D515C) else Color(0xFF143D48),
+                bottom = Color(0xFF0A2A32),
+                accentAlpha = if (on) 0.70f else 0.24f,
+            )
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

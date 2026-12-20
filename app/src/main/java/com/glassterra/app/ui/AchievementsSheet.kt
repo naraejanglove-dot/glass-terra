@@ -61,11 +61,19 @@ fun AchievementsSheet(
     ) {
         Column(
             modifier = Modifier
-                .padding(horizontal = 14.dp, vertical = 24.dp)
+                .padding(horizontal = 14.dp, vertical = 22.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(26.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF13424B), Color(0xFF082329))))
-                .border(1.5.dp, GT.Gold.copy(alpha = 0.55f), RoundedCornerShape(26.dp))
+                .glassPanel(
+                    corner = 24.dp,
+                    top = Color(0xFF235E6A),
+                    mid = Color(0xFF113B47),
+                    bottom = Color(0xFF07232A),
+                    accent = GT.Gold,
+                    accentAlpha = 0.60f,
+                    oakRim = true,
+                    oakWidth = 6.dp,
+                    elevation = 18.dp,
+                )
                 .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -139,9 +147,17 @@ fun AchievementToast(
                 translationY = (1f - alphaIn) * -24f
             }
             .fillMaxWidth()
-            .clip(shape)
-            .background(Color(0xF02A230A))
-            .border(1.5.dp, GT.Gold.copy(alpha = 0.8f), shape)
+            .glassPanel(
+                corner = 16.dp,
+                top = Color(0xFF4A3E16),
+                mid = Color(0xFF332A0D),
+                bottom = Color(0xFF231C08),
+                accent = GT.Gold,
+                accentAlpha = 0.85f,
+                oakRim = true,
+                oakWidth = 3.dp,
+                elevation = 10.dp,
+            )
             .padding(horizontal = 14.dp, vertical = 9.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -174,12 +190,12 @@ private fun AchievementRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(if (unlocked) Color(0xFF16434E) else Color(0xFF0B2A31))
-            .border(
-                width = if (unlocked) 1.5.dp else 1.dp,
-                color = if (unlocked) GT.Gold.copy(alpha = 0.75f) else accent.copy(alpha = 0.25f),
-                shape = shape,
+            .glassChip(
+                corner = 16.dp,
+                accent = if (unlocked) GT.Gold else accent,
+                top = if (unlocked) Color(0xFF1E5560) else Color(0xFF16424D),
+                bottom = if (unlocked) Color(0xFF0D323C) else Color(0xFF0A2830),
+                accentAlpha = if (unlocked) 0.78f else 0.28f,
             )
             .padding(horizontal = 11.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

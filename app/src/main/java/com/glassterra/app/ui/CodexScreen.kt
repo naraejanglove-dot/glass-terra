@@ -88,9 +88,17 @@ fun CodexScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(Brush.horizontalGradient(listOf(Color(0xFF12414B), Color(0xFF0A2A31))))
-                .border(1.dp, GT.Line.copy(alpha = 0.30f), RoundedCornerShape(18.dp))
+                .glassPanel(
+                    corner = 16.dp,
+                    top = Color(0xFF215A66),
+                    mid = Color(0xFF123B47),
+                    bottom = Color(0xFF0A2830),
+                    accent = GT.Sage,
+                    accentAlpha = 0.50f,
+                    oakRim = true,
+                    oakWidth = 3.dp,
+                    elevation = 6.dp,
+                )
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -185,17 +193,21 @@ private fun PlantCodexCard(
     clock: FrameClock,
     greenhouseLocked: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(20.dp)
     val bloomed = found && stage >= Garden.MAX_STAGE
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color(0xF0123E47), Color(0xF0082229))))
-            .border(
-                width = if (bloomed) 1.5.dp else 1.dp,
-                color = if (bloomed) GT.Gold.copy(alpha = 0.65f) else GT.Line.copy(alpha = 0.28f),
-                shape = shape,
+            .glassPanel(
+                corner = 18.dp,
+                top = if (found) Color(0xFF215A66) else Color(0xFF163D47),
+                mid = if (found) Color(0xFF123B47) else Color(0xFF0D2F38),
+                bottom = Color(0xFF08242C),
+                accent = if (bloomed) GT.Gold else GT.Line,
+                accentAlpha = if (bloomed) 0.72f else 0.34f,
+                oakRim = bloomed,
+                oakWidth = 4.dp,
+                elevation = if (found) 6.dp else 2.dp,
+                sheen = if (found) 1f else 0.5f,
             )
             .padding(12.dp),
     ) {

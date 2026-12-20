@@ -47,9 +47,13 @@ fun GlassIconButton(
     Box(
         modifier = modifier
             .size(size)
-            .clip(shape)
-            .background(if (highlighted) Color(0xFF113841) else Color(0xFF0A242A))
-            .border(1.dp, GT.Line.copy(alpha = if (highlighted) 0.50f else 0.22f), shape)
+            .glassChip(
+                corner = 12.dp,
+                accent = if (highlighted) GT.Accent else GT.Line,
+                top = if (highlighted) Color(0xFF1D505C) else Color(0xFF0C2C34),
+                bottom = if (highlighted) Color(0xFF0B2C35) else Color(0xFF061D23),
+                accentAlpha = if (highlighted) 0.65f else 0.24f,
+            )
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
@@ -247,24 +251,35 @@ fun GlassButton(
     height: Dp = if (sub != null) 58.dp else 48.dp,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(16.dp)
-    val bg = if (primary) {
-        Brush.horizontalGradient(listOf(Color(0xFF39C7BA), Color(0xFF1E8296)))
-    } else {
-        Brush.horizontalGradient(listOf(Color(0xFF123C45), Color(0xFF0B2830)))
-    }
     val fg = if (primary) Color(0xFF032125) else GT.Text
+    val glassMod = if (primary) {
+        Modifier.glassPanel(
+            corner = 14.dp,
+            top = Color(0xFF7BEADC),
+            mid = Color(0xFF33B3A7),
+            bottom = Color(0xFF166C7D),
+            accent = Color.White,
+            accentAlpha = 0.55f,
+            oakRim = true,
+            oakWidth = 2.5.dp,
+            elevation = 6.dp,
+        )
+    } else {
+        Modifier.glassPanel(
+            corner = 16.dp,
+            top = Color(0xFF215B67),
+            mid = Color(0xFF123E49),
+            bottom = Color(0xFF08252D),
+            accent = GT.Sage,
+            accentAlpha = 0.45f,
+            elevation = 4.dp,
+        )
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
-            .clip(shape)
-            .background(bg)
-            .border(
-                1.dp,
-                if (primary) Color(0xFFA8FAF0).copy(alpha = 0.55f) else GT.Line.copy(alpha = 0.35f),
-                shape,
-            )
+            .then(glassMod)
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
@@ -309,9 +324,13 @@ fun GlassTextButton(
 fun StatPill(text: String, color: Color, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(Color(0xFF0B2B33))
-            .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(50))
+            .glassChip(
+                corner = 50.dp,
+                accent = color,
+                top = Color(0xFF1A4A55),
+                bottom = Color(0xFF09262E),
+                accentAlpha = 0.50f,
+            )
             .padding(horizontal = 10.dp, vertical = 5.dp),
         contentAlignment = Alignment.Center,
     ) {

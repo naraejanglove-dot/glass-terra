@@ -242,7 +242,7 @@ fun StageSelectScreen(
                 Spacer(Modifier.width(6.dp))
             }
             Text(
-                text = "Phase 5 빌드 · 기록은 이 기기에 저장",
+                text = "v0.6.0-polish 빌드 · 기록은 이 기기에 저장",
                 color = GT.TextDim.copy(alpha = 0.65f),
                 fontSize = 10.sp,
                 modifier = Modifier.weight(1f),
@@ -269,24 +269,31 @@ private fun StageCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(16.dp)
     val cleared = stars > 0
-    val borderColor = when {
-        !unlocked -> GT.Line.copy(alpha = 0.14f)
-        cleared -> GT.Gold.copy(alpha = 0.55f)
-        else -> GT.Line.copy(alpha = 0.45f)
-    }
-    val bg = if (cleared) {
-        Brush.linearGradient(listOf(Color(0xFF13424A), Color(0xFF0A2830)))
-    } else {
-        Brush.linearGradient(listOf(Color(0xFF0E323A), Color(0xFF082129)))
+    val accent = when {
+        !unlocked -> GT.Line.copy(alpha = 0.45f)
+        cleared -> GT.Gold
+        else -> GT.Line
     }
     Box(
         modifier = modifier
             .height(92.dp)
-            .clip(shape)
-            .background(bg)
-            .border(1.dp, borderColor, shape)
+            .glassPanel(
+                corner = 16.dp,
+                top = if (cleared) Color(0xFF205964) else Color(0xFF1A4A55),
+                mid = if (cleared) Color(0xFF113C47) else Color(0xFF0E3540),
+                bottom = Color(0xFF08242C),
+                accent = accent,
+                accentAlpha = when {
+                    !unlocked -> 0.30f
+                    cleared -> 0.72f
+                    else -> 0.50f
+                },
+                oakRim = cleared,
+                oakWidth = 2.dp,
+                elevation = if (unlocked) 4.dp else 1.dp,
+                sheen = if (unlocked) 0.9f else 0.4f,
+            )
             .clickable(enabled = unlocked) { onClick() }
             .padding(horizontal = 9.dp, vertical = 6.dp),
     ) {
@@ -382,12 +389,15 @@ private fun BoosterStockChip(
     modifier: Modifier = Modifier,
     onBuy: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(12.dp)
     Row(
         modifier = modifier
-            .clip(shape)
-            .background(Color(0xFF0B2A31))
-            .border(1.dp, accent.copy(alpha = 0.35f), shape)
+            .glassChip(
+                corner = 12.dp,
+                accent = accent,
+                top = Color(0xFF1A4A55),
+                bottom = Color(0xFF0A2A32),
+                accentAlpha = 0.45f,
+            )
             .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -427,16 +437,19 @@ private fun DailyChallengeCard(
     bestStars: Int,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(18.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(Brush.horizontalGradient(listOf(Color(0xFF1B3B56), Color(0xFF0D2438))))
-            .border(
-                1.dp,
-                if (cleared) GT.Gold.copy(alpha = 0.65f) else Color(0xFF8FD0FF).copy(alpha = 0.45f),
-                shape,
+            .glassPanel(
+                corner = 16.dp,
+                top = Color(0xFF25476A),
+                mid = Color(0xFF163150),
+                bottom = Color(0xFF0C1E34),
+                accent = if (cleared) GT.Gold else Color(0xFF8FD0FF),
+                accentAlpha = if (cleared) 0.75f else 0.55f,
+                oakRim = cleared,
+                oakWidth = 2.5.dp,
+                elevation = 5.dp,
             )
             .clickable { onClick() }
             .padding(horizontal = 12.dp, vertical = 9.dp),

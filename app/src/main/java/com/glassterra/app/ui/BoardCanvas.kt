@@ -278,7 +278,7 @@ fun BoardCanvas(
             }
         }
 
-        // ---- 연쇄 순간 화면 번쩍임 ----
+        // ---- 연쇄 순간 화면 번쩍임 + 유리 프리즘 빛 번짐 ----
         session.flash?.let { fl ->
             val p = (tick - fl.startMs) / fl.durationMs.toFloat()
             if (p in 0f..1f) {
@@ -297,6 +297,27 @@ fun BoardCanvas(
                     ),
                     radius = rad,
                     center = c,
+                )
+                // 프리즘 무지갯빛 고리 — 연쇄 순간 유리 굴절광이 사방으로 번진다
+                val rainbow = listOf(
+                    Color(0xFFFFA8C8), Color(0xFFFFD98A), Color(0xFFB8FFD8),
+                    Color(0xFF9BE8FF), Color(0xFFB8B3FF), Color(0xFFF2A8FF),
+                )
+                val ringR = rad * (0.35f + 0.45f * easeOutCubic(p))
+                drawCircle(
+                    brush = Brush.sweepGradient(
+                        colors = rainbow.map { it.copy(alpha = 0.55f * (1f - p)) } + rainbow.first().copy(alpha = 0.55f * (1f - p)),
+                        center = c,
+                    ),
+                    radius = ringR,
+                    center = c,
+                    style = Stroke(width = g.r * 0.20f * (1f - p) + 1f),
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.35f * (1f - p)),
+                    radius = ringR * 0.86f,
+                    center = c,
+                    style = Stroke(width = g.r * 0.06f * (1f - p) + 1f),
                 )
             }
         }
@@ -602,6 +623,52 @@ private fun DrawScope.drawRingFx(g: BoardGeom, rg: RingFx, tick: Long) {
             color = glowCol.copy(alpha = 0.35f * a),
             style = Stroke(width = g.r * 0.06f * a + 1f, join = StrokeJoin.Round),
         )
+        // ---- 프리즘 빛 번짐: 무지갯빛 광선 + 스펙트럼 고리 (연쇄가 길수록 화려하게) ----
+        val rainbow = listOf(
+            Color(0xFFFFA8C8), Color(0xFFFFD98A), Color(0xFFB8FFD8),
+            Color(0xFF9BE8FF), Color(0xFFB8B3FF), Color(0xFFF2A8FF),
+        )
+        val rayCount = 6 + 2 * (strength - 2).coerceAtMost(3)
+        val beamLen = r0 * (1.45f + 0.15f * (strength - 2))
+        for (k in 0 until rayCount) {
+            val angCenter = Math.toRadians((k * 360.0 / rayCount + 180.0 / rayCount).toDouble()).toFloat()
+            val half = 0.085f
+            val rc = rainbow[k % rainbow.size]
+            val beam = Path().apply {
+                moveTo(c.x + cos(angCenter) * r0 * 0.45f, c.y + sin(angCenter) * r0 * 0.45f)
+                lineTo(c.x + cos(angCenter - half) * beamLen, c.y + sin(angCenter - half) * beamLen)
+                lineTo(c.x + cos(angCenter + half) * beamLen, c.y + sin(angCenter + half) * beamLen)
+                close()
+            }
+            drawPath(
+                path = beam,
+                brush = Brush.radialGradient(
+                    colors = listOf(rc.copy(alpha = 0.50f * a), rc.copy(alpha = 0.16f * a), Color.Transparent),
+                    center = c,
+                    radius = beamLen,
+                ),
+            )
+        }
+        // 스펙트럼 고리
+        drawCircle(
+            brush = Brush.sweepGradient(
+                colors = rainbow.map { it.copy(alpha = 0.70f * a) } + rainbow.first().copy(alpha = 0.70f * a),
+                center = c,
+            ),
+            radius = r0 * 1.14f,
+            center = c,
+            style = Stroke(width = g.r * 0.065f * a + 1f),
+        )
+        // 가운데 프리즘 섬광(4각 별)
+        val starR = g.r * (0.85f + 0.22f * strength) * (0.55f + 0.55f * (1f - p))
+        drawPath(
+            path = starPath(c, starR, starR * 0.16f, points = 4, rotationDeg = 0f),
+            color = Color.White.copy(alpha = 0.62f * a),
+        )
+        drawPath(
+            path = starPath(c, starR * 0.62f, starR * 0.10f, points = 4, rotationDeg = 45f),
+            color = rainbow[(strength) % rainbow.size].copy(alpha = 0.55f * a),
+        )
     }
 }
 
@@ -627,7 +694,8 @@ private fun DrawScope.drawBoardAmbient(g: BoardGeom, ambient: Float) {
             style = Stroke(width = 1.2.dp.toPx()),
         )
     }
-    // 따스한 햇살 줄기 (v2.2 따뜻한 자연광)
+    // 따스한 햇살 줄기 (v2.2 따뜻한 자연광) + 유리 돔 빛줄기(God rays)
+    drawGodRays(g.width, g.height, ambient, Color(0xFFFFE6A0), alpha = 0.85f, rays = 4, lean = 0.24f)
     for (k in 0..2) {
         val x0 = g.cx - g.s * 3.3f + k * g.s * 1.9f + sin(ambient * 0.25f + k) * g.s * 0.12f
         drawLine(

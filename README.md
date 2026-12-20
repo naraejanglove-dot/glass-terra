@@ -6,9 +6,10 @@
 **Phase 1 (손맛 확인용 P0 Android 앱 `app/`)**, **Phase 2 (드래그 앤 드롭 배치 · v2.2 유리 그래픽 고도화 · 앰비언트 BGM 2곡 + SFX 19종 · v2.7 특수 타일 3종(프리즘·태양꽃·봉인된 유리) · 햇살 온실 + 식물 3종 4단계 + 도감 · 스테이지 11~15)**,
 **Phase 3 (v2.7 부스터 2종(가지치기 가위·트레이 새로고침) + 전용 SFX 2종 · 날짜 시드 일일 도전 + 연속 클리어 보상 · 달빛 온실 + 식물 3종 추가(총 6종) + 도감 확장 · 스테이지 16~20)**,
 **Phase 4 (겨울 온실 + 식물 3종 추가(총 9종, 도감 완성) + 탭 인터랙션 · 스테이지 21~30 + 30,000판 시뮬레이션 · 업적 12종 + 물방울/씨앗 보상 · 실패 이어하기(+3이동, 물방울 15개, 판당 1회) · 설정 시트(BGM/SFX 켜기·끄기·볼륨) + SFX 3종)**,
-**Phase 5 (v2.3 4온실 순서 햇살 → 가을 → 달빛 → 겨울 — 가을 온실 배경·식물 3종 추가로 총 12종 도감 완성 · 스테이지별 복원 포인트 매핑 1~10 햇살 · 11~15 가을 · 16~20 달빛 · 21~30 겨울 · 업적 "도감의 절반" 6종·"도감 완성" 12종 기준 갱신)** 결과물이다.
+**Phase 5 (v2.3 4온실 순서 햇살 → 가을 → 달빛 → 겨울 — 가을 온실 배경·식물 3종 추가로 총 12종 도감 완성 · 스테이지별 복원 포인트 매핑 1~10 햇살 · 11~15 가을 · 16~20 달빛 · 21~30 겨울 · 업적 "도감의 절반" 6종·"도감 완성" 12종 기준 갱신)**,
+**Phase 6 (v2.2 비주얼 퀄리티 업그레이드 — 식물 12종 보태니컬 일러스트 에셋 `plant_{id}.webp` + 성장 4단계 연동 · 퍼즐 보드·트레이·HUD·팝업·온실의 반투명 유리+따뜻한 오크 나무 UI · 보석 타일 입체 베벨/스페큘러/프리즘 빛 번짐 · 온실 God rays·오크 선반 · 스테이지 11~15 가을 온실 제목 정리)** 결과물이다.
 
-- 규칙 전문(1~17장 규칙 v1 + 18~22장 Phase 2 + 23~27장 Phase 3 + 28~32장 Phase 4 + 33~36장 Phase 5): [`docs/glass-terra-rules-v1.md`](docs/glass-terra-rules-v1.md)
+- 규칙 전문(1~17장 규칙 v1 + 18~22장 Phase 2 + 23~27장 Phase 3 + 28~32장 Phase 4 + 33~36장 Phase 5 + 37장 Phase 6): [`docs/glass-terra-rules-v1.md`](docs/glass-terra-rules-v1.md)
 - 스테이지 1~30 데이터: [`core/src/main/resources/stages.json`](core/src/main/resources/stages.json)
 - 앱: [`app/`](app/)
 - CI 워크플로 예시(복사용): [`docs/ci-build.yml`](docs/ci-build.yml)
@@ -57,7 +58,9 @@ app/                                        Android 모듈 (Kotlin + Jetpack Com
     ui/GameScreen.kt / ResultOverlay.kt     HUD·힌트·태양꽃 버튼·부스터 바·가위 확인 바·프리즘 색 선택·일일/클리어/실패 팝업·이어하기 버튼·새 업적
     ui/StageSelectScreen.kt                 스테이지 1~30 선택 / 이어하기 / 오늘의 일일 도전 카드 / 부스터 충전 칩 / 업적·설정 버튼
     ui/HomeScreen.kt                        하단 탭(퍼즐·온실·도감)
-    ui/GreenhouseScreen.kt / PlantArt.kt    온실 4곳(햇살·가을·달빛·겨울 전환, 잠금 안내, 탭 반짝임·한줄 코멘트) + 식물 12종 4단계 Canvas + 물 주기·해금·복원
+    ui/GreenhouseScreen.kt                 온실 4곳(햇살·가을·달빛·겨울 전환, 잠금 안내, 탭 반짝임·한줄 코멘트, God rays·오크 선반) + 물 주기·해금·복원
+    ui/PlantArt.kt                         식물 12종 4단계 렌더링 — 0~1단계 Canvas 씨앗·새싹, 2~3단계 보태니컬 일러스트 에셋 + 오라·반짝임·개화 연출 (온실·도감 공용)
+    ui/GlassStyle.kt                       v2.2 유리+오크 공통 스타일(`glassPanel`/`glassChip`), God rays, 오크 선반 드로잉
     ui/CodexScreen.kt                       식물 도감 (온실별 묶음 3+3+3+3, 발견/개화·단계·설명·획득 경로, 총 12종)
     ui/SettingsSheet.kt                     Phase 4 설정 시트 (배경음악·효과음 켜기/끄기 + 볼륨 슬라이더, 햅틱)
     ui/AchievementsSheet.kt                 Phase 4 업적 시트(12종 진행도·보상) + 업적 토스트
@@ -67,6 +70,7 @@ app/                                        Android 모듈 (Kotlin + Jetpack Com
   src/main/res/drawable-nodpi/autumn_greenhouse_bg.webp  가을 온실 배경 (AI 생성, tools/art/autumn_greenhouse_bg_raw.png, 인물 없음)
   src/main/res/drawable-nodpi/moon_greenhouse_bg.webp    달빛 온실 배경 (AI 생성, tools/art/moon_greenhouse_bg_raw.png)
   src/main/res/drawable-nodpi/winter_greenhouse_bg.webp  겨울 온실 배경 (AI 생성, tools/art/winter_greenhouse_bg_raw.png, 인물 없음)
+  src/main/res/drawable-nodpi/plant_{id}.webp             식물 12종 보태니컬 일러스트 (AI 생성, 흰 배경 제거·알파, tools/plant_cutout.py, 인물 없음)
   src/test/java/.../MoveTimelineTest.kt     연출 타이밍·큐 재생 일치·부스터 큐 JUnit 12개
   src/test/java/.../meta/GardenTest.kt      온실 4곳·식물 12종 성장 비용·복원 단계·해금 체인 JUnit 9개
   src/test/java/.../meta/DailyProgressTest.kt 일일 연속 클리어·보상·부스터 상수 JUnit 6개
@@ -74,6 +78,7 @@ app/                                        Android 모듈 (Kotlin + Jetpack Com
 tools/render_kit_sfx.py                     유리 ASMR 효과음 키트 HTML 의 Web Audio 합성 엔진을 헤드리스 Chromium OfflineAudioContext 로 렌더링 → SFX 24종 OGG (kit 에 없는 슬롯은 키트 음색으로 파생)
 tools/generate_sfx.py                       (이전) numpy 합성 + 스테레오 리버브 SFX 생성 스크립트 — 현재 raw SFX 는 render_kit_sfx.py 결과물
 tools/generate_bgm.py                       tools/bgm_src/*.mp3 → 54초 무한 루프 OGG (eq-power 크로스페이드)
+tools/plant_cutout.py                       tools/art/plant_{id}_raw.png(흰 배경) → 외곽선 정리·알파 투명화 → 600×800 WebP (Pillow+OpenCV)
 tools/bgm_src/*.mp3 · tools/art/*.png       BGM 원본(60초 인스트루멘탈) · 온실 배경 원본 이미지 4장
 docs/glass-terra-rules-v1.md               규칙 v1(1~17장) + Phase 2(18~22장) + Phase 3(23~27장) + Phase 4(28~32장) + Phase 5(33~36장)
 docs/ci-build.yml                          `.github/workflows/build.yml` 로 복사해 쓰는 CI 워크플로 예시
@@ -92,9 +97,12 @@ JDK 17과 Android SDK(플랫폼 android-36, build-tools 35.0.0)가 필요하다
 ./gradlew :core:simulate
 ./gradlew :core:simulate -Pgames="500 2026 16"
 
-# Phase 5: 코어 테스트 + 앱 타임라인/가든/일일/업적 테스트(32개) + 디버그 APK 빌드
+# Phase 6: 코어 테스트 + 앱 타임라인/가든/일일/업적 테스트(32개) + 디버그 APK 빌드
 ./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug -Duser.home=$HOME
-# → app/build/outputs/apk/debug/app-debug.apk  (0.5.0-p4)
+# → app/build/outputs/apk/debug/app-debug.apk  (0.6.0-polish)
+
+# 식물 일러스트 다시 만들기 (tools/art/plant_{id}_raw.png → plant_{id}.webp)
+python3 tools/plant_cutout.py
 
 # SFX(유리 ASMR 효과음 키트 HTML) · BGM 루프 다시 만들기
 # (SFX: playwright + chromium + numpy + ffmpeg 필요)
@@ -242,3 +250,12 @@ python3 tools/generate_bgm.py
   `.github/workflows/build.yml` 로 추가하면 된다(JDK 17 + Android SDK 내장 러너에서 `:core:test :app:testDebugUnitTest :app:assembleDebug`,
   산출물 `app-debug.apk` 업로드).
 - 메모리가 작은 컨테이너에서 `user.home` 이 비어 있으면 debug keystore 경로를 못 찾으니 `./gradlew ... -Duser.home=$HOME` 로 실행한다.
+
+## Phase 6 앱 — v2.2 비주얼 퀄리티 업그레이드
+
+- **식물 12종 보태니컬 일러스트**: `images` 로 그린 고퀄리티 화분 일러스트를 `tools/plant_cutout.py` 로 흰 배경 제거·알파 투명화해 `plant_{id}.webp`(600×800)로 저장. 씨앗·새싹(0~1단계)은 Canvas, 봉오리(2단계)는 차분하게 낮춘 일러스트, 개화(3단계)는 꽃 에셋 + 오라·별가루·빛가루·개화 빛 고리로 피어난다. **인물·미소녀 없음.**
+- **유리 + 오크 UI**: `GlassStyle.kt` 의 `glassPanel`(반투명 유리 그라디언트 + 사선 광택 + 얇은 흰색 하이라이트 테두리 + 깊이 그림자, `oakRim` 으로 따뜻한 오크 나무 테두리)을 보드 프레임·트레이·상단 HUD·결과/설정/업적 팝업·스테이지/도감 카드·하단 내비게이션·온실 패널에 적용.
+- **보드·타일**: 오크 테두리·황동 리벳·유리 판 보드 프레임, 보석 타일의 두께·굴절 반사·상단 스페큘러·프리즘 스윕 림, 연쇄 폭발 시 무지갯빛 프리즘 광선·스펙트럼 고리·4각 섬광.
+- **온실**: 유리 돔 God rays · 오크 나무 선반 · 오크 프레임.
+- **스테이지 11~15 제목**: 가을 온실 테마로 정리(11 첫 단풍과 프리즘 · 12 호박빛 태양꽃 · 13 단풍 숲의 봉인 유리 · 14 수확의 시험 · 15 가을 온실 완성). 규칙·수치·시뮬레이션 결과는 그대로.
+- **빌드**: `versionCode 6`, `versionName "0.6.0-polish"` — `downloads/glass-terra-v6-polish-debug.apk`.

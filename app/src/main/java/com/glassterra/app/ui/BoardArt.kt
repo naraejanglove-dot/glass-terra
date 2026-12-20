@@ -11,8 +11,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -148,8 +150,8 @@ data class BoardGeom(
             val padY = h * 0.02f + 4f
             val aw = (w - padX * 2f).coerceAtLeast(1f)
             val ah = (h - padY * 2f).coerceAtLeast(1f)
-            // 보드 외곽: 가로 6.0 단위, 세로 약 6.35 단위 (+ 타일 두께·글로우 여유)
-            val s = min(aw / 6.10f, ah / 6.52f)
+            // 보드 외곽(오크 테두리+유리 림+그림자 여유): 가로 6.62, 세로 6.80 단위
+            val s = min(aw / 6.62f, ah / 6.80f)
             return BoardGeom(w, h, s, w / 2f, h / 2f, s / 1.7320508f)
         }
     }
@@ -350,7 +352,7 @@ fun DrawScope.drawGem(
     val pal = color.palette()
     val R = r * 0.90f * scale
     val level = ((count - 1).coerceIn(0, 8)) / 8f
-    val thick = R * (0.08f + 0.24f * level)
+    val thick = R * (0.09f + 0.27f * level)
     val top = Offset(center.x, center.y - thick * 0.45f)
 
     // 부드러운 그림자
@@ -415,6 +417,21 @@ fun DrawScope.drawGem(
         strokeWidth = R * 0.045f,
         cap = StrokeCap.Round,
     )
+    // 옆면 아래 유리 굴절 반사: 두께 바닥면을 따라 밝은 가는 선 (스택이 높을수록 또렷)
+    drawLine(
+        color = lighten(pal.light, 0.35f).copy(alpha = (0.30f + 0.25f * level) * alpha),
+        start = Offset(v[4].x + R * 0.05f, v[4].y + shift - R * 0.03f),
+        end = Offset(v[3].x, v[3].y + shift - R * 0.03f),
+        strokeWidth = (R * 0.05f).coerceAtLeast(1.2f),
+        cap = StrokeCap.Round,
+    )
+    drawLine(
+        color = lighten(pal.main, 0.30f).copy(alpha = (0.22f + 0.20f * level) * alpha),
+        start = Offset(v[3].x, v[3].y + shift - R * 0.03f),
+        end = Offset(v[2].x - R * 0.05f, v[2].y + shift - R * 0.03f),
+        strokeWidth = (R * 0.045f).coerceAtLeast(1.1f),
+        cap = StrokeCap.Round,
+    )
 
     // 위면 — 반투명 유리 그라데이션 (대각선)
     val topPath = hexPath(top, R)
@@ -435,7 +452,7 @@ fun DrawScope.drawGem(
         path = topPath,
         brush = Brush.radialGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.50f * alpha),
+                Color.White.copy(alpha = 0.52f * alpha),
                 pal.light.copy(alpha = 0.18f * alpha),
                 Color.Transparent,
             ),
@@ -443,7 +460,15 @@ fun DrawScope.drawGem(
             radius = R * 1.05f,
         ),
     )
-
+    // 아래쪽 유리 굴절 그늘 (보석이 볼록해 보이게 하는 안쪽 음영)
+    drawPath(
+        path = topPath,
+        brush = Brush.linearGradient(
+            colors = listOf(Color.Transparent, Color.Transparent, pal.dark.copy(alpha = 0.34f * alpha)),
+            start = Offset(top.x - R * 0.2f, top.y - R * 0.5f),
+            end = Offset(top.x + R * 0.75f, top.y + R * 0.95f),
+        ),
+    )
     // 보석 베벨(면): 안쪽 육각(0.70R)마다 꼭짓점에서 이어지는 가는 면 경계선
     val inner = hexVertices(top, R * 0.70f)
     val innerPath = Path().apply {
@@ -453,10 +478,10 @@ fun DrawScope.drawGem(
     }
     for (k in 0 until 6) {
         drawLine(
-            color = Color.White.copy(alpha = 0.13f * alpha),
+            color = Color.White.copy(alpha = (if (k == 0 || k == 5) 0.30f else 0.16f) * alpha),
             start = v[k],
             end = inner[k],
-            strokeWidth = R * 0.026f,
+            strokeWidth = R * 0.028f,
         )
     }
     drawPath(
@@ -489,22 +514,66 @@ fun DrawScope.drawGem(
     // 스페큘러 반사: 왼쪽 위 유리 광택 타원 + 오른쪽 위 작은 별 반짝임
     rotate(degrees = -24f, pivot = Offset(top.x - R * 0.34f, top.y - R * 0.42f)) {
         drawOval(
-            color = Color.White.copy(alpha = 0.58f * alpha),
+            color = Color.White.copy(alpha = 0.62f * alpha),
             topLeft = Offset(top.x - R * 0.58f, top.y - R * 0.56f),
             size = Size(R * 0.46f, R * 0.19f),
         )
+        drawOval(
+            color = Color.White.copy(alpha = 0.30f * alpha),
+            topLeft = Offset(top.x - R * 0.44f, top.y - R * 0.36f),
+            size = Size(R * 0.20f, R * 0.075f),
+        )
     }
     drawCircle(
-        color = Color.White.copy(alpha = 0.36f * alpha),
+        color = Color.White.copy(alpha = 0.42f * alpha),
         radius = R * 0.075f,
         center = Offset(top.x - R * 0.20f, top.y - R * 0.58f),
+    )
+    // 오른쪽 아래 작은 굴절 반사 (반대쪽 빛 맺힘)
+    rotate(degrees = 30f, pivot = Offset(top.x + R * 0.40f, top.y + R * 0.42f)) {
+        drawOval(
+            color = pal.light.copy(alpha = 0.28f * alpha),
+            topLeft = Offset(top.x + R * 0.16f, top.y + R * 0.46f),
+            size = Size(R * 0.34f, R * 0.10f),
+        )
+    }
+    // 위쪽 두 모서리 크리스프 스페큘러 하이라이트
+    drawLine(
+        color = Color.White.copy(alpha = 0.80f * alpha),
+        start = Offset(v[5].x, v[5].y),
+        end = Offset(v[0].x, v[0].y),
+        strokeWidth = R * 0.055f,
+        cap = StrokeCap.Round,
+    )
+    drawLine(
+        color = Color.White.copy(alpha = 0.46f * alpha),
+        start = Offset(v[0].x, v[0].y),
+        end = Offset(v[1].x, v[1].y),
+        strokeWidth = R * 0.045f,
+        cap = StrokeCap.Round,
     )
     // 은은한 반짝임 (가만히 있어도 아주 천천히 반짝인다)
     val twinkle = 0.55f + 0.45f * sin(ambient * 1.7f + count * 0.7f + color.ordinal * 1.3f)
     drawPath(
-        path = starPath(Offset(top.x + R * 0.36f, top.y + R * 0.20f), R * 0.16f * (0.8f + 0.3f * twinkle), R * 0.045f, points = 4, rotationDeg = 0f),
-        color = Color.White.copy(alpha = 0.55f * alpha * twinkle),
+        path = starPath(Offset(top.x + R * 0.36f, top.y + R * 0.20f), R * 0.17f * (0.8f + 0.35f * twinkle), R * 0.045f, points = 4, rotationDeg = 0f),
+        color = Color.White.copy(alpha = 0.60f * alpha * twinkle),
     )
+    // 수량이 많을수록(6개 이상) 보석 림에 프리즘 빛이 한 겹 돈다
+    if (count >= 6) {
+        val lvl = ((count - 6) / 3f).coerceIn(0f, 1f)
+        drawPath(
+            path = hexPath(top, R * 1.035f),
+            brush = Brush.sweepGradient(
+                colors = listOf(
+                    pal.light.copy(alpha = 0.55f * alpha * lvl), Color.White.copy(alpha = 0.20f * alpha * lvl),
+                    pal.light.copy(alpha = 0.55f * alpha * lvl), Color.White.copy(alpha = 0.20f * alpha * lvl),
+                    pal.light.copy(alpha = 0.55f * alpha * lvl),
+                ),
+                center = top,
+            ),
+            style = Stroke(width = R * 0.05f),
+        )
+    }
 
     // 바깥 테두리: 어두운 선 위에 밝은 유리 림을 얹어 또렷하게
     drawPath(
@@ -764,67 +833,178 @@ fun DrawScope.drawSealCrackFx(center: Offset, r: Float, progress: Float, broken:
     }
 }
 
-/** 보드 전체를 감싸는 반투명 유리 판(프레임) — v2.2 유리 온실의 판넬 질감. */
+/**
+ * 보드 전체를 감싸는 「오크 나무 테두리 + 반투명 유리 판」 프레임 (v2.2).
+ * - 바깥: 따뜻한 오크 나무 림(나뭇결·베벨 하이라이트) + 모서리 황동 리벳
+ * - 안쪽: 짙은 청록 반투명 유리 판(위→아래 그라디언트, 은은한 중앙 빛, 사선 굴절 광택)
+ * - 얇은 흰색 하이라이트 테두리 + 이중 헤어라인 + 부드러운 깊이 그림자
+ */
 fun DrawScope.drawBoardFrame(g: BoardGeom) {
-    val pad = g.r * 0.26f
+    val pad = g.r * 0.24f
     val pts = ArrayList<Offset>(Board.SIZE * 6)
     for (i in Board.COORDS.indices) {
         val c = g.center(i)
-        for (v in hexVertices(c, g.r * 1.02f + pad * 0.15f)) pts += v
+        for (v in hexVertices(c, g.r * 1.02f + pad * 0.16f)) pts += v
     }
     val hull = convexHull(pts)
     if (hull.size < 3) return
-    val path = Path().apply {
-        moveTo(hull[0].x, hull[0].y)
-        for (k in 1 until hull.size) lineTo(hull[k].x, hull[k].y)
-        close()
+    var mcx = 0f
+    var mcy = 0f
+    for (h in hull) {
+        mcx += h.x
+        mcy += h.y
     }
-    // 바깥 그림자
-    drawPath(path, color = Color(0xFF010A0D).copy(alpha = 0.55f))
-    // 유리 판 본체
+    mcx /= hull.size
+    mcy /= hull.size
+
+    // 0) 부드러운 깊이 그림자 (아래로 살짝)
+    val shadowPath = scaledHullPath(hull, mcx, mcy, 1.065f)
+    translate(top = 4.dp.toPx()) {
+        drawPath(shadowPath, Color(0xFF010A0D).copy(alpha = 0.42f))
+        drawPath(shadowPath, Color(0xFF010A0D).copy(alpha = 0.26f), style = Stroke(width = 12.dp.toPx(), join = StrokeJoin.Round))
+    }
+
+    // 1) 오크 나무 테두리
+    val outer = scaledHullPath(hull, mcx, mcy, 1.072f)
     drawPath(
-        path = path,
+        path = outer,
         brush = Brush.verticalGradient(
-            colors = listOf(Color(0xFF184C57).copy(alpha = 0.92f), Color(0xFF0C3038).copy(alpha = 0.94f), Color(0xFF061C22).copy(alpha = 0.96f)),
-            startY = g.cy - g.s * 3.3f,
-            endY = g.cy + g.s * 3.3f,
+            colors = listOf(GT.OakHi, GT.OakLight, GT.Oak, GT.OakDark, GT.OakDeep),
+            startY = mcy - g.s * 3.35f,
+            endY = mcy + g.s * 3.35f,
         ),
     )
-    // 판 가운데 은은한 빛 번짐
+    // 나뭇결 결무늬(테두리를 따라 도는 두 줄)
+    drawPath(scaledHullPath(hull, mcx, mcy, 1.050f), color = GT.OakDeep.copy(alpha = 0.30f), style = Stroke(width = 1.2.dp.toPx(), join = StrokeJoin.Round))
+    drawPath(scaledHullPath(hull, mcx, mcy, 1.030f), color = GT.OakHi.copy(alpha = 0.24f), style = Stroke(width = 1.dp.toPx(), join = StrokeJoin.Round))
+    // 위쪽 오크 띠의 가로 나뭇결
+    val topY = hull.minOf { it.y }
+    for (k in 0 until 3) {
+        val yy = topY - g.r * 0.035f - k * 1.9.dp.toPx()
+        drawLine(
+            color = GT.OakDeep.copy(alpha = 0.18f),
+            start = Offset(mcx - g.s * 2.1f + k * g.s * 0.16f, yy),
+            end = Offset(mcx + g.s * 2.1f - k * g.s * 0.12f, yy + sin(k * 1.7f) * 1.2.dp.toPx()),
+            strokeWidth = 1.dp.toPx(),
+            cap = StrokeCap.Round,
+        )
+    }
+    // 오크 테두리 바깥 하이라이트 + 어두운 외곽선
+    drawPath(outer, color = GT.OakHi.copy(alpha = 0.62f), style = Stroke(width = 1.5.dp.toPx(), join = StrokeJoin.Round))
+    drawPath(outer, color = Color(0xAA1A0E06), style = Stroke(width = 1.1.dp.toPx(), join = StrokeJoin.Round))
+
+    // 2) 반투명 유리 판
+    val glass = scaledHullPath(hull, mcx, mcy, 1.022f)
     drawPath(
-        path = path,
+        path = glass,
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFF215E69).copy(alpha = 0.96f),
+                Color(0xFF0E3640).copy(alpha = 0.96f),
+                Color(0xFF061C22).copy(alpha = 0.97f),
+            ),
+            startY = mcy - g.s * 3.3f,
+            endY = mcy + g.s * 3.3f,
+        ),
+    )
+    // 가운데 은은한 청록 빛 번짐 + 아래쪽 그늘
+    drawPath(
+        path = glass,
         brush = Brush.radialGradient(
-            colors = listOf(Color(0x3338D8C8), Color.Transparent),
-            center = Offset(g.cx, g.cy - g.s * 0.4f),
+            colors = listOf(Color(0x4438D8C8), Color(0x1438D8C8), Color.Transparent),
+            center = Offset(mcx, mcy - g.s * 0.5f),
             radius = g.s * 4.0f,
         ),
     )
-    // 바깥 림: 어두운 베벨 + 밝은 유리 테두리
-    drawPath(path, color = Color(0xFF03151A).copy(alpha = 0.85f), style = Stroke(width = 5.5.dp.toPx(), join = StrokeJoin.Round))
     drawPath(
-        path = path,
-        brush = Brush.linearGradient(
-            colors = listOf(Color(0xFF9BF4EA).copy(alpha = 0.60f), Color(0xFF2E8E96).copy(alpha = 0.32f), Color(0xFF9BF4EA).copy(alpha = 0.42f)),
-            start = Offset(g.cx - g.s * 3f, g.cy - g.s * 3f),
-            end = Offset(g.cx + g.s * 3f, g.cy + g.s * 3f),
+        path = glass,
+        brush = Brush.verticalGradient(
+            colors = listOf(Color.Transparent, Color(0xFF010C10).copy(alpha = 0.38f)),
+            startY = mcy,
+            endY = mcy + g.s * 3.3f,
         ),
-        style = Stroke(width = 2.0.dp.toPx(), join = StrokeJoin.Round),
     )
-    // 안쪽 이중 림(유리 두께감)
-    drawPath(path, color = Color(0xFFBFFAF4).copy(alpha = 0.13f), style = Stroke(width = 7.dp.toPx(), join = StrokeJoin.Round))
-    // 왼쪽 위 대각선 유리 광택 띠
-    val y0 = g.cy - g.s * 2.55f
-    drawLine(
-        brush = Brush.linearGradient(
-            colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.10f), Color.Transparent),
-            start = Offset(g.cx - g.s * 2.6f, y0),
-            end = Offset(g.cx - g.s * 1.5f, y0 + g.s * 1.6f),
+    // 유리 판 안쪽 사선 굴절 광택(왼쪽 위 대각선 띠 두 줄) + 옅은 프리즘 반사
+    clipPath(glass) {
+        drawLine(
+            brush = Brush.linearGradient(
+                colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.05f), Color.Transparent),
+                start = Offset(mcx - g.s * 3.2f, mcy - g.s * 3.0f),
+                end = Offset(mcx - g.s * 1.6f, mcy + g.s * 2.6f),
+            ),
+            start = Offset(mcx - g.s * 2.55f, mcy - g.s * 3.4f),
+            end = Offset(mcx - g.s * 1.35f, mcy + g.s * 3.2f),
+            strokeWidth = g.s * 0.52f,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            brush = Brush.linearGradient(
+                colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.10f), Color.Transparent),
+                start = Offset(mcx - g.s * 3.2f, mcy - g.s * 3.0f),
+                end = Offset(mcx - g.s * 1.6f, mcy + g.s * 2.6f),
+            ),
+            start = Offset(mcx - g.s * 1.75f, mcy - g.s * 3.4f),
+            end = Offset(mcx - g.s * 0.55f, mcy + g.s * 3.2f),
+            strokeWidth = g.s * 0.17f,
+            cap = StrokeCap.Round,
+        )
+        // 오른쪽 아래 은은한 무지갯빛 반사 띠
+        drawLine(
+            brush = Brush.linearGradient(
+                colors = listOf(Color.Transparent, Color(0xFFFFD0E0).copy(alpha = 0.08f), Color(0xFFB8FFE8).copy(alpha = 0.08f), Color(0xFFB8D8FF).copy(alpha = 0.07f), Color.Transparent),
+                start = Offset(mcx + g.s * 1.0f, mcy + g.s * 1.2f),
+                end = Offset(mcx + g.s * 3.2f, mcy - g.s * 0.4f),
+            ),
+            start = Offset(mcx + g.s * 2.05f, mcy + g.s * 3.3f),
+            end = Offset(mcx + g.s * 1.55f, mcy - g.s * 3.3f),
+            strokeWidth = g.s * 0.32f,
+            cap = StrokeCap.Round,
+        )
+    }
+    // 유리 판 테두리: 어두운 홈 + 밝은 유리 림 + 흰색 하이라이트
+    drawPath(glass, color = Color(0xFF02141A).copy(alpha = 0.90f), style = Stroke(width = 3.4.dp.toPx(), join = StrokeJoin.Round))
+    drawPath(
+        path = glass,
+        brush = Brush.verticalGradient(
+            colors = listOf(Color.White.copy(alpha = 0.86f), Color(0xFF9BF4EA).copy(alpha = 0.38f), Color.White.copy(alpha = 0.46f)),
+            startY = mcy - g.s * 3.2f,
+            endY = mcy + g.s * 3.2f,
         ),
-        start = Offset(g.cx - g.s * 1.9f, y0),
-        end = Offset(g.cx - g.s * 0.9f, y0 + g.s * 1.6f),
-        strokeWidth = g.s * 0.55f,
-        cap = StrokeCap.Round,
+        style = Stroke(width = 1.7.dp.toPx(), join = StrokeJoin.Round),
     )
+    drawPath(scaledHullPath(hull, mcx, mcy, 1.014f), color = Color.White.copy(alpha = 0.30f), style = Stroke(width = 1.4.dp.toPx(), join = StrokeJoin.Round))
+    drawPath(scaledHullPath(hull, mcx, mcy, 0.998f), color = GT.Accent.copy(alpha = 0.14f), style = Stroke(width = 3.dp.toPx(), join = StrokeJoin.Round))
+    drawPath(scaledHullPath(hull, mcx, mcy, 0.958f), color = Color(0xFFBFFAF4).copy(alpha = 0.10f), style = Stroke(width = 1.2.dp.toPx(), join = StrokeJoin.Round))
+
+    // 3) 모서리 황동 리벳 (오크 테두리 위)
+    for (h in hull) {
+        val vx = mcx + (h.x - mcx) * 1.045f
+        val vy = mcy + (h.y - mcy) * 1.045f
+        drawCircle(GT.OakDeep.copy(alpha = 0.55f), radius = 3.9.dp.toPx(), center = Offset(vx, vy + 1.dp.toPx()))
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(GT.GoldLight, GT.Gold, Color(0xFF8A5A16)),
+                center = Offset(vx - 1.dp.toPx(), vy - 1.dp.toPx()),
+                radius = 3.6.dp.toPx(),
+            ),
+            radius = 3.0.dp.toPx(),
+            center = Offset(vx, vy),
+        )
+        drawCircle(Color(0xFF3A2408).copy(alpha = 0.55f), radius = 3.0.dp.toPx(), center = Offset(vx, vy), style = Stroke(width = 0.8.dp.toPx()))
+        drawCircle(Color.White.copy(alpha = 0.85f), radius = 1.05.dp.toPx(), center = Offset(vx - 1.dp.toPx(), vy - 1.dp.toPx()))
+    }
+}
+
+/** 볼록 껍질을 중심에서 [f] 배로 키운(또는 줄인) 둥근 경로. */
+private fun scaledHullPath(hull: List<Offset>, cx: Float, cy: Float, f: Float): Path {
+    val p = Path()
+    for (i in hull.indices) {
+        val x = cx + (hull[i].x - cx) * f
+        val y = cy + (hull[i].y - cy) * f
+        if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+    }
+    p.close()
+    return p
 }
 
 /** 볼록 껍질(monotonic chain) — 보드 프레임 외곽선 계산용. */
