@@ -61,7 +61,7 @@ app/                                        Android 모듈 (Kotlin + Jetpack Com
     ui/SettingsSheet.kt                     Phase 4 설정 시트 (배경음악·효과음 켜기/끄기 + 볼륨 슬라이더, 햅틱)
     ui/AchievementsSheet.kt                 Phase 4 업적 시트(12종 진행도·보상) + 업적 토스트
     ui/Buttons.kt / Theme.kt / Labels.kt    유리 버튼·아이콘(트로피·톱니 포함)·테마·목표 문구
-  src/main/res/raw/*.ogg                    합성 SFX 24개 + BGM 루프 2곡 (tools/generate_sfx.py · generate_bgm.py)
+  src/main/res/raw/*.ogg                    유리 ASMR 효과음 키트 SFX 24개 + BGM 루프 2곡 (tools/render_kit_sfx.py · generate_bgm.py)
   src/main/res/drawable-nodpi/greenhouse_bg.webp         햇살 온실 배경 (AI 생성, tools/art/greenhouse_bg_raw.png)
   src/main/res/drawable-nodpi/moon_greenhouse_bg.webp    달빛 온실 배경 (AI 생성, tools/art/moon_greenhouse_bg_raw.png)
   src/main/res/drawable-nodpi/winter_greenhouse_bg.webp  겨울 온실 배경 (AI 생성, tools/art/winter_greenhouse_bg_raw.png, 인물 없음)
@@ -69,7 +69,8 @@ app/                                        Android 모듈 (Kotlin + Jetpack Com
   src/test/java/.../meta/GardenTest.kt      온실 3곳·식물 9종 성장 비용·복원 단계·해금 체인 JUnit 8개
   src/test/java/.../meta/DailyProgressTest.kt 일일 연속 클리어·보상·부스터 상수 JUnit 6개
   src/test/java/.../meta/AchievementsTest.kt  업적 12종 판정·보상 JUnit 5개
-tools/generate_sfx.py                       numpy 합성 + 스테레오 리버브 + ffmpeg(Vorbis) SFX 생성 스크립트
+tools/render_kit_sfx.py                     유리 ASMR 효과음 키트 HTML 의 Web Audio 합성 엔진을 헤드리스 Chromium OfflineAudioContext 로 렌더링 → SFX 24종 OGG (kit 에 없는 슬롯은 키트 음색으로 파생)
+tools/generate_sfx.py                       (이전) numpy 합성 + 스테레오 리버브 SFX 생성 스크립트 — 현재 raw SFX 는 render_kit_sfx.py 결과물
 tools/generate_bgm.py                       tools/bgm_src/*.mp3 → 54초 무한 루프 OGG (eq-power 크로스페이드)
 tools/bgm_src/*.mp3 · tools/art/*.png       BGM 원본(60초 인스트루멘탈) · 온실 배경 원본 이미지 3장
 docs/glass-terra-rules-v1.md               규칙 v1(1~17장) + Phase 2(18~22장) + Phase 3(23~27장) + Phase 4(28~32장)
@@ -93,8 +94,9 @@ JDK 17과 Android SDK(플랫폼 android-36, build-tools 35.0.0)가 필요하다
 ./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug -Duser.home=$HOME
 # → app/build/outputs/apk/debug/app-debug.apk  (0.4.0-p4)
 
-# 합성 사운드(SFX) · BGM 루프 다시 만들기 (numpy + ffmpeg 필요)
-python3 tools/generate_sfx.py
+# SFX(유리 ASMR 효과음 키트 HTML) · BGM 루프 다시 만들기
+# (SFX: playwright + chromium + numpy + ffmpeg 필요)
+python3 tools/render_kit_sfx.py --kit "/path/to/《글라스 테라 (Glass Terra)》 유리 ASMR 효과음 키트.html"
 python3 tools/generate_bgm.py
 ```
 
@@ -116,7 +118,7 @@ python3 tools/generate_bgm.py
   보드 밖에서 놓으면 취소). 탭 선택 → 칸 탭 배치도 그대로 동작.
 - **v2.2 그래픽 고도화**: 반투명 유리 보드 판넬·오목한 셀, 4색 보석(내부 그라데이션·베벨·스페큘러·스택 층),
   폭발 충격파 링·빛 번짐·강화 파편, 프리즘 무지갯빛 보석, 태양꽃 빛기둥, 봉인 유리 결정 테두리·균열.
-- **사운드**: 스테레오 리버브를 입힌 합성 SFX + 54초 무한 루프 앰비언트 BGM 2곡(온실·퍼즐). 상단·홈에서 BGM/SFX/햅틱 토글.
+- **사운드**: 유리 ASMR 효과음 키트(유리·오크 타격음 + 온실 리버브, 햇살 온실 C 메이저 펜타토닉)의 Web Audio 합성음을 OfflineAudioContext 로 렌더링한 SFX 24종 + 54초 무한 루프 앰비언트 BGM 2곡(온실·퍼즐). 상단·홈에서 BGM/SFX/햅틱 토글.
 - **Phase 2 콘텐츠**: 프리즘 타일(색 선택) · 태양꽃(연쇄 에너지 3칸 → 스택 즉시 폭발) · 봉인된 유리(폭발로 내구도 감소)
   + 스테이지 11~15. 하단 탭 **햇살 온실**(식물 3종 × 씨앗→새싹→봉오리→개화, 물방울로 성장, 씨앗으로 해금, 온실 복원 4단계)
   + **도감**(발견/개화·설명·획득 경로). 미소녀 캐릭터 없음.

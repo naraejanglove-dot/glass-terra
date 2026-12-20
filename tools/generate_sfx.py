@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""GLASS TERRA 합성 사운드(SFX) 생성 스크립트 (v2.9 사운드, Phase 2 확장).
+"""GLASS TERRA 합성 사운드(SFX) 생성 스크립트 (v2.9 사운드, Phase 2 확장) — 이전 버전 기록용.
+
+※ 현재 `app/src/main/res/raw/sfx_*.ogg` 24종은 유리 ASMR 효과음 키트 HTML 을 렌더링하는
+   `tools/render_kit_sfx.py` 결과물이다. 이 스크립트를 실행하면 이전 합성음으로 덮어쓴다.
 
 외부 음원 없이 numpy 합성 + ffmpeg(Vorbis)으로 `app/src/main/res/raw/sfx_*.ogg` 를 만든다.
 유리·보석을 만졌을 때의 맑고 경쾌한 소리를 목표로 한다. Phase 2에서 모든 SFX를

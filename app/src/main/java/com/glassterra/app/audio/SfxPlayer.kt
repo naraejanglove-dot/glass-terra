@@ -5,7 +5,7 @@ import android.media.AudioAttributes
 import android.media.SoundPool
 import com.glassterra.app.R
 
-/** v2.9 합성 사운드 목록(+ Phase 2 특수 타일·온실 소리, Phase 3 부스터 소리, Phase 4 탭 차임·업적·이어하기). 파일은 `tools/generate_sfx.py` 가 만든 `res/raw` 의 스테레오 ogg 들이다. */
+/** 사운드 목록(+ Phase 2 특수 타일·온실 소리, Phase 3 부스터 소리, Phase 4 탭 차임·업적·이어하기). 파일은 `tools/render_kit_sfx.py` 가 유리 ASMR 효과음 키트 HTML 의 Web Audio 합성 엔진으로 렌더링한 `res/raw` 의 스테레오 ogg 들이다. */
 enum class Sfx(val resId: Int) {
     SELECT(R.raw.sfx_select),
     PLACE(R.raw.sfx_place),
