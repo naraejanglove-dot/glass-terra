@@ -35,9 +35,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -146,6 +150,21 @@ fun GreenhouseScreen(
     val ghUnlocked = greenhouseUnlocked[gh.id] == true
     val ghPlants = remember(gh.id) { Garden.plantsFor(gh.id) }
     val restoreStep = ghSteps[gh.id] ?: 0
+    // v10: 복원 단계별 전/후 시각 변화 — 0·1단계는 차분하고 안개 낀 초기 유리 온실, 2·3·4단계로 오를수록
+    // 따뜻한 햇살·빛줄기·생기 있는 채도·떠다니는 꽃잎/빛가루가 단계별로 살아난다.
+    val bloom = if (ghUnlocked) ((restoreStep - 1).coerceIn(0, 3)) / 3f else 0f
+    val bgSaturation = if (ghUnlocked) 0.50f + 0.60f * bloom else 0.22f
+    val bgBrightness = if (ghUnlocked) 0.84f + 0.18f * bloom else 0.68f
+    val bgFilter = remember(gh.id, ghUnlocked, bgSaturation, bgBrightness) {
+        ColorFilter.colorMatrix(
+            ColorMatrix().apply {
+                setToSaturation(bgSaturation)
+                for (r in 0..2) for (c in 0..2) set(r, c, get(r, c) * bgBrightness)
+            },
+        )
+    }
+    // v10: 장식 4종 일러스트 비트맵(장면 Canvas 용 · 화면당 한 번만 디코딩)
+    val decoImages = rememberDecoBitmaps()
     val isAutumn = gh.id == Garden.GREENHOUSE_AUTUMN
     val isMoonlit = gh.id == Garden.GREENHOUSE_MOONLIT
     val isWinter = gh.id == Garden.GREENHOUSE_WINTER
@@ -325,6 +344,8 @@ fun GreenhouseScreen(
                 alignment = BiasAlignment(horizontalBias = 0.5f, verticalBias = 0.42f),
                 modifier = Modifier.fillMaxSize(),
                 alpha = if (ghUnlocked) 1f else 0.42f,
+                // v10: 복원 단계가 오를수록 채도·밝기가 살아난다(1단계 차분한 톤 → 4단계 생기 있는 톤)
+                colorFilter = bgFilter,
             )
             // 위쪽 은은한 패널(복원 진행도)과 아래쪽 식물 무대 그늘
             Box(
@@ -359,7 +380,21 @@ fun GreenhouseScreen(
                         },
                     ),
             )
-            // 유리 돔 빛줄기(God rays) + 돔 상단 유리 림 하이라이트 (v2.2)
+            // v10: 초기 유리 온실의 차분하고 안개 낀 공기 — 복원이 오를수록 옅어지며 맑아진다
+            if (ghUnlocked) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color(0xFFD9ECEF).copy(alpha = 0.06f + 0.34f * (1f - bloom)),
+                                0.45f to Color(0xFFE6F3F1).copy(alpha = 0.03f + 0.25f * (1f - bloom)),
+                                1f to Color(0xFFB7D6DA).copy(alpha = 0.02f + 0.15f * (1f - bloom)),
+                            ),
+                        ),
+                )
+            }
+            // 유리 돔 빛줄기(God rays) + 따뜻한 햇살 + 돔 상단 유리 림 하이라이트 (v2.2 · v10 단계별 강화)
             Canvas(Modifier.fillMaxSize()) {
                 val t = clock.nowMs / 1000f
                 val tint = when {
@@ -368,19 +403,79 @@ fun GreenhouseScreen(
                     isAutumn -> Color(0xFFFFE2A8)
                     else -> Color(0xFFFFF0C0)
                 }
+                // 복원 1단계는 은은하게(0.40) → 2·3·4단계로 오를수록 빛줄기가 굵고 환해진다(최대 1.20)
+                val rayAlpha = if (ghUnlocked) 0.40f + 0.80f * bloom else 0.28f
                 drawGodRays(
                     w = size.width,
                     h = size.height,
                     t = t,
                     tint = tint,
-                    alpha = (if (ghUnlocked) 0.95f else 0.40f) * (0.78f + 0.07f * restoreStep),
+                    alpha = rayAlpha,
                     rays = 5,
                     lean = 0.30f,
                 )
-                // 유리 돔 상단을 가로지르는 은은한 흰 림빛 (둥근 돔 곡선)
+                if (ghUnlocked && bloom > 0.2f) {
+                    // 복원이 오르면 사선 빛줄기를 한 겹 더 쏟아 뜨거운 햇살 느낌을 더한다
+                    drawGodRays(
+                        w = size.width,
+                        h = size.height,
+                        t = t * 1.35f + 3.1f,
+                        tint = Color(0xFFFFE08A),
+                        alpha = rayAlpha * 0.55f * bloom,
+                        rays = 4,
+                        lean = 0.40f,
+                    )
+                }
+                if (ghUnlocked) {
+                    // 유리돔 위에서 쏟아지는 따뜻한 햇살 무리 (Screen 가산광 · 1단계 아주 옅음 → 4단계 환함)
+                    val sunCenter = Offset(size.width * 0.5f, -size.height * 0.06f)
+                    val sunR = size.width * (0.55f + 0.28f * bloom)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFFFFE9A8).copy(alpha = 0.05f + 0.26f * bloom),
+                                Color(0xFFFFD27A).copy(alpha = 0.03f + 0.10f * bloom),
+                                Color.Transparent,
+                            ),
+                            center = sunCenter,
+                            radius = sunR,
+                        ),
+                        radius = sunR,
+                        center = sunCenter,
+                        blendMode = BlendMode.Screen,
+                    )
+                    // 4단계 완전 복원: 유리 돔에 무지갯빛 굴절 아크가 맺힌다
+                    if (restoreStep >= 4) {
+                        drawArc(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    Color(0xFFFFC8D8).copy(alpha = 0.18f),
+                                    Color(0xFFFFF0B8).copy(alpha = 0.26f),
+                                    Color(0xFFB8F4FF).copy(alpha = 0.20f),
+                                    Color.Transparent,
+                                ),
+                            ),
+                            startAngle = 200f,
+                            sweepAngle = 140f,
+                            useCenter = false,
+                            topLeft = Offset(size.width * 0.04f, -size.height * 0.22f),
+                            size = Size(size.width * 0.92f, size.height * 0.54f),
+                            style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round),
+                            blendMode = BlendMode.Plus,
+                        )
+                    }
+                }
+                // 유리 돔 상단을 가로지르는 흰 림빛 (복원이 오를수록 선명해진다)
                 drawArc(
                     brush = Brush.horizontalGradient(
-                        colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.07f), Color.White.copy(alpha = 0.16f), Color.Transparent),
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.10f + 0.20f * bloom),
+                            Color.White.copy(alpha = 0.07f),
+                            Color.White.copy(alpha = 0.08f + 0.16f * bloom),
+                            Color.Transparent,
+                        ),
                     ),
                     startAngle = 196f,
                     sweepAngle = 148f,
@@ -412,14 +507,53 @@ fun GreenhouseScreen(
                             isAutumn -> Color(0xFFFFE2A8)
                             else -> Color(0xFFFFF0C0)
                         },
+                        images = decoImages,
                     )
                 }
             }
-            // 반딧불·달빛 입자 (복원 단계가 오를수록 많아진다)
+            // 반딧불·꽃잎·빛가루 (복원 단계가 오를수록 많아지고 선명해진다)
             if (ghUnlocked) {
                 Canvas(Modifier.fillMaxSize()) {
                     val t = clock.nowMs / 1000f
-                    val count = 10 + restoreStep * 7
+                    val count = 8 + restoreStep * 8
+                    val dustAlpha = 0.30f + 0.70f * bloom
+                    val petalCol = when {
+                        isWinter -> Color(0xFFF2FBFF)
+                        isMoonlit -> Color(0xFFC8D8FF)
+                        isAutumn -> Color(0xFFFFB45C)
+                        else -> Color(0xFFFFC2D4)
+                    }
+                    val petalCol2 = when {
+                        isWinter -> Color(0xFFC8E8FF)
+                        isMoonlit -> Color(0xFFE6D8FF)
+                        isAutumn -> Color(0xFFFFD98A)
+                        else -> Color(0xFFFFE6A8)
+                    }
+                    // 떠다니는 꽃잎 — 복원이 오를수록 많아진다 (1단계 7장 → 4단계 22장)
+                    val petals = 2 + restoreStep * 5
+                    for (i in 0 until petals) {
+                        val speed = 0.030f + 0.012f * (i % 4)
+                        val ph = ((t * speed + i * 0.173f) % 1f)
+                        val sway = sin(t * 0.8f + i * 1.7f)
+                        val px = (((i * 0.137f + 0.06f) * size.width + sway * size.width * 0.08f + ph * size.width * 0.10f) % size.width + size.width) % size.width
+                        val py = -size.height * 0.06f + ph * size.height * 1.04f
+                        val fadeInOut = sin(ph * Math.PI.toFloat()).coerceIn(0f, 1f)
+                        val a = (if (fadeInOut < 0.06f) 0f else fadeInOut) * (0.22f + 0.55f * bloom)
+                        val sz = (3.2f + 2.4f * ((i * 3) % 4) / 3f) * density
+                        rotate(degrees = t * (26f + (i % 3) * 12f) * (if (i % 2 == 0) 1f else -1f) + i * 47f, pivot = Offset(px, py)) {
+                            drawOval(
+                                color = (if (i % 3 == 0) petalCol2 else petalCol).copy(alpha = a),
+                                topLeft = Offset(px - sz, py - sz * 0.46f),
+                                size = Size(sz * 2f, sz * 0.92f),
+                            )
+                            drawOval(
+                                color = Color.White.copy(alpha = a * 0.55f),
+                                topLeft = Offset(px - sz * 0.55f, py - sz * 0.20f),
+                                size = Size(sz * 1.1f, sz * 0.34f),
+                            )
+                        }
+                    }
+                    // 반딧불·빛가루
                     for (i in 0 until count) {
                         val a = i * 2.399963f
                         val bx = (sin(a * 3.1f + i * 0.7f) * 0.5f + 0.5f) * size.width
@@ -435,14 +569,19 @@ fun GreenhouseScreen(
                             isAutumn -> if (warm) Color(0xFFFFE7B8) else Color(0xFFFFB45C)
                             else -> if (warm) Color(0xFFFFF0B8) else Color(0xFFC9FFF6)
                         }
+                        val rad = (1.6f + (i % 4) * 0.8f) * density * (0.6f + 0.5f * tw) * (0.8f + 0.4f * bloom)
                         drawCircle(
-                            color = col.copy(alpha = 0.12f + 0.34f * tw),
-                            radius = (1.6f + (i % 4) * 0.8f) * density * (0.6f + 0.5f * tw),
+                            color = col.copy(alpha = (0.08f + 0.36f * tw) * dustAlpha),
+                            radius = rad,
                             center = Offset(px, py),
                         )
+                        // 복원 3단계 이상: 빛가루 가운데 작은 흰 심지가 반짝인다
+                        if (restoreStep >= 3) {
+                            drawCircle(Color.White.copy(alpha = 0.38f * tw * bloom), radius = rad * 0.42f, center = Offset(px, py))
+                        }
                     }
-                    // 복원 단계가 오르면 빛무리가 조금씩 강해진다
-                    val glow = 0.10f + 0.06f * restoreStep
+                    // 복원 단계가 오를수록 온실 가운데 빛무리가 환해진다
+                    val glow = 0.03f + 0.17f * bloom
                     val glowCol = when {
                         isWinter -> Color(0xFFD6F2FF)
                         isMoonlit -> Color(0xFFB8D8FF)
@@ -453,8 +592,9 @@ fun GreenhouseScreen(
                         brush = Brush.radialGradient(
                             colors = listOf(glowCol.copy(alpha = glow), Color.Transparent),
                             center = Offset(size.width * 0.5f, size.height * 0.28f),
-                            radius = size.width * 0.75f,
+                            radius = size.width * (0.62f + 0.20f * bloom),
                         ),
+                        blendMode = BlendMode.Screen,
                     )
                     // 분수 물줄기 (복원 3단계 이상에서 보이는 작은 빛 분수)
                     if (restoreStep >= 3) {

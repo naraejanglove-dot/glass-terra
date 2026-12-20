@@ -301,7 +301,15 @@ fun GameScreen(
                 session.selectingScissors -> "가위 사용 중 · 정리할 스택을 고르세요 (봉인 칸 제외)"
                 session.selectingSunflower -> "태양꽃 사용 중 · 터뜨릴 스택을 고르세요 (봉인 칸 제외)"
                 selTile?.isPrism == true -> "‘프리즘’ 타일 선택됨 · 모든 칸에 놓을 수 있어요 (빈 칸은 색 선택)"
-                selColorLocal != null -> "‘${selColorLocal.labelKo}’ 타일 선택됨 · 놓을 수 있는 칸 ${session.placeableCount(selColorLocal)}곳 (빈 칸 또는 같은 색)"
+                selColorLocal != null -> {
+                    // v10: 빈 칸은 빛나지 않으므로 같은 색 칸만 테두리로 안내하고, 빈 칸은 끌어다 놓으라고 알려 준다.
+                    val sameColor = session.cells.count { it != null && it.color == selColorLocal }
+                    if (sameColor > 0) {
+                        "‘${selColorLocal.labelKo}’ 타일 선택됨 · 같은 색 칸 ${sameColor}곳에 놓기 (빈 칸은 끌어다 놓기)"
+                    } else {
+                        "‘${selColorLocal.labelKo}’ 타일 선택됨 · 놓을 수 있는 빈 칸 ${session.placeableCount(selColorLocal)}곳에 끌어다 놓기"
+                    }
+                }
                 drag.active -> "손을 떼면 타일이 놓여요 · 보드 밖에서 놓으면 취소돼요"
                 else -> config.hint
             }

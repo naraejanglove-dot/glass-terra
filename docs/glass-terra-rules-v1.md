@@ -1211,3 +1211,81 @@ Galaxy S21 실기기 녹화 영상(`v0.8.0-guide`)에서 확인된 UI 겹침·�
 ```
 - APK: `downloads/glass-terra-v9-ui-debug.apk` (`versionCode 9`, `versionName 0.8.1-ui`, v2 서명 · 기존과 같은 Android Debug 인증서).
 - 실제 기기(에뮬레이터 포함) 실행·시각 확인은 이 작업 환경에 기기가 없어 **미확인**이다.
+
+## 41. v0.9.0-visual — v10 대형 비주얼·이펙트 업그레이드
+
+`v2.2`·`v2.10` 아트 콘셉트에 맞춘 대형 비주얼·손맛 업그레이드(`v10`). 규칙·스테이지·점수 밸런스(`core`)와 저장 키는 변경하지 않는다.
+
+### 41.1 타일 선택 시 빈 칸 과한 발광 정리 (`ui/BoardCanvas.kt` · `ui/GameScreen.kt`)
+
+- **문제**: 타일을 선택하면 놓을 수 있는 빈 칸 25곳의 테두리·채움·셀 바닥 펄스가 전부 켜져 보드가 어지럽게 보였다.
+- **변경**:
+  - **같은 색 타일이 놓인 유효 칸**만 기존처럼 깔끔하게 안내한다(밝은 링 + `+1`, 셀 바닥 은은한 강조). 다른 색이 놓인 칸은 기존 어두운 가림 유지.
+  - **빈 칸은 기본 보드 상태를 유지**한다(링·채움·셀 강조 없음). 프리즘 선택도 타일이 놓인 칸에만 무지갯빛 스펙트럼 링을 그린다 — 탭 플레이에서도 빈 칸이 과하게 빛나지 않는다.
+  - **드래그 중 손가락이 올라간 칸(hover target)만 밝게 빛난다**: `BlendMode.Plus` 가산광 빛무리(반지름 1.4r) + 바깥 광휘 링 + 흰 크리스프 링 + 타일 미리보기. 놓을 수 없는 칸은 기존 붉은 경고 링.
+  - `GameScreen` 힌트도 시각 안내와 맞췄다: 같은 색 칸이 있으면 `‘민트’ 타일 선택됨 · 같은 색 칸 n곳에 놓기 (빈 칸은 끌어다 놓기)`, 없으면 `‘민트’ 타일 선택됨 · 놓을 수 있는 빈 칸 n곳에 끌어다 놓기`.
+
+### 41.2 온실 장식 4종 고퀄리티 일러스트 에셋화 (`ui/GreenhouseDeco.kt` · `res/drawable-nodpi/deco_*.webp` · `tools/deco_cutout.py`)
+
+- **에셋**: `images` 로 그린 보태니컬 유리/오크 정원 장식 일러스트 4종을 순백 배경에서 투명 알파 컷아웃해 WebP 로 저장했다(**인물·미소녀 없음**).
+
+  | 슬롯 | 원본 (`tools/art/deco_{slot}_raw.png`) | 결과 (`res/drawable-nodpi/deco_{slot}.webp`) | 크기 | 용량 |
+  |---|---|---|---|---:|
+  | `bench` 벤치 | 1248×832 | `deco_bench.webp` | 900×600 | 119,672 B |
+  | `fountain` 분수 | 1024×1024 | `deco_fountain.webp` | 720×660 | 94,870 B |
+  | `lantern` 랜턴 | 756×1344 | `deco_lantern.webp` | 480×880 | 70,398 B |
+  | `arch` 아치 | 1024×1024 | `deco_arch.webp` | 900×840 | 195,714 B |
+
+- **컷아웃** (`tools/deco_cutout.py`): `plant_cutout.py` 방식(모서리 배경색 추정 → 가장자리에서 이어진 흰 배경만 flood-fill → 외곽선 안티앨리어싱·흰 색 번짐 제거 → 슬롯 비율 캔버스에 여백 2.5%로 배치). 아이보리·유리·흰 꽃잎이 많은 장식이라 **갇힌 흰 구멍 제거는 랜턴·분수에만** 적용하고(등불 고리·물줄기 사이 순백 배경), 아치·벤치는 가장자리 배경만 지운다.
+- **렌더링** (`ui/GreenhouseDeco.kt`): 기존 Canvas 도형 장식 4종(약 570줄)을 제거하고 `rememberDecoBitmaps()`(리소스를 `BitmapFactory` 로 화면당 1회 디코딩) + `drawDecoSingle(..., image: ImageBitmap?)` 의 `drawImage` 로 교체했다. 슬롯별 그리기 상자(`DecoBox`, 비율 유지)와 바닥 그림자·뒤편 빛무리를 두어 온실 배경과 자연스럽게 어우러진다.
+- **스타일 차별화**: 기본 = 부드러운 파스텔(채도 1.02·미세 웜) · 유리 = 청록 수정 틴트(채도 0.92, 붉은 기 ↓·푸른 기 ↑) + 사선 유리 광택 스트리크 · 오크 = 따뜻한 황금 틴트(채도 1.08, 푸른 기 ↓) + 황금 림 글로우. 슬롯별 살아 있는 연출도 붙였다: 분수 물방울 포물선, 랜턴 등불 자리 `BlendMode.Plus` 빛무리, 아치 문 안을 흩날리는 꽃잎, 벤치 반짝임. 꾸미기 시트 미리보기(`DecoPreview`)도 같은 에셋을 쓴다.
+
+### 41.3 복원 단계별 온실 전/후 시각 변화 강화 (`ui/GreenhouseScreen.kt`)
+
+`bloom = ((restoreStep - 1).coerceIn(0, 3)) / 3f` (0·1단계 0 → 2단계 1/3 → 3단계 2/3 → 4단계 1)로 배경·빛·입자를 한꺼번에 움직인다.
+
+| 요소 | 1단계 (차분한 초기 유리 온실) | 4단계 (완전 복원) |
+|---|---|---|
+| 배경 채도 (`ColorFilter` ColorMatrix) | 0.50 | 1.10 |
+| 배경 밝기 | 0.84 | 1.02 |
+| 안개·미스트 (상단→하단 alpha) | 0.40 → 0.17 | 0.06 → 0.02 |
+| God rays alpha | 0.40 (5줄) | 1.20 (5줄 + 사선 4줄 추가) |
+| 따뜻한 햇살 (`BlendMode.Screen` 가산광) | 0.05 | 0.31 |
+| 떠다니는 꽃잎 | 7장 | 22장 |
+| 반딧불·빛가루 | 16개 | 40개 (+3단계 이상 흰 심지) |
+| 유리 돔 림빛 | 0.10 | 0.30 |
+| 4단계 전용 | — | 무지갯빛 유리 굴절 아크 (`BlendMode.Plus`) |
+
+- 복원이 오를수록 온실 가운데 빛무리(반지름 0.62w→0.82w, alpha 0.03→0.20)도 환해지고, 분수 물줄기(3단계 이상)·오크 선반은 그대로 유지된다.
+- 잠긴 온실은 기존 유령 처리(배경 alpha 0.42·채도 0.22·밝기 0.68·빛줄기 0.28)로 복원 전 온실이 흐릿하게 보인다.
+
+### 41.4 크리스탈 폭발 이펙트 강화 (`ui/BoardCanvas.kt` · `game/Fx.kt`)
+
+- **충격파 링** (`drawRingFx`): 가운데 빛 플레어(`BlendMode.Plus` 가산광) + 가로·세로 십자 렌즈 플레어 + 4각 별 섬광(0°·45°) + 퍼지는 빛 고리 2중 + 고리 둘레 유리 굴절 반짝이.
+- **연쇄(strength ≥ 2)**: 육각 파문 테두리 + **서로 반대로 회전하는 무지갯빛 프리즘 스펙트럼 링 2겹**(`Brush.sweepGradient` + `rotate`) + 무지갯빛 부챗살 광선(8~14줄) + 꼭대기 프리즘 섬광 — 전부 `BlendMode.Plus` 가산광으로 영롱하게 번진다.
+- **파편** (`Fx.spawnExplosionParticles` · `BoardCanvas` 파티클 드로잉): 다면 유리 결정 파편(밝은 면 그라데이션 · 어두운 굴절면 · Plus 반짝이는 모서리 · 잔광)과 십자·대각 반짝임이 있는 빛 입자. 개수: 일반 **파편 14 + 빛 입자 12 = 26개**, 연쇄 2 이상 **18 + 16 = 34개**, 연쇄 3 이상은 **무지갯빛 프리즘 별가루(kind 3) 8개**가 더해져 42개. 회전(`vr`)·중력·수명은 기존 파티클 모델 그대로다.
+- **연쇄 플래시**: `BlendMode.Plus` 따뜻한 번쩍임 + 회전하는 무지갯빛 고리 + 4각 별 섬광.
+
+### 41.5 구현 모듈·검증
+
+| 파일 | 변경·추가 |
+|---|---|
+| `app/.../ui/BoardCanvas.kt` | 빈 칸 선택 발광 제거(같은 색 칸만 안내·프리즘은 놓인 칸만) · 드래그 호버 Plus 빛무리 · 폭발 링/플레어/프리즘 스펙트럼 · 다면 유리 파편·반짝임 |
+| `app/.../ui/GameScreen.kt` | 선택 힌트 문구를 새 시각 안내에 맞춤 |
+| `app/.../ui/GreenhouseDeco.kt` | 장식 4종을 `deco_{slot}.webp` 일러스트 에셋 + 스타일 틴트·광택·슬롯 연출로 교체 (`rememberDecoBitmaps`, `DecoBox`) |
+| `app/.../ui/GreenhouseScreen.kt` | 복원 단계별 채도·밝기·안개·빛줄기·햇살·꽃잎/빛가루·4단계 무지갯빛 아크 · 장식 비트맵 연결 |
+| `app/.../game/Fx.kt` | 폭발 파티클 수·크기·수명 강화 + 연쇄 3 이상 무지갯빛 프리즘 별가루 8개 |
+| `app/.../ui/StageSelectScreen.kt` | 하단 버전 문구 `v0.9.0-visual` |
+| `app/src/main/res/drawable-nodpi/deco_{bench,fountain,lantern,arch}.webp` | **신규** — 장식 4종 보태니컬 일러스트 (투명 알파 WebP) |
+| `tools/deco_cutout.py` · `tools/art/deco_{slot}_raw.png` | **신규** — 장식 일러스트 컷아웃 스크립트 · `images` 원본 4장 |
+| `app/src/test/java/.../game/ExplosionFxTest.kt` | **신규** JUnit 3개 (일반 26개 · 연쇄 34개 · 연쇄 3 이상 프리즘 별가루 42개) |
+| `app/build.gradle.kts` | `versionCode 10`, `versionName "0.9.0-visual"` |
+
+검증 명령:
+```bash
+./gradlew :core:test                 # 102개 통과
+./gradlew :app:testDebugUnitTest     # 50개 통과 (기존 47 + ExplosionFxTest 3)
+./gradlew :app:assembleDebug -Duser.home=$HOME   # BUILD SUCCESSFUL → 0.9.0-visual (versionCode 10)
+```
+- APK: `downloads/glass-terra-v10-debug.apk` (`versionCode 10`, `versionName 0.9.0-visual`, v2 서명 · 기존과 같은 Android Debug 인증서).
+- 실제 기기(에뮬레이터 포함) 실행·시각 확인은 이 작업 환경에 기기가 없어 **미확인**이다.

@@ -169,43 +169,64 @@ fun spawnExplosionParticles(
         order == 2 -> 1.12f
         else -> 1f
     }
-    // 유리 파편 12개: 사방으로 튀어 오르며 회전한다. 연쇄가 오를수록 속도·크기가 커진다.
-    val shardCount = if (order >= 2) 14 else 12
+    // 유리 파편: 사방으로 튀어 오르며 회전한다. 연쇄가 오를수록 속도·크기가 커진다 (v10: 개수·크기 강화).
+    val shardCount = if (order >= 2) 18 else 14
     for (i in 0 until shardCount) {
         val ang = (i / shardCount.toFloat()) * twoPi + (rnd.nextFloat() - 0.5f) * 0.55f
-        val speed = (1.55f + rnd.nextFloat() * 1.55f) * boost
+        val speed = (1.55f + rnd.nextFloat() * 1.65f) * boost
         out += ParticleFx(
             x0 = ux,
             y0 = uy,
             vx = kotlin.math.cos(ang) * speed * 0.82f,
             vy = kotlin.math.sin(ang) * speed * 0.82f - 0.85f * boost,
-            size = (0.058f + rnd.nextFloat() * 0.055f) * boost,
+            size = (0.062f + rnd.nextFloat() * 0.060f) * boost,
             rot = rnd.nextFloat() * 360f,
-            vr = (rnd.nextFloat() - 0.5f) * 760f,
+            vr = (rnd.nextFloat() - 0.5f) * 820f,
             color = color,
             kind = 0,
             bornMs = bornMs,
-            lifeMs = (300L + rnd.nextInt(80)) + (order - 1).coerceAtMost(3) * 30L,
+            lifeMs = (320L + rnd.nextInt(90)) + (order - 1).coerceAtMost(3) * 34L,
         )
     }
-    // 빛 입자 10개: 더 가볍고 오래 반짝인다.
-    val sparkCount = if (order >= 2) 12 else 10
+    // 빛 입자: 더 가볍고 오래 반짝인다.
+    val sparkCount = if (order >= 2) 16 else 12
     for (i in 0 until sparkCount) {
         val ang = rnd.nextFloat() * twoPi
-        val speed = (0.35f + rnd.nextFloat() * 1.15f) * boost
+        val speed = (0.35f + rnd.nextFloat() * 1.25f) * boost
         out += ParticleFx(
             x0 = ux + (rnd.nextFloat() - 0.5f) * 0.30f,
             y0 = uy + (rnd.nextFloat() - 0.5f) * 0.30f,
             vx = kotlin.math.cos(ang) * speed,
             vy = kotlin.math.sin(ang) * speed - 0.55f * boost,
-            size = 0.024f + rnd.nextFloat() * 0.032f,
+            size = 0.026f + rnd.nextFloat() * 0.034f,
             rot = 0f,
             vr = 0f,
             color = color,
             kind = 1,
             bornMs = bornMs,
-            lifeMs = 270L + rnd.nextInt(140),
+            lifeMs = 290L + rnd.nextInt(150),
         )
+    }
+    // 연쇄 3 이상: 무지갯빛 프리즘 별가루(4각 별)가 한층 더 영롱하게 흩어진다.
+    if (order >= 3) {
+        val prismColors = TileColor.values()
+        for (i in 0 until 8) {
+            val ang = rnd.nextFloat() * twoPi
+            val speed = 0.55f + rnd.nextFloat() * 0.90f
+            out += ParticleFx(
+                x0 = ux + (rnd.nextFloat() - 0.5f) * 0.25f,
+                y0 = uy + (rnd.nextFloat() - 0.5f) * 0.25f,
+                vx = kotlin.math.cos(ang) * speed,
+                vy = kotlin.math.sin(ang) * speed - 0.45f,
+                size = 0.026f + rnd.nextFloat() * 0.024f,
+                rot = rnd.nextFloat() * 360f,
+                vr = (rnd.nextFloat() - 0.5f) * 260f,
+                color = prismColors[i % prismColors.size],
+                kind = 3,
+                bornMs = bornMs + 30 + rnd.nextInt(90).toLong(),
+                lifeMs = 360L + rnd.nextInt(160),
+            )
+        }
     }
 }
 
