@@ -24,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +36,8 @@ import kotlin.math.roundToInt
  * 설정 시트 (Phase 4, v2.9 §12 · v2.2 §17):
  * 배경음악 켜기/끄기 + 볼륨, 효과음 켜기/끄기 + 볼륨, 햅틱 켜기/끄기.
  * 볼륨은 기기 볼륨과 별개인 앱 내 배율(0~100%)이며 이 기기에 저장된다.
+ *
+ * v12: v2.10 「햇살 온실」 톤 — 크림 유리 + 금빛 테두리 + 짙은 숲녹색 글자.
  */
 @Composable
 fun SettingsSheet(
@@ -56,7 +57,7 @@ fun SettingsSheet(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(GT.Scrim.copy(alpha = 0.82f))
+            .background(Sunlit.Scrim.copy(alpha = 0.72f))
             .pointerInput(Unit) { detectTapGestures { } },
         contentAlignment = Alignment.Center,
     ) {
@@ -64,13 +65,10 @@ fun SettingsSheet(
             modifier = Modifier
                 .padding(horizontal = 16.dp)
                 .fillMaxWidth()
-                .glassPanel(
+                .creamPanel(
                     corner = 24.dp,
-                    top = Color(0xFF235E6A),
-                    mid = Color(0xFF113B47),
-                    bottom = Color(0xFF07232A),
-                    accent = GT.Accent,
-                    accentAlpha = 0.60f,
+                    accent = Sunlit.Brass,
+                    accentAlpha = 0.90f,
                     oakRim = true,
                     oakWidth = 6.dp,
                     elevation = 18.dp,
@@ -79,22 +77,22 @@ fun SettingsSheet(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("설정", color = GT.Text, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-            Text("사운드와 진동을 각각 조절할 수 있어요", color = GT.TextDim, fontSize = 10.5.sp)
+            Text("설정", color = Sunlit.Ink, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            Text("사운드와 진동을 각각 조절할 수 있어요", color = Sunlit.InkSoft, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(10.dp))
 
             SettingToggleRow(
                 title = "배경음악",
                 subtitle = "온실·퍼즐 앰비언트 음악",
                 on = bgmOn,
-                accent = GT.Accent,
+                accent = Sunlit.Emerald,
                 onToggle = onToggleBgm,
             )
             VolumeRow(
                 label = "배경음악 볼륨",
                 value = bgmVolume,
                 enabled = bgmOn,
-                accent = GT.Accent,
+                accent = Sunlit.Emerald,
                 onValue = onBgmVolume,
             )
             Spacer(Modifier.height(8.dp))
@@ -103,14 +101,14 @@ fun SettingsSheet(
                 title = "효과음",
                 subtitle = "배치·폭발·연쇄·식물 소리",
                 on = sfxOn,
-                accent = GT.GoldLight,
+                accent = Sunlit.GoldText,
                 onToggle = onToggleSfx,
             )
             VolumeRow(
                 label = "효과음 볼륨",
                 value = sfxVolume,
                 enabled = sfxOn,
-                accent = GT.GoldLight,
+                accent = Sunlit.GoldText,
                 onValue = onSfxVolume,
             )
             Row(
@@ -119,7 +117,7 @@ fun SettingsSheet(
             ) {
                 GlassTextButton(
                     text = "효과음 들어보기",
-                    color = if (sfxOn) GT.GoldLight else GT.TextDim.copy(alpha = 0.5f),
+                    color = if (sfxOn) Sunlit.GoldText else Sunlit.InkSoft.copy(alpha = 0.55f),
                     onClick = { if (sfxOn) onPreviewSfx() },
                 )
             }
@@ -129,14 +127,14 @@ fun SettingsSheet(
                 title = "햅틱(진동)",
                 subtitle = "배치·폭발·연쇄 진동 피드백",
                 on = hapticsOn,
-                accent = Color(0xFFB8B3FF),
+                accent = Color(0xFF5B52B8),
                 onToggle = onToggleHaptics,
             )
 
             Spacer(Modifier.height(12.dp))
             Text(
                 text = "볼륨은 기기 볼륨과 별개로 적용되고 이 기기에 저장돼요.",
-                color = GT.TextDim.copy(alpha = 0.8f),
+                color = Sunlit.InkSoft.copy(alpha = 0.90f),
                 fontSize = 10.sp,
                 textAlign = TextAlign.Center,
             )
@@ -155,37 +153,36 @@ private fun SettingToggleRow(
     accent: Color,
     onToggle: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(14.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .glassChip(
+            .creamChip(
                 corner = 14.dp,
-                accent = accent,
-                top = if (on) Color(0xFF1D515C) else Color(0xFF143D48),
-                bottom = Color(0xFF0A2A32),
-                accentAlpha = if (on) 0.70f else 0.24f,
+                accent = if (on) accent.copy(alpha = 0.85f) else Sunlit.Brass.copy(alpha = 0.55f),
+                top = if (on) Color(0xFFFFFAE8) else Sunlit.CardTop,
+                bottom = if (on) Color(0xFFE7F4EA) else Sunlit.CardPale,
+                accentAlpha = if (on) 0.85f else 0.55f,
             )
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = GT.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            Text(subtitle, color = GT.TextDim, fontSize = 9.5.sp)
+            Text(title, color = Sunlit.Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = Sunlit.InkSoft, fontSize = 9.5.sp)
         }
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                .background(if (on) accent.copy(alpha = 0.22f) else Color(0xFF0A242A))
-                .border(1.dp, accent.copy(alpha = if (on) 0.8f else 0.3f), RoundedCornerShape(50))
+                .background(if (on) accent.copy(alpha = 0.14f) else Color(0xFFE3EBE5))
+                .border(1.dp, accent.copy(alpha = if (on) 0.80f else 0.35f), RoundedCornerShape(50))
                 .clickable { onToggle() }
                 .padding(horizontal = 14.dp, vertical = 6.dp),
         ) {
             Text(
                 text = if (on) "켜짐" else "꺼짐",
-                color = if (on) accent else GT.TextDim.copy(alpha = 0.75f),
+                color = if (on) accent else Sunlit.InkSoft,
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Black,
             )
         }
     }
@@ -208,16 +205,17 @@ private fun VolumeRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = label,
-                color = if (enabled) GT.TextDim else GT.TextDim.copy(alpha = 0.45f),
+                color = if (enabled) Sunlit.InkSoft else Sunlit.InkSoft.copy(alpha = 0.50f),
                 fontSize = 10.5.sp,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(6.dp))
             Text(
                 text = "$shownPct%",
-                color = if (enabled) accent else GT.TextDim.copy(alpha = 0.45f),
+                color = if (enabled) accent else Sunlit.InkSoft.copy(alpha = 0.50f),
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Black,
             )
         }
         Slider(
@@ -227,9 +225,10 @@ private fun VolumeRow(
             colors = SliderDefaults.colors(
                 thumbColor = accent,
                 activeTrackColor = accent.copy(alpha = if (enabled) 0.85f else 0.35f),
-                inactiveTrackColor = Color(0xFF123A44),
+                inactiveTrackColor = Color(0xFFD8E5DD),
                 disabledThumbColor = accent.copy(alpha = 0.35f),
                 disabledActiveTrackColor = accent.copy(alpha = 0.25f),
+                disabledInactiveTrackColor = Color(0xFFE3EBE5),
             ),
             modifier = Modifier.fillMaxWidth(),
         )

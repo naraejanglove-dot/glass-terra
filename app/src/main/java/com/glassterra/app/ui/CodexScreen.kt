@@ -26,7 +26,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.glassterra.app.ProgressStore
@@ -37,9 +36,19 @@ import com.glassterra.app.meta.Garden
 import com.glassterra.app.meta.PlantDef
 import com.glassterra.app.meta.PlantRarity
 
+/** 온실별 도감 묶음 제목 색 — v2.10 밝은 크림 배경에서 읽히는 짙은 색. */
+private fun codexGroupColor(greenhouseId: String): Color = when (greenhouseId) {
+    Garden.GREENHOUSE_AUTUMN -> Color(0xFF9A5510)
+    Garden.GREENHOUSE_MOONLIT -> Color(0xFF2C5BA6)
+    Garden.GREENHOUSE_WINTER -> Color(0xFF236A86)
+    else -> Sunlit.GoldText
+}
+
 /**
  * 식물 도감 — 발견한 식물과 미발견 식물, 현재 성장 단계·개화 여부·설명·획득 경로를 보여 준다(v2.3 §7).
  * 미발견 식물은 흐릿한 실루엣으로 보여 주되 획득 경로는 숨기지 않는다.
+ *
+ * v12: v2.10 「햇살 온실」 톤 — 크림 유리 카드 + 금빛 테두리 + 짙은 숲녹색·브론즈 글자.
  */
 @Composable
 fun CodexScreen(
@@ -73,8 +82,15 @@ fun CodexScreen(
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("식물 도감", color = GT.Text, fontSize = 24.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                Text("햇살·가을·달빛·겨울 온실에서 만나는 식물 기록", color = GT.TextDim, fontSize = 10.5.sp)
+                Text("식물 도감", color = Sunlit.Ink, fontSize = 24.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                Text(
+                    "햇살·가을·달빛·겨울 온실에서 만나는 식물 기록",
+                    color = Sunlit.Bronze,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
             }
             GlassIconButton(
                 icon = IconKind.HELP,
@@ -95,17 +111,14 @@ fun CodexScreen(
         }
         Spacer(Modifier.height(6.dp))
 
-        // ---- 수집 현황 ----
+        // ---- 수집 현황 (밝은 크림 유리 카드) ----
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .glassPanel(
+                .creamPanel(
                     corner = 16.dp,
-                    top = Color(0xFF215A66),
-                    mid = Color(0xFF123B47),
-                    bottom = Color(0xFF0A2830),
-                    accent = GT.Sage,
-                    accentAlpha = 0.50f,
+                    accent = Sunlit.Brass,
+                    accentAlpha = 0.85f,
                     oakRim = true,
                     oakWidth = 3.dp,
                     elevation = 6.dp,
@@ -113,14 +126,14 @@ fun CodexScreen(
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("발견 $found / $total", color = GT.Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("발견 $found / $total", color = Sunlit.Emerald, fontSize = 13.sp, fontWeight = FontWeight.Black)
                 Spacer(Modifier.width(12.dp))
-                Text("개화 $bloomed / $total", color = GT.GoldLight, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("개화 $bloomed / $total", color = Sunlit.GoldText, fontSize = 13.sp, fontWeight = FontWeight.Black)
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = if (bloomed == total) "도감 완성!" else "모두 개화시키면 도감 완성",
-                    color = if (bloomed == total) GT.Gold else GT.TextDim,
-                    fontSize = 10.5.sp,
+                    color = if (bloomed == total) Sunlit.GoldText else Sunlit.InkSoft,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -132,8 +145,8 @@ fun CodexScreen(
                             .weight(1f)
                             .height(6.dp)
                             .clip(RoundedCornerShape(50))
-                            .background(if (k < found) (if (k < bloomed) GT.Gold else GT.Accent) else Color(0xFF0B2B33))
-                            .border(1.dp, GT.Line.copy(alpha = 0.25f), RoundedCornerShape(50)),
+                            .background(if (k < found) (if (k < bloomed) Sunlit.Brass else Sunlit.EmeraldBright) else Color(0xFFD8E5DD))
+                            .border(1.dp, Sunlit.Brass.copy(alpha = 0.35f), RoundedCornerShape(50)),
                     )
                 }
             }
@@ -152,12 +165,7 @@ fun CodexScreen(
                 val ghPlants = Garden.plantsFor(gh.id)
                 val ghFound = Garden.foundCountIn(gh.id) { unlocked[it] == true }
                 val ghBloomed = Garden.bloomedCountIn(gh.id) { stages[it] ?: 0 }
-                val ghColor = when (gh.id) {
-                    Garden.GREENHOUSE_AUTUMN -> Color(0xFFFFD0A0)
-                    Garden.GREENHOUSE_MOONLIT -> Color(0xFFBEE3FF)
-                    Garden.GREENHOUSE_WINTER -> Color(0xFFE2F6FF)
-                    else -> GT.GoldLight
-                }
+                val ghColor = codexGroupColor(gh.id)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -173,9 +181,10 @@ fun CodexScreen(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = if (ghOpen) "발견 $ghFound/${ghPlants.size} · 개화 $ghBloomed/${ghPlants.size}" else "잠김 · ${gh.unlockHint}",
-                        color = GT.TextDim,
+                        color = Sunlit.InkSoft,
                         fontSize = 10.5.sp,
                         maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
                 }
                 for (def in ghPlants) {
@@ -208,13 +217,13 @@ private fun PlantCodexCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .glassPanel(
+            .creamPanel(
                 corner = 18.dp,
-                top = if (found) Color(0xFF215A66) else Color(0xFF163D47),
-                mid = if (found) Color(0xFF123B47) else Color(0xFF0D2F38),
-                bottom = Color(0xFF08242C),
-                accent = if (bloomed) GT.Gold else GT.Line,
-                accentAlpha = if (bloomed) 0.72f else 0.34f,
+                top = if (found) Sunlit.CardTop else Color(0xFFF3F6F1),
+                mid = if (found) Sunlit.CardMid else Color(0xFFEDF2EC),
+                bottom = if (found) Sunlit.CardBottom else Color(0xFFE5ECE7),
+                accent = if (bloomed) Sunlit.Brass else Sunlit.Brass.copy(alpha = 0.55f),
+                accentAlpha = if (bloomed) 0.90f else 0.55f,
                 oakRim = bloomed,
                 oakWidth = 4.dp,
                 elevation = if (found) 6.dp else 2.dp,
@@ -229,10 +238,10 @@ private fun PlantCodexCard(
                     .clip(RoundedCornerShape(16.dp))
                     .background(
                         Brush.verticalGradient(
-                            if (found) listOf(Color(0xFF14454F), Color(0xFF092830)) else listOf(Color(0xFF0B252B), Color(0xFF061A1F)),
+                            if (found) listOf(Color(0xFFF0FAF1), Color(0xFFE1F2E8)) else listOf(Color(0xFFECEFEC), Color(0xFFE0E6E2)),
                         ),
                     )
-                    .border(1.dp, GT.Line.copy(alpha = 0.22f), RoundedCornerShape(16.dp)),
+                    .border(1.dp, Sunlit.Brass.copy(alpha = if (found) 0.55f else 0.30f), RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 PlantCanvas(
@@ -242,10 +251,10 @@ private fun PlantCodexCard(
                     dim = !found,
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(if (!found) Modifier.background(Color(0x66000A0D)) else Modifier),
+                        .then(if (!found) Modifier.background(Color(0x55FFFDF4)) else Modifier),
                 )
                 if (!found) {
-                    Text("?", color = GT.TextDim.copy(alpha = 0.8f), fontSize = 30.sp, fontWeight = FontWeight.Black)
+                    Text("?", color = Sunlit.InkSoft.copy(alpha = 0.80f), fontSize = 30.sp, fontWeight = FontWeight.Black)
                 }
             }
             Spacer(Modifier.width(12.dp))
@@ -253,7 +262,7 @@ private fun PlantCodexCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = if (found) def.name else "???",
-                        color = if (found) GT.Text else GT.TextDim,
+                        color = if (found) Sunlit.Ink else Sunlit.InkSoft,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Black,
                     )
@@ -263,9 +272,9 @@ private fun PlantCodexCard(
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = if (found) def.tagline else "아직 발견하지 못한 식물",
-                    color = if (found) GT.Accent else GT.TextDim.copy(alpha = 0.8f),
+                    color = if (found) Sunlit.Emerald else Sunlit.InkSoft.copy(alpha = 0.85f),
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.height(6.dp))
                 if (found) {
@@ -276,14 +285,18 @@ private fun PlantCodexCard(
                                 Modifier
                                     .size(if (k == stage) 10.dp else 7.dp)
                                     .clip(CircleShape)
-                                    .background(if (reached) (if (k == Garden.MAX_STAGE) GT.Gold else GT.Accent) else Color(0xFF0B2B33))
-                                    .border(1.dp, if (reached) GT.Accent.copy(alpha = 0.8f) else GT.Line.copy(alpha = 0.3f), CircleShape),
+                                    .background(if (reached) (if (k == Garden.MAX_STAGE) Sunlit.Brass else Sunlit.EmeraldBright) else Color(0xFFD7E3DB))
+                                    .border(
+                                        1.dp,
+                                        if (reached) Sunlit.BrassDeep.copy(alpha = 0.75f) else Sunlit.Brass.copy(alpha = 0.40f),
+                                        CircleShape,
+                                    ),
                             )
                         }
                         Spacer(Modifier.width(5.dp))
                         Text(
                             text = if (bloomed) "개화 완료" else "현재 ${Garden.stageName(stage)}",
-                            color = if (bloomed) GT.GoldLight else GT.Text,
+                            color = if (bloomed) Sunlit.GoldText else Sunlit.Ink,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                         )
@@ -293,14 +306,14 @@ private fun PlantCodexCard(
                     Text(
                         text = if (cost == null) "성장 완료 · 완성된 모습을 도감에 기록했어요."
                         else "다음 단계 ${Garden.stageName(stage + 1)} · 물방울 ${cost}개",
-                        color = GT.TextDim,
+                        color = Sunlit.InkSoft,
                         fontSize = 10.sp,
                     )
                 } else {
                     Text(
                         text = if (greenhouseLocked) "미발견 · ${Garden.greenhouse(def.greenhouseId).name}을 먼저 열어 주세요"
                         else "미발견 · 씨앗 1개로 깨우면 기록돼요",
-                        color = GT.TextDim,
+                        color = Sunlit.InkSoft,
                         fontSize = 10.sp,
                     )
                 }
@@ -313,7 +326,7 @@ private fun PlantCodexCard(
                 bloomed -> def.description
                 else -> def.description + "\n\n개화하면 완성된 모습과 함께 이 도감이 반짝입니다."
             },
-            color = GT.Text.copy(alpha = if (found) 0.92f else 0.72f),
+            color = if (found) Sunlit.Ink.copy(alpha = 0.92f) else Sunlit.InkSoft,
             fontSize = 11.5.sp,
             lineHeight = 16.sp,
         )
@@ -321,7 +334,7 @@ private fun PlantCodexCard(
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "발견 기록 · ${if (bloomed) "${Garden.greenhouse(def.greenhouseId).name}에서 활짝 개화" else "${Garden.stageName(stage)} 단계까지 자람"}",
-                color = GT.GoldLight.copy(alpha = 0.85f),
+                color = Sunlit.GoldText,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -332,15 +345,15 @@ private fun PlantCodexCard(
 @Composable
 private fun RarityPill(rarity: PlantRarity) {
     val col = when (rarity) {
-        PlantRarity.RARE -> Color(0xFFB8B3FF)
-        PlantRarity.EPIC -> Color(0xFFFFC27A)
-        PlantRarity.COMMON -> GT.Accent
+        PlantRarity.RARE -> Color(0xFF5B52B8)
+        PlantRarity.EPIC -> Color(0xFFB05E12)
+        PlantRarity.COMMON -> Sunlit.Emerald
     }
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(col.copy(alpha = 0.16f))
-            .border(1.dp, col.copy(alpha = 0.6f), RoundedCornerShape(50))
+            .background(col.copy(alpha = 0.12f))
+            .border(1.dp, col.copy(alpha = 0.60f), RoundedCornerShape(50))
             .padding(horizontal = 7.dp, vertical = 2.dp),
     ) {
         Text(rarity.labelKo, color = col, fontSize = 9.5.sp, fontWeight = FontWeight.Bold)

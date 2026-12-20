@@ -1,11 +1,11 @@
 package com.glassterra.app.ui
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-/** GLASS TERRA — 깊은 청록 유리 온실 팔레트. */
+/** GLASS TERRA — 퍼즐 화면용 깊은 청록 유리 온실 팔레트(타일 가독성 유지). */
 object GT {
     val BgTop = Color(0xFF062229)
     val BgMid = Color(0xFF062B31)
@@ -43,20 +43,76 @@ object GT {
     val Shadow = Color(0xFF010B0E)
 }
 
+/**
+ * GLASS TERRA v2.10 「햇살 온실」 팔레트 (v12).
+ *
+ * 비퍼즐 화면(스테이지 선택 · 온실 · 도감 · 업적 · 설정)과 카드·팝업을
+ * 화사하고 몽환적인 유리 온실 감성으로 끌어올린다.
+ *
+ * - 배경: 따뜻한 에메랄드/세이지 온실 그라디언트 + 부드러운 햇살 아우라
+ * - 카드: 반투명 크림 아이보리/라이트 프로스트 유리(#F6F3E8~#EBF4EE 계열) + 얇은 금빛/황동 하이라이트 테두리
+ * - 글자: 짙은 숲녹색(#143B35) / 브론즈 · 대비(WCAG)는 `SunlitPaletteTest` 로 검증한다.
+ */
+object Sunlit {
+    // ---- 배경: 따뜻한 에메랄드/세이지 온실 그라디언트 ----
+    val BgTop = Color(0xFFEAF6E6)
+    val BgMid = Color(0xFFD5EDD9)
+    val BgLow = Color(0xFFB4DEC6)
+    val BgBottom = Color(0xFF8EC7AE)
+
+    // ---- 반투명 크림 아이보리 / 라이트 프로스트 유리 카드 ----
+    val CardTop = Color(0xFFFFFCF2)
+    val CardMid = Color(0xFFF6F3E8)
+    val CardBottom = Color(0xFFEBF4EE)
+    val CardDeep = Color(0xFFDDEDE2)
+    val CardStroke = Color(0xFFFFFFFF)
+    val CardPale = Color(0xFFEFF7EE)
+
+    // ---- 금빛/황동 테두리·포인트 ----
+    val BrassHi = Color(0xFFF7E4AC)
+    val Brass = Color(0xFFD9B25C)
+    val BrassDeep = Color(0xFFA87A2C)
+
+    // ---- 짙은 숲녹색 / 브론즈 텍스트 (밝은 카드 위에서 읽히는 대비) ----
+    val Ink = Color(0xFF143B35)
+    val InkSoft = Color(0xFF46665B)
+    val Bronze = Color(0xFF7E5A20)
+    val GoldText = Color(0xFF8A6112)
+    val Emerald = Color(0xFF17705A)
+    val EmeraldBright = Color(0xFF43B894)
+    val EmeraldPale = Color(0xFFE1F4EA)
+    val Meadow = Color(0xFF227343)
+    val DropletDeep = Color(0xFF146A9E)
+    val Warning = Color(0xFFB03A2C)
+    val Shadow = Color(0x40204635)
+
+    // ---- 팝업 뒤 어두운 초록 스크림 ----
+    val Scrim = Color(0xFF0B2622)
+
+    // ---- 배경 장식(햇살·빛줄기·꽃잎·잎사귀) ----
+    val Sunshine = Color(0xFFFFF6D8)
+    val RayTint = Color(0xFFFFE9A8)
+    val PetalPink = Color(0xFFFFD3DF)
+    val PetalCream = Color(0xFFFFF1C8)
+    val Leaf = Color(0xFF6FB58D)
+    val LeafDeep = Color(0xFF3E8A66)
+    val GlassLine = Color(0xFFFFFFFF)
+}
+
 @Composable
 fun GlassTerraTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = GT.Accent,
-            onPrimary = Color(0xFF003733),
-            secondary = GT.Gold,
-            onSecondary = Color(0xFF2A1D00),
-            background = GT.BgTop,
-            onBackground = GT.Text,
-            surface = GT.Glass,
-            onSurface = GT.Text,
-            surfaceVariant = GT.GlassHi,
-            onSurfaceVariant = GT.TextDim,
+        colorScheme = lightColorScheme(
+            primary = Sunlit.Emerald,
+            onPrimary = Color(0xFFFFFDF4),
+            secondary = Sunlit.BrassDeep,
+            onSecondary = Color(0xFFFFFDF4),
+            background = Sunlit.BgMid,
+            onBackground = Sunlit.Ink,
+            surface = Sunlit.CardMid,
+            onSurface = Sunlit.Ink,
+            surfaceVariant = Sunlit.CardBottom,
+            onSurfaceVariant = Sunlit.InkSoft,
         ),
         content = content,
     )

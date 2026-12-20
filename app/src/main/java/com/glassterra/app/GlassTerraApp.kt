@@ -1,5 +1,6 @@
 package com.glassterra.app
 
+import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -20,6 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import com.glassterra.app.audio.BgmPlayer
 import com.glassterra.app.audio.BgmTrack
 import com.glassterra.app.audio.Haptics
@@ -92,6 +95,17 @@ fun GlassTerraApp() {
     val storeVersion = store.version
     var tab by remember { mutableStateOf(HomeTab.PUZZLE) }
     var playing by remember { mutableStateOf(false) }
+    // v12: 홈 화면(스테이지 선택·온실·도감)은 밝은 햇살 온실 배경이라 상태줄·내비바 아이콘을 어둡게,
+    // 퍼즐 플레이 화면은 어두운 온실 배경이라 밝게 전환한다.
+    val view = LocalView.current
+    val window = (view.context as? Activity)?.window
+    SideEffect {
+        if (window != null) {
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !playing
+            controller.isAppearanceLightNavigationBars = !playing
+        }
+    }
     var showSettings by remember { mutableStateOf(false) }
     var showAchievements by remember { mutableStateOf(false) }
     // v0.8.0-guide: 게임 설명 시트 (상단 `?` 버튼 · 첫 실행 스테이지 1 진입 시 1회 자동)

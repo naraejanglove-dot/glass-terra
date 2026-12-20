@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,7 +41,7 @@ import androidx.compose.ui.unit.sp
 
 enum class IconKind { BACK, SOUND_ON, SOUND_OFF, MUSIC_ON, MUSIC_OFF, VIBE_ON, VIBE_OFF, RESTART, SETTINGS, TROPHY, HELP }
 
-/** 상단 바·팝업에 쓰는 작은 유리 버튼(아이콘은 직접 그린다). */
+/** 상단 바·팝업에 쓰는 작은 유리 버튼(아이콘은 직접 그린다). [light] = v2.10 밝은 크림 유리 톤. */
 @Composable
 fun GlassIconButton(
     icon: IconKind,
@@ -49,8 +50,8 @@ fun GlassIconButton(
     size: Dp = 40.dp,
     highlighted: Boolean = true,
     contentDescription: String? = null,
+    light: Boolean = true,
 ) {
-    val shape = RoundedCornerShape(12.dp)
     Box(
         modifier = modifier
             .size(size)
@@ -61,10 +62,22 @@ fun GlassIconButton(
             )
             .glassChip(
                 corner = 12.dp,
-                accent = if (highlighted) GT.Accent else GT.Line,
-                top = if (highlighted) Color(0xFF1D505C) else Color(0xFF0C2C34),
-                bottom = if (highlighted) Color(0xFF0B2C35) else Color(0xFF061D23),
-                accentAlpha = if (highlighted) 0.65f else 0.24f,
+                accent = if (light) {
+                    if (highlighted) Sunlit.Brass else Sunlit.Brass.copy(alpha = 0.55f)
+                } else {
+                    if (highlighted) GT.Accent else GT.Line
+                },
+                top = if (light) {
+                    if (highlighted) Color(0xFFFFFCF2) else Color(0xFFE9F2EA)
+                } else {
+                    if (highlighted) Color(0xFF1D505C) else Color(0xFF0C2C34)
+                },
+                bottom = if (light) {
+                    if (highlighted) Color(0xFFE7F3EB) else Color(0xFFD8E8DD)
+                } else {
+                    if (highlighted) Color(0xFF0B2C35) else Color(0xFF061D23)
+                },
+                accentAlpha = if (highlighted) 0.80f else 0.30f,
             )
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
@@ -77,7 +90,12 @@ fun GlassIconButton(
             val w = this.size.width
             val h = this.size.height
             val stroke = Stroke(width = w * 0.12f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            val tint = if (highlighted) GT.Text else GT.TextDim.copy(alpha = 0.6f)
+            val tint = if (light) {
+                if (highlighted) Sunlit.Ink else Sunlit.InkSoft.copy(alpha = 0.60f)
+            } else {
+                if (highlighted) GT.Text else GT.TextDim.copy(alpha = 0.6f)
+            }
+            val offColor = if (light) Sunlit.Warning else GT.Warning
             fun p(x: Float, y: Float) = Offset(x * w, y * h)
             when (icon) {
                 IconKind.BACK -> {
@@ -122,7 +140,7 @@ fun GlassIconButton(
                         )
                     } else {
                         drawLine(
-                            color = GT.Warning,
+                            color = offColor,
                             start = p(0.20f, 0.20f),
                             end = p(0.84f, 0.84f),
                             strokeWidth = w * 0.13f,
@@ -162,7 +180,7 @@ fun GlassIconButton(
                         )
                     } else {
                         drawLine(
-                            color = GT.Warning,
+                            color = offColor,
                             start = p(0.16f, 0.18f),
                             end = p(0.84f, 0.84f),
                             strokeWidth = w * 0.13f,
@@ -183,7 +201,7 @@ fun GlassIconButton(
                     drawOval(tint.copy(alpha = a), topLeft = p(0.54f, 0.52f), size = Size(0.32f * w, 0.24f * h))
                     if (!on) {
                         drawLine(
-                            color = GT.Warning,
+                            color = offColor,
                             start = p(0.16f, 0.18f),
                             end = p(0.86f, 0.84f),
                             strokeWidth = w * 0.13f,
@@ -270,7 +288,10 @@ fun GlassIconButton(
 }
 
 /**
- * 유리 테마 기본 버튼. primary 는 청록 그라디언트, 아니면 어두운 유리.
+ * 유리 테마 기본 버튼 (v12 v2.10 햇살 온실 톤).
+ *
+ * - primary: 화사한 에메랄드 그라디언트 + 황동(oak) 테두리 + 짙은 숲녹색 글자
+ * - 보조(primary=false): 반투명 크림 유리 + 금빛 테두리 + 짙은 숲녹색 글자
  *
  * v0.8.1-ui: 높이를 고정(`height`)하지 않고 최소 높이(`heightIn(min = height)`)로 두어
  * 큰 글씨 설정에서도 제목 + 부제 2줄이 버튼 테두리 밖으로 넘치지 않게 했다.
@@ -288,29 +309,33 @@ fun GlassButton(
     // 본문은 softWrap=false 한 줄로 두어 큰 글씨 설정에서도 줄바꿈·말줄임이 생기지 않게 한다.
     fontSize: TextUnit = 16.sp,
     horizontalPadding: Dp = 16.dp,
+    subFontSize: TextUnit = 10.5.sp,
     onClick: () -> Unit,
 ) {
-    val fg = if (primary) Color(0xFF032125) else GT.Text
+    val fg = if (primary) Color(0xFFFFFDF4) else Sunlit.Ink
     val glassMod = if (primary) {
+        // v12: 화사한 에메랄드 그라디언트 + 황동(oak) 테두리 + 크림빛 흰 글자(대비 확보)
         Modifier.glassPanel(
             corner = 14.dp,
-            top = Color(0xFF7BEADC),
-            mid = Color(0xFF33B3A7),
-            bottom = Color(0xFF166C7D),
-            accent = Color.White,
-            accentAlpha = 0.55f,
+            top = Color(0xFF3BAE8A),
+            mid = Color(0xFF1F8269),
+            bottom = Color(0xFF125848),
+            accent = Color(0xFFFFF3C4),
+            accentAlpha = 0.78f,
             oakRim = true,
             oakWidth = 2.5.dp,
             elevation = 6.dp,
+            shadowColor = Sunlit.Shadow,
+            hairline = Color.White.copy(alpha = 0.28f),
         )
     } else {
-        Modifier.glassPanel(
+        Modifier.creamPanel(
             corner = 16.dp,
-            top = Color(0xFF215B67),
-            mid = Color(0xFF123E49),
-            bottom = Color(0xFF08252D),
-            accent = GT.Sage,
-            accentAlpha = 0.45f,
+            top = Color(0xFFFFFFFF),
+            mid = Color(0xFFF5F9F2),
+            bottom = Color(0xFFE2EFE6),
+            accent = Sunlit.Brass,
+            accentAlpha = 0.80f,
             elevation = 4.dp,
         )
     }
@@ -348,8 +373,8 @@ fun GlassButton(
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = sub,
-                    color = fg.copy(alpha = 0.78f),
-                    fontSize = 10.5.sp,
+                    color = fg.copy(alpha = if (primary) 0.92f else 0.76f),
+                    fontSize = subFontSize,
                     textAlign = TextAlign.Center,
                     maxLines = subMaxLines,
                     overflow = TextOverflow.Ellipsis,
@@ -378,22 +403,29 @@ fun GlassTextButton(
     }
 }
 
-/** 값 표시용 작은 유리 알약(물방울·씨앗 등). */
+/** 값 표시용 작은 크림 유리 알약(물방울·씨앗 등). 색 점 + 짙은 숲녹색 글자. */
 @Composable
 fun StatPill(text: String, color: Color, modifier: Modifier = Modifier) {
-    Box(
+    Row(
         modifier = modifier
-            .glassChip(
+            .creamChip(
                 corner = 50.dp,
                 accent = color,
-                top = Color(0xFF1A4A55),
-                bottom = Color(0xFF09262E),
-                accentAlpha = 0.50f,
+                top = Sunlit.CardTop,
+                bottom = Sunlit.CardPale,
+                accentAlpha = 0.70f,
             )
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        contentAlignment = Alignment.Center,
+            .padding(horizontal = 9.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(5.dp),
     ) {
-        Text(text, color = color, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(RoundedCornerShape(50))
+                .background(color),
+        )
+        Text(text, color = Sunlit.Ink, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 

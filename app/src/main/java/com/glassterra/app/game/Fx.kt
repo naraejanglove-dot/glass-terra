@@ -117,8 +117,8 @@ data class RefreshFlashFx(
     val durationMs: Long = 460L,
 )
 
-/** 연쇄 시 화면 전체가 짧게 번쩍이는 빛. */
-data class FlashFx(val startMs: Long, val durationMs: Long = 260L)
+/** 연쇄 시 화면 전체가 짧게 번쩍이는 빛. [order] 는 연쇄 순서(2 = 금빛/민트, 3 이상 = 무지개 프리즘). */
+data class FlashFx(val startMs: Long, val durationMs: Long = 260L, val order: Int = 2)
 
 /** 스테이지 결과(클리어/실패) 팝업 데이터. */
 sealed interface StageResult {

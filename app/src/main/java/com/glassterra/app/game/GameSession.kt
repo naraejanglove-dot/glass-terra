@@ -159,6 +159,10 @@ class GameSession(
     val sunflowerFx = mutableStateListOf<SunflowerFx>()
     val prismFx = mutableStateListOf<PrismFx>()
     val scissorsFx = mutableStateListOf<ScissorsFx>()
+    // v12: 연쇄 콤보 풀 이펙트 — 터진 칸 위로 떠오르는 플로팅 콤보 텍스트 · 화면 미세 흔들림
+    val comboFx = mutableStateListOf<FloatingComboFx>()
+    var screenShake by mutableStateOf<ScreenShakeFx?>(null)
+        private set
     var refreshFlash by mutableStateOf<RefreshFlashFx?>(null)
         private set
     var banner by mutableStateOf<ChainBannerFx?>(null)
@@ -281,6 +285,8 @@ class GameSession(
         sunflowerFx.clear()
         prismFx.clear()
         scissorsFx.clear()
+        comboFx.clear()
+        screenShake = null
         refreshFlash = null
         banner = null
         flash = null
@@ -741,15 +747,22 @@ class GameSession(
                 if (cue.order > maxChain) maxChain = cue.order
 
                 spawnExplosionParticles(particles, cue.coord, cue.color, cue.timeMs, rng, cue.order)
+                // v12: 연쇄일수록 황금/무지개 스파크를 더 선명하게 추가한다.
+                spawnChainSunSparks(particles, cue.coord, cue.timeMs, rng, cue.order)
                 rings += RingFx(idx, cue.color, cue.timeMs, 420L + 55L * cue.order.coerceAtMost(4), cue.order)
                 floaters += FloaterFx(
                     text = "+$gained",
-                    sub = if (cue.order >= 2) "${cue.order}연쇄!" else null,
+                    sub = null,
                     cellIndex = idx,
                     color = cue.color,
                     startMs = cue.timeMs,
                 )
-                if (cue.order >= 2) flash = FlashFx(cue.timeMs)
+                // v12: 일반 폭발은 1~2dp 쫀득한 흔들림, 2연쇄 이상은 3~5dp 탄성 흔들림 + 화면 가장자리 프리즘 플래시.
+                screenShake = screenShakeFor(cue.order, cue.timeMs)
+                if (cue.order >= 2) {
+                    flash = FlashFx(cue.timeMs, order = cue.order)
+                    floatingComboFor(cue.order, idx, cue.timeMs)?.let { comboFx += it }
+                }
 
                 // 연쇄 상승 차임: 연쇄 묶음에서는 폭발 순서대로 1~4단계 펜타토닉 차임이 올라간다.
                 if (cue.burstSize >= 2) {

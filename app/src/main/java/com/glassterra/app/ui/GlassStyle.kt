@@ -38,6 +38,8 @@ fun Modifier.glassPanel(
     oakWidth: Dp = 5.dp,
     elevation: Dp = 10.dp,
     sheen: Float = 1f,
+    shadowColor: Color = Color(0xD0010A0D),
+    hairline: Color = Color.White.copy(alpha = 0.08f),
 ): Modifier {
     val outerCorner = if (oakRim) corner + oakWidth else corner
     val outerShape = androidx.compose.foundation.shape.RoundedCornerShape(outerCorner)
@@ -48,8 +50,8 @@ fun Modifier.glassPanel(
                     elevation = elevation,
                     shape = outerShape,
                     clip = false,
-                    ambientColor = Color(0xD0010A0D),
-                    spotColor = Color(0xD0010A0D),
+                    ambientColor = shadowColor,
+                    spotColor = shadowColor,
                 )
             } else Modifier,
         )
@@ -174,7 +176,7 @@ fun Modifier.glassPanel(
                 val ih = (h - in2 * 2).coerceAtLeast(0f)
                 if (iw > 0f && ih > 0f) {
                     drawRoundRect(
-                        color = Color.White.copy(alpha = 0.08f),
+                        color = hairline,
                         topLeft = Offset(tl.x + in2, tl.y + in2),
                         size = Size(iw, ih),
                         cornerRadius = CornerRadius((rIn - in2).coerceAtLeast(0f)),
@@ -193,6 +195,56 @@ fun Modifier.glassChip(
     bottom: Color = Color(0xFF0A2A32),
     accentAlpha: Float = 0.55f,
 ): Modifier = glassPanel(
+    corner = corner,
+    top = top,
+    mid = top,
+    bottom = bottom,
+    accent = accent,
+    accentAlpha = accentAlpha,
+    elevation = 0.dp,
+    sheen = 0.55f,
+)
+
+/**
+ * v12 「v2.10 햇살 온실」 반투명 크림 아이보리 / 라이트 프로스트 유리 카드.
+ *
+ * 기존 어두운 유리 [glassPanel] 위에 크림색(#F6F3E8~#EBF4EE) 유리와 얇은 금빛/황동 하이라이트 테두리,
+ * 부드러운 숲그늘 그림자를 입힌다. 글자는 [Sunlit.Ink] / [Sunlit.InkSoft] 로 쓴다.
+ */
+fun Modifier.creamPanel(
+    corner: Dp = 22.dp,
+    top: Color = Sunlit.CardTop,
+    mid: Color = Sunlit.CardMid,
+    bottom: Color = Sunlit.CardBottom,
+    accent: Color = Sunlit.Brass,
+    accentAlpha: Float = 0.85f,
+    oakRim: Boolean = false,
+    oakWidth: Dp = 4.dp,
+    elevation: Dp = 8.dp,
+    sheen: Float = 0.9f,
+): Modifier = glassPanel(
+    corner = corner,
+    top = top.copy(alpha = 0.94f),
+    mid = mid.copy(alpha = 0.90f),
+    bottom = bottom.copy(alpha = 0.88f),
+    accent = accent,
+    accentAlpha = accentAlpha,
+    oakRim = oakRim,
+    oakWidth = oakWidth,
+    elevation = elevation,
+    sheen = sheen,
+    shadowColor = Sunlit.Shadow,
+    hairline = Sunlit.Brass.copy(alpha = 0.26f),
+)
+
+/** 작은 크림 유리 알약/칩 — 그림자 없는 가벼운 [creamPanel]. */
+fun Modifier.creamChip(
+    corner: Dp = 50.dp,
+    accent: Color = Sunlit.Brass,
+    top: Color = Sunlit.CardTop,
+    bottom: Color = Sunlit.CardBottom,
+    accentAlpha: Float = 0.70f,
+): Modifier = creamPanel(
     corner = corner,
     top = top,
     mid = top,

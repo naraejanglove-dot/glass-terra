@@ -1372,3 +1372,127 @@ Galaxy S21 실기기 녹화 영상(`v0.8.0-guide`)에서 확인된 UI 겹침·�
 ```
 - APK: `downloads/glass-terra-v11-debug.apk` (`versionCode 11`, `versionName 0.9.5-art`, v2 서명 · 기존 v10 APK 와 같은 Android Debug 인증서).
 - 실제 기기(에뮬레이터 포함) 실행·시각 확인은 이 작업 환경에 기기가 없어 **미확인**이다.
+
+## 43. v1.0.0-rc1 — 대형 아트·콤보·온실 리뉴얼 (v12)
+
+`v11` 실기기 플레이 영상에서 나온 피드백을 묶어 "확 달라진 느낌이 오는 대형 덩어리"(v12)로 구현했다.
+규칙·스테이지·점수 밸런스(`core/`)와 저장 키는 변경하지 않는다.
+
+### 43.1 연쇄 콤보 풀 이펙트 + 타격감 (`game/ComboFx.kt` · `game/Fx.kt` · `game/GameSession.kt` · `ui/ComboOverlay.kt` · `ui/BoardCanvas.kt` · `ui/GameScreen.kt`)
+
+- **화면 미세 흔들림** (`ScreenShakeFx` · `screenShakeFor` · `screenShakeOffset`):
+
+  | 폭발 | 진폭 | 지속 | 성격 |
+  |---|---|---:|---|
+  | 일반 폭발(order 1) | 1.6dp (1~2dp 범위) | 120ms | 쫀득한 감쇠 진동 한 번 |
+  | 2연쇄 | 3.4dp | 220ms | 스프링 탄성 흔들림 |
+  | 3연쇄 | 4.2dp | 220ms | 스프링 탄성 흔들림 |
+  | 4연쇄 이상 | 5.0dp (상한) | 220ms | 스프링 탄성 흔들림 |
+
+  - 감쇠 곡선을 정규화해 최대 변위가 진폭에 닿고(≥ 85%), 시작 전·종료 후에는 (0, 0)이다. `GameScreen` 의 콘텐츠 Column 이
+    `Modifier.graphicsLayer { translationX/Y = screenShakeOffset(session.screenShake, clock.nowMs) }` 로 매 프레임 변위를 적용한다.
+- **화면 전체 가장자리 햇살/프리즘 글로우 플래시** (`ComboEdgeFlash`, `FlashFx.order` 추가, 260ms · `BlendMode.Plus`):
+  - 2연쇄: 화면 가장자리 라디얼 햇살(금빛) + 위·아래 금빛 띠 + 양옆 민트빛 띠.
+  - 3연쇄 이상: 무지개 스윕 그라디언트 테두리(20dp) + 네 모서리 스펙트럼 광채.
+  - 4연쇄 이상: 모서리 흰 별 섬광까지. 16%에 빠르게 켜지고 천천히 잦아든다.
+- **플로팅 콤보 텍스트** (`FloatingComboFx` · `floatingComboFor` · `floatingComboVisual`, `FloatingComboOverlay`):
+
+  | 연쇄 | 문구 | 스타일 |
+  |---|---|---|
+  | 2연쇄 | `2연쇄! ✨` | 금빛/민트 글로우 + 금빛 번짐 테두리 + 별 반짝임 |
+  | 3연쇄 | `3연쇄! 🌈` | 글자별 무지개 6색 + 회전 프리즘 고리 + 더 큰 스케일 바운스 |
+  | 4연쇄 이상 | `대폭발! xN 💎` | 다이아몬드 하늘빛 글로우 + 금빛/하늘 고리 + 위아래 별 섬광 |
+
+  - 터진 칸 좌표 위에서 위로 부드럽게 떠오르며(보드 칸 반지름의 2.5배, easeOutCubic) 0.55배 → 1.24배(+연쇄 보너스) 스케일 팝업 →
+    1.0배 자리 잡기 → 페이드 아웃(총 850ms, 앞 10% 페이드 인 · 뒤 30% 페이드 아웃).
+  - 보드 Canvas 바깥 화면 루트 오버레이(`FloatingComboOverlay`)에서 그려 맨 위 행에서 터져도 잘리지 않는다.
+    기존 점수 floater 의 `sub`(`N연쇄!`)는 새 플로팅 콤보로 옮겼다(`sub = null`).
+- **유리 파편 & 햇살 스파크** (`spawnChainSunSparks`, `BoardCanvas` kind 4·5): 기존 v10 파티클(일반 26 · 연쇄 34 · 연쇄 3+ 42개)은 그대로 두고 연쇄 추가분만 더한다.
+
+  | 연쇄 | 황금 햇살 스파크(kind 4) | 무지개 프리즘 스파크(kind 5) |
+  |---|---|---:|---:|
+  | 1연쇄 | 0 | 0 |
+  | 2연쇄 | 9 | 0 |
+  | 3연쇄 | 11 | 4 |
+  | 4연쇄 | 13 | 6 |
+  | 5연쇄 이상 | 13 (상한) | 최대 10 (상한) |
+
+- 연쇄 순간 보드 가운데 프리즘 번짐(`session.flash`)도 연쇄가 길수록 12%씩 강해진다.
+
+### 43.2 전체 UI v2.10 화사한 크림·유리·금빛 톤 리뉴얼
+
+(`ui/Theme.kt` · `ui/GlassStyle.kt` · `ui/Background.kt` · `ui/Buttons.kt` · `ui/StageSelectScreen.kt` · `ui/HomeScreen.kt` · `ui/GreenhouseScreen.kt` · `ui/CodexScreen.kt` · `ui/ResultOverlay.kt` · `ui/AchievementsSheet.kt` · `ui/SettingsSheet.kt` · `ui/StarRating.kt` · `GlassTerraApp.kt` · `MainActivity.kt`)
+
+- **`Sunlit` 팔레트 신설** (`Theme.kt`):
+
+  | 용도 | 색 |
+  |---|---|
+  | 배경 그라디언트 | `BgTop #EAF6E6` → `BgMid #D5EDD9` → `BgLow #B4DEC6` → `BgBottom #8EC7AE` |
+  | 크림/프로스트 유리 카드 | `CardTop #FFFCF2` · `CardMid #F6F3E8` · `CardBottom #EBF4EE` · `CardPale #EFF7EE` |
+  | 금빛/황동 테두리 | `BrassHi #F7E4AC` · `Brass #D9B25C` · `BrassDeep #A87A2C` |
+  | 짙은 숲녹색/브론즈 글자 | `Ink #143B35` · `InkSoft #46665B` · `Bronze #7E5A20` · `GoldText #8A6112` · `Emerald #17705A` · `Warning #B03A2C` |
+  | 장식 | `Sunshine #FFF6D8` · `RayTint #FFE9A8` · `PetalPink #FFD3DF` · `Leaf #6FB58D` |
+
+  - WCAG 대비: `Ink`/카드 11:1 이상, 보조·포인트 색 모두 카드 위 4.5:1 이상(`SunlitPaletteTest` 6개).
+    퍼즐 화면용 다크 팔레트 `GT` 는 그대로 유지하고, `GlassTerraTheme` 는 밝은 `lightColorScheme` 로 전환.
+- **`creamPanel` / `creamChip`** (`GlassStyle.kt`): `glassPanel` 에 `shadowColor`·`hairline` 파라미터를 더해 크림 유리 카드(얇은 금빛/황동 하이라이트 테두리 + 숲그늘 그림자)를 만든다.
+- **`GreenhouseBackground`** (`Background.kt`): 따뜻한 에메랄드/세이지 그라디언트 + 위쪽 천창 크림빛 햇살 아우라 + 아래쪽 잎그늘 + 금빛 God rays + 흰 유리 돔 아치 + 흩날리는 꽃잎 9장 + 빛가루 24개. 퍼즐 화면은 `PuzzleBackdrop` 이 전체 화면을 덮으므로 타일 가독성 영향이 없다.
+- **스테이지 선택** (`StageSelectScreen.kt`): 상단에 **`GLASS TERRA` 보태니컬 엠블럼 배너**(금빛 고리 안 유리 돔·햇살·잎사귀 엠블럼 + 금빛 덩굴·잎 장식 + 트로피·도움말 버튼) 추가. 능력치 알약·부스터 칩·일일 도전 카드·스테이지 카드·이어하기 버튼·하단 바(설정 + 사운드 토글 + 전체 열기) 모두 크림 유리 + 금빛 테두리 + 숲녹색/브론즈 글자. 하단 버전 문구 `v1.0.0-rc1 빌드 · 기록은 이 기기에 저장`.
+- **하단 내비게이션 바** (`HomeScreen.kt`): 반투명 크림 유리 바 + 황동 상단 레일, 선택 탭은 금빛 테두리 크림 칩 + 짙은 에메랄드 아이콘·숲녹색 글자.
+- **공용 버튼·칩** (`Buttons.kt`): `GlassButton` primary = 화사한 에메랄드 그라디언트 + 황동(oak) 테두리 + 크림빛 흰 글자 / 보조 = 크림 유리 + 금빛 테두리. `StatPill` = 색 점 + 숲녹색 글자 크림 알약. `GlassIconButton` 에 `light` 톤 추가(홈 화면 기본 밝은 톤, 퍼즐 화면 상단·HUD는 `light = false` 로 기존 다크 유리 유지). `StarRating` 도 크림 카드용 금빛 별로 갱신.
+- **온실·도감·업적·설정·결과/프리즘 팝업**: 모두 밝은 크림 유리 + 황동 테두리로 전환. 결과 팝업은 어두운 퍼즐 화면 위에 뜨는 밝은 크림 팝업(어두운 초록 스크림 alpha 0.72).
+- **상태줄·내비바 아이콘 동적 전환** (`GlassTerraApp.kt`, `MainActivity.kt`, `colors.xml`, `themes.xml`): 홈 화면(밝은 배경)에서는 어두운 아이콘, 퍼즐 플레이(어두운 배경)에서는 밝은 아이콘. `gt_bg` 창 배경 `#EAF6E6`, `windowLightStatusBar=true`.
+
+### 43.3 온실 메인 무대 대폭 확장 + 물 주기 이펙트 (`GreenhouseScreen.kt` · `GreenhouseFx.kt`)
+
+- **무대 높이**: `greenhouseStageHeightDp(screenHeightDp) = round(screenHeight × 0.56).coerceIn(380, 640)` — 화면 높이의 55% 이상(일반 폰 800dp → 448dp, v11 300dp 대비 +148dp). 화분 높이도 무대에 비례(`greenhousePlantHeightDp`: 기본 42%, 선택 +20dp, 136~224dp)해서 유리돔·장식 4종·화분 3종이 하나의 큰 온실 정원으로 보인다. 프레임은 황동(금빛) 그라디언트 테두리.
+- **물 주기 인터랙션** (`drawWateringFx` · `WateringFxTiming` · `waterDropletSpec` · `wateringFxProgress` · `growToastAlpha`):
+  - 물방울 14개가 위(무대 16% 높이)에서 화분 흙 표면(80%)으로 중력 가속하며 또각또각 떨어진다(꼬리 달린 물방울 + 착지 물튀김 타원·방울).
+  - 화분 주변에서 금빛 고리 2겹이 퍼지고, 금빛 4각 별 반짝임 18개 + 금빛 가루 10개가 위로 떠오른다(`BlendMode.Plus`).
+  - 성장 토스트/배너: **`새싹으로 자랐어요! 🌱`** (봉오리 `🌿` · 개화 `🌺` · 씨앗 해금 `씨앗이 깨어났어요! 🌱`), 약 2초 크림·금빛 알약(살짝 내려오며 페이드 인 → 아웃).
+  - 씨앗으로 식물을 깨울 때도 해금 토스트를 보여 준다.
+- **물 주기 버튼 부제**: `wateringSubText(...)` — 부족할 때 `물방울 부족 25/30 · 퍼즐에서 모으기` 컴팩트 1줄(`subMaxLines = 1`, 10sp). 성장 가능할 때는 `씨앗 → 새싹 로 자라요`.
+- 복원 진행도 패널·잠긴 온실 안내·식물 탭 코멘트·식물 상세 패널 모두 크림 유리 카드로 전환.
+
+### 43.4 실기기 영상 버그 수정 · 마감
+
+- **일일 도전 헤더 잘림 수정** (`GameScreen.kt` · `Labels.kt`): v11 영상에서 `일일 도전 · 가...` 로 잘리던 상단 제목을, 제목은 짧은 **`일일 도전`** 한 줄(`maxLines=1`, `softWrap=false`, `overflow=Clip` — 절대 `...` 없음)로 두고 긴 템플릿 부제는 아래 보조 줄(9.5sp · 최대 2줄)로 내렸다. 360dp 화면 제목 영역 가용 폭 124dp 기준으로 `DailyHeaderTest` 3개가 네 템플릿 부제가 기본 글씨와 1.3× 큰 글씨에서도 2줄 안에 들어감을 검증한다. (작은 `DAILY · 날짜` 라벨도 letterSpacing 0.8sp 로 줄여 한 줄에 들어간다.)
+- **버전**: `versionCode 12`, `versionName "1.0.0-rc1"`.
+- **`core/` 규칙·저장 키 변경 없음.**
+
+### 43.5 구현 모듈·검증
+
+| 파일 | 변경·추가 |
+|---|---|
+| `app/.../game/ComboFx.kt` | **신규** — `ScreenShakeFx`·`FloatingComboFx`·`ComboStyle`·`ComboTiming`, `screenShakeFor`/`screenShakeOffset`/`comboTextFor`/`comboStyleFor`/`floatingComboFor`/`floatingComboVisual`/`spawnChainSunSparks` |
+| `app/.../game/Fx.kt` | `FlashFx.order` 추가 |
+| `app/.../game/GameSession.kt` | `comboFx`·`screenShake` 상태, `ExplodeStart`에서 흔들림·플로팅 콤보·연쇄 스파크 추가, 체인 floater `sub` 제거 |
+| `app/.../ui/ComboOverlay.kt` | **신규** — `ComboEdgeFlash`(가장자리 햇살/프리즘 플래시) · `FloatingComboOverlay`(금빛/무지개/다이아몬드 텍스트) · 무지개 외곽선 글자 |
+| `app/.../ui/BoardCanvas.kt` | 파티클 kind 3/4/5 분기(황금 햇살·무지개 스파크), 연쇄 순서별 보드 flash 강도 |
+| `app/.../ui/GameScreen.kt` | 화면 흔들림 graphicsLayer, `ComboEdgeFlash`·`FloatingComboOverlay` 오버레이, 일일 도전 헤더 수정, 퍼즐 화면 버튼 다크 톤(`light=false`), 프리즘 색 선택 팝업 크림 톤 |
+| `app/.../ui/Labels.kt` | 일일 도전 헤더 상수·`dailyHeaderTitle()`·`estimatedTextWidthDp()` |
+| `app/.../ui/Theme.kt` | `Sunlit` 팔레트, `lightColorScheme` |
+| `app/.../ui/GlassStyle.kt` | `glassPanel` `shadowColor`·`hairline` 파라미터, `creamPanel`·`creamChip` |
+| `app/.../ui/Background.kt` | `GreenhouseBackground` v2.10 햇살 온실 배경(그라디언트·햇살 아우라·꽃잎·빛가루) |
+| `app/.../ui/Buttons.kt` | `GlassButton` 크림/에메랄드 톤, `StatPill` 색 점 칩, `GlassIconButton` `light` 톤 |
+| `app/.../ui/StageSelectScreen.kt` | 보태니컬 엠블럼 배너(`BotanicalEmblem`)·크림 카드·하단 버전 문구 |
+| `app/.../ui/HomeScreen.kt` | 크림 유리 + 황동 레일 내비게이션 바 |
+| `app/.../ui/StarRating.kt` | 크림 카드용 금빛 별 |
+| `app/.../ui/GreenhouseFx.kt` | **신규** — `greenhouseStageHeightDp`·`greenhousePlantHeightDp`·`growToastText`·`wateringSubText`·`waterDropletSpec`·`wateringFxProgress`·`growToastAlpha`·`drawWateringFx` |
+| `app/.../ui/GreenhouseScreen.kt` | 무대 380~640dp 확장, 물 주기 이펙트·토스트, 컴팩트 1줄 부제, 크림 톤 리뉴얼 |
+| `app/.../ui/CodexScreen.kt` · `AchievementsSheet.kt` · `SettingsSheet.kt` · `ResultOverlay.kt` | 크림 유리 + 금빛 테두리 + 숲녹색/브론즈 글자 |
+| `app/.../GlassTerraApp.kt` · `MainActivity.kt` · `res/values/colors.xml` · `themes.xml` | 상태줄·내비바 아이콘 동적 전환, 밝은 창 배경 |
+| `app/build.gradle.kts` | `versionCode 12`, `versionName "1.0.0-rc1"` |
+| `app/src/test/.../game/ComboFxTest.kt` | **신규** JUnit 20개 |
+| `app/src/test/.../ui/GreenhouseFxTest.kt` | **신규** JUnit 10개 |
+| `app/src/test/.../ui/SunlitPaletteTest.kt` | **신규** JUnit 6개 |
+| `app/src/test/.../ui/DailyHeaderTest.kt` | **신규** JUnit 3개 |
+
+검증 명령:
+```bash
+./gradlew :core:test                 # 102개 통과
+./gradlew :app:testDebugUnitTest     # 94개 통과 (기존 55 + 신규 39)
+./gradlew :app:assembleDebug -Duser.home=$HOME   # BUILD SUCCESSFUL → 1.0.0-rc1 (versionCode 12)
+```
+- APK: `downloads/glass-terra-v12-debug.apk` (`versionCode 12`, `versionName 1.0.0-rc1`, v2 서명 · 기존 디버그 인증서와 동일).
+- 실제 기기(에뮬레이터 포함) 실행·시각 확인은 이 작업 환경에 기기가 없어 **미확인**이다.

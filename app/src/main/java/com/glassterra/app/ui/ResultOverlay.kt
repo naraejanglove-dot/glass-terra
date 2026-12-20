@@ -43,6 +43,8 @@ import kotlin.math.sin
 /**
  * 클리어 / 실패 팝업 오버레이.
  * 별 1~3개(클리어), 최종 점수·보상(물방울·씨앗), 실패 사유와 목표 진행도를 보여 준다.
+ *
+ * v12: v2.10 「햇살 온실」 톤 — 어두운 퍼즐 화면 위에 뜨는 밝은 크림 유리 + 황동 테두리 팝업.
  */
 @Composable
 fun ResultOverlay(
@@ -62,7 +64,7 @@ fun ResultOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(GT.Scrim.copy(alpha = 0.78f * appear))
+            .background(Sunlit.Scrim.copy(alpha = 0.72f * appear))
             // 팝업 바깥 터치가 보드·트레이로 내려가지 않게 막는다
             .pointerInput(Unit) { detectTapGestures { } },
         contentAlignment = Alignment.Center,
@@ -78,13 +80,10 @@ fun ResultOverlay(
                     scaleY = cardScale
                     alpha = appear
                 }
-                .glassPanel(
+                .creamPanel(
                     corner = 24.dp,
-                    top = Color(0xFF235E6A),
-                    mid = Color(0xFF113B47),
-                    bottom = Color(0xFF07232A),
-                    accent = if (cleared) GT.Gold else GT.Sage,
-                    accentAlpha = 0.65f,
+                    accent = if (cleared) Sunlit.Brass else Sunlit.Brass.copy(alpha = 0.75f),
+                    accentAlpha = 0.92f,
                     oakRim = true,
                     oakWidth = 7.dp,
                     elevation = 20.dp,
@@ -127,10 +126,10 @@ private fun ClearContent(
 
     Text(
         text = if (isDaily) "DAILY · ${r.config.dailyDate} · ${r.config.subtitle}" else "STAGE ${data.stage} · ${r.config.title}",
-        color = GT.Accent,
+        color = Sunlit.Emerald,
         fontSize = 11.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 1.5.sp,
+        fontWeight = FontWeight.Black,
+        letterSpacing = 1.2.sp,
         textAlign = TextAlign.Center,
     )
     Spacer(Modifier.height(2.dp))
@@ -141,7 +140,7 @@ private fun ClearContent(
             stageTotal -> "모든 여정 완주!"
             else -> "클리어!"
         },
-        color = GT.Text,
+        color = Sunlit.Ink,
         fontSize = 25.sp,
         fontWeight = FontWeight.Black,
     )
@@ -153,21 +152,22 @@ private fun ClearContent(
     Row(verticalAlignment = Alignment.Bottom) {
         Text(
             text = "최종 점수 ",
-            color = GT.TextDim,
+            color = Sunlit.InkSoft,
             fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(bottom = 5.dp),
         )
         Text(
             text = formatScore(data.finalScore),
-            color = GT.Gold,
+            color = Sunlit.GoldText,
             fontSize = 34.sp,
             fontWeight = FontWeight.Black,
         )
     }
     if (r.newBest && r.previousBest > 0) {
-        Text("최고 기록 갱신! (이전 ${formatScore(r.previousBest)})", color = GT.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text("최고 기록 갱신! (이전 ${formatScore(r.previousBest)})", color = Sunlit.GoldText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     } else if (r.previousBest > 0) {
-        Text("최고 기록 ${formatScore(maxOf(r.previousBest, data.finalScore))}", color = GT.TextDim, fontSize = 10.5.sp)
+        Text("최고 기록 ${formatScore(maxOf(r.previousBest, data.finalScore))}", color = Sunlit.InkSoft, fontSize = 10.5.sp)
     }
 
     Spacer(Modifier.height(8.dp))
@@ -184,9 +184,9 @@ private fun ClearContent(
     val rewardDroplets = if (daily != null) daily.droplets else data.droplets
     val rewardSeeds = if (daily != null) daily.seeds else data.seeds
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        StatPill("물방울 +$rewardDroplets", GT.Droplet)
-        if (rewardSeeds > 0) StatPill("씨앗 +$rewardSeeds", GT.Seed)
-        if (isDaily && daily != null) StatPill("연속 ${daily.streak}일", GT.Gold)
+        StatPill("물방울 +$rewardDroplets", Sunlit.DropletDeep)
+        if (rewardSeeds > 0) StatPill("씨앗 +$rewardSeeds", Sunlit.EmeraldBright)
+        if (isDaily && daily != null) StatPill("연속 ${daily.streak}일", Sunlit.Brass)
     }
     // v11: 물방울을 얻은 클리어라면 온실로 자연스럽게 이어지는 작은 안내 칩을 보여 준다.
     if (rewardDroplets > 0) {
@@ -202,17 +202,18 @@ private fun ClearContent(
             } else {
                 "오늘의 보상은 이미 받았어요 · 최고 기록만 갱신돼요"
             },
-            color = if (daily.firstToday) GT.GoldLight else GT.TextDim,
+            color = if (daily.firstToday) Sunlit.GoldText else Sunlit.InkSoft,
             fontSize = 10.5.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
         )
         if (daily.firstToday && daily.seeds > 0) {
             Spacer(Modifier.height(2.dp))
             Text(
                 text = "${com.glassterra.app.meta.DailyProgress.SEED_STREAK_STEP}일 연속 보너스로 씨앗 +${daily.seeds}",
-                color = GT.Accent,
+                color = Sunlit.Emerald,
                 fontSize = 10.5.sp,
+                fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
             )
         }
@@ -221,7 +222,7 @@ private fun ClearContent(
         Spacer(Modifier.height(4.dp))
         Text(
             text = "최초 클리어 보너스 +10 물방울 포함",
-            color = GT.TextDim,
+            color = Sunlit.InkSoft,
             fontSize = 10.sp,
         )
     }
@@ -234,9 +235,9 @@ private fun ClearContent(
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "최초 클리어 부스터 보상 · ${boosterRewards.joinToString(" · ")}",
-                color = GT.Accent,
+                color = Sunlit.Emerald,
                 fontSize = 10.5.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
             )
         }
@@ -251,7 +252,7 @@ private fun ClearContent(
         Spacer(Modifier.height(4.dp))
         Text(
             text = "$ghName 복원 ${r.restoredStep}단계 달성! 보너스 물방울 +${com.glassterra.app.meta.Garden.RESTORE_REWARD_DROPLETS}",
-            color = GT.GoldLight,
+            color = Sunlit.GoldText,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
@@ -265,8 +266,9 @@ private fun ClearContent(
         Spacer(Modifier.height(4.dp))
         Text(
             text = "챕터 1을 완주했어요. 이제 프리즘·태양꽃·봉인된 유리의 챕터 2가 열립니다. 햇살 온실 복원을 마치면 가을 온실로 이어져요.",
-            color = GT.Accent,
+            color = Sunlit.Emerald,
             fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
         )
     }
@@ -274,8 +276,9 @@ private fun ClearContent(
         Spacer(Modifier.height(4.dp))
         Text(
             text = "챕터 2를 완주했어요. 가을 온실 복원을 모두 마치면 달빛 온실과 새 식물이 열립니다.",
-            color = GT.Accent,
+            color = Sunlit.Emerald,
             fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
         )
     }
@@ -283,8 +286,9 @@ private fun ClearContent(
         Spacer(Modifier.height(4.dp))
         Text(
             text = "챕터 3을 완주했어요. 달빛 온실 복원을 모두 마치면 겨울 온실과 새 식물이 열립니다.",
-            color = GT.Accent,
+            color = Sunlit.Emerald,
             fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
         )
     }
@@ -292,8 +296,9 @@ private fun ClearContent(
         Spacer(Modifier.height(4.dp))
         Text(
             text = "모든 스테이지를 완주했어요! 겨울 온실에서 새로운 식물을 키워 도감을 완성해 보세요.",
-            color = GT.Accent,
+            color = Sunlit.Emerald,
             fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
         )
     }
@@ -350,26 +355,26 @@ private fun FailContent(
     val data = r.data
     Text(
         text = if (r.config.isDaily) "DAILY · ${r.config.dailyDate} · ${r.config.subtitle}" else "STAGE ${data.stage} · ${r.config.title}",
-        color = GT.Accent,
+        color = Sunlit.Emerald,
         fontSize = 11.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 1.5.sp,
+        fontWeight = FontWeight.Black,
+        letterSpacing = 1.2.sp,
         textAlign = TextAlign.Center,
     )
     Spacer(Modifier.height(2.dp))
-    Text("아쉬워요!", color = GT.Text, fontSize = 25.sp, fontWeight = FontWeight.Black)
+    Text("아쉬워요!", color = Sunlit.Ink, fontSize = 25.sp, fontWeight = FontWeight.Black)
     Spacer(Modifier.height(6.dp))
     Text(
         text = failReasonText(data.reason),
-        color = GT.Warning,
+        color = Sunlit.Warning,
         fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         textAlign = TextAlign.Center,
     )
     Spacer(Modifier.height(4.dp))
     Text(
         text = "사용한 이동 ${data.movesUsed}회 · 재화 차감 없이 바로 다시 도전할 수 있어요.",
-        color = GT.TextDim,
+        color = Sunlit.InkSoft,
         fontSize = 10.5.sp,
         textAlign = TextAlign.Center,
     )
@@ -384,32 +389,33 @@ private fun FailContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .glassChip(
+                    .creamChip(
                         corner = 12.dp,
-                        accent = if (done) GT.Gold else GT.Line,
-                        top = Color(0xFF194A55),
-                        bottom = Color(0xFF0A2A32),
-                        accentAlpha = if (done) 0.65f else 0.25f,
+                        accent = if (done) Sunlit.Brass else Sunlit.Brass.copy(alpha = 0.45f),
+                        top = if (done) Color(0xFFFFFAE8) else Sunlit.CardTop,
+                        bottom = if (done) Color(0xFFF5EED8) else Sunlit.CardPale,
+                        accentAlpha = if (done) 0.85f else 0.40f,
                     )
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = goalShortName(gp.goal),
-                    color = GT.TextDim,
+                    color = Sunlit.InkSoft,
                     fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
                     text = gp.display,
-                    color = if (done) GT.Gold else GT.Text,
+                    color = if (done) Sunlit.GoldText else Sunlit.Ink,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = if (done) "달성" else "미달",
-                    color = if (done) GT.GoldLight else GT.Warning.copy(alpha = 0.9f),
+                    color = if (done) Sunlit.GoldText else Sunlit.Warning,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -438,7 +444,7 @@ private fun FailContent(
     } else if (data.reason == com.glassterra.core.FailReason.MOVES_EXHAUSTED && !alreadyRevived) {
         Text(
             text = "이어하기에는 물방울 ${com.glassterra.core.Rules.REVIVE_DROPLETS}개가 필요해요 · 현재 ${session.store.droplets()}개",
-            color = GT.TextDim,
+            color = Sunlit.InkSoft,
             fontSize = 10.sp,
             textAlign = TextAlign.Center,
         )
@@ -446,7 +452,7 @@ private fun FailContent(
     } else if (alreadyRevived) {
         Text(
             text = "이어하기는 판당 1회만 쓸 수 있어요",
-            color = GT.TextDim,
+            color = Sunlit.InkSoft,
             fontSize = 10.sp,
             textAlign = TextAlign.Center,
         )
@@ -464,19 +470,19 @@ private fun GreenhouseGuideChip(onOpenGreenhouse: (() -> Unit)?) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .glassChip(
+            .creamChip(
                 corner = 14.dp,
-                accent = GT.Droplet,
-                top = Color(0xFF154754),
-                bottom = Color(0xFF082932),
-                accentAlpha = 0.55f,
+                accent = Sunlit.DropletDeep,
+                top = Color(0xFFF2FAFD),
+                bottom = Sunlit.CardPale,
+                accentAlpha = 0.70f,
             )
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = "💧 얻은 물방울로 '온실' 탭에서 식물을 키우고 꾸며 보세요",
-            color = GT.Text,
+            color = Sunlit.Ink,
             fontSize = 10.sp,
             lineHeight = 12.5.sp,
             fontWeight = FontWeight.SemiBold,
@@ -487,22 +493,17 @@ private fun GreenhouseGuideChip(onOpenGreenhouse: (() -> Unit)?) {
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .glassChip(
-                        corner = 50.dp,
-                        accent = GT.Droplet,
-                        top = Color(0xFF2A6E7E),
-                        bottom = Color(0xFF0E3743),
-                        accentAlpha = 0.80f,
-                    )
+                    .background(Brush.verticalGradient(listOf(Color(0xFF9CE9C8), Color(0xFF42B491))))
+                    .border(1.dp, Sunlit.Brass.copy(alpha = 0.75f), RoundedCornerShape(50))
                     .clickable { onOpenGreenhouse() }
                     .padding(horizontal = 9.dp, vertical = 5.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = "온실 가기",
-                    color = GT.Droplet,
+                    color = Color(0xFF08332A),
                     fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Black,
                     maxLines = 1,
                     softWrap = false,
                 )
@@ -514,27 +515,22 @@ private fun GreenhouseGuideChip(onOpenGreenhouse: (() -> Unit)?) {
 /** 결과 팝업에 보여 주는 "새로 달성한 업적" 카드(Phase 4). */
 @Composable
 private fun AchievementUnlockCard(list: List<com.glassterra.app.meta.AchievementDef>) {
-    val shape = RoundedCornerShape(12.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .glassChip(
-                corner = 12.dp,
-                accent = GT.Gold,
-                top = Color(0xFF453A14),
-                bottom = Color(0xFF241D08),
-                accentAlpha = 0.80f,
-            )
+            .clip(RoundedCornerShape(12.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFFFFF8DC), Color(0xFFFBEFC8))))
+            .border(1.dp, Sunlit.Brass.copy(alpha = 0.85f), RoundedCornerShape(12.dp))
             .padding(horizontal = 10.dp, vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("★ 업적 달성!", color = GT.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Black)
+        Text("★ 업적 달성!", color = Sunlit.GoldText, fontSize = 11.sp, fontWeight = FontWeight.Black)
         for (a in list) {
             Text(
                 text = "${a.title} · ${a.rewardText()}",
-                color = GT.Text,
+                color = Sunlit.Ink,
                 fontSize = 10.5.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
             )
         }
@@ -545,19 +541,19 @@ private fun AchievementUnlockCard(list: List<com.glassterra.app.meta.Achievement
 private fun Breakdown(label: String, value: String, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
-            .glassChip(
+            .creamChip(
                 corner = 12.dp,
-                accent = GT.Line,
-                top = Color(0xFF184651),
-                bottom = Color(0xFF0A2A32),
-                accentAlpha = 0.28f,
+                accent = Sunlit.Brass,
+                top = Sunlit.CardTop,
+                bottom = Sunlit.CardPale,
+                accentAlpha = 0.55f,
             )
             .padding(horizontal = 6.dp, vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(label, color = GT.TextDim, fontSize = 9.sp, maxLines = 1)
+        Text(label, color = Sunlit.InkSoft, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         Spacer(Modifier.height(2.dp))
-        Text(value, color = GT.Text, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 13.sp)
+        Text(value, color = Sunlit.Ink, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 13.sp)
     }
 }
 
@@ -574,26 +570,26 @@ private fun StarsDisplay(stars: Int, el: Float) {
             val center = Offset(cx, cy)
             val glowCenter = Offset(cx, cy)
             if (!earned) {
-                // 빈 별 (획득하지 못한 별)
+                // 빈 별 (획득하지 못한 별) — 크림 카드 위 옅은 금빛 테두리
                 val path = starPath(center, 24.dp.toPx(), 10.5.dp.toPx())
-                drawPath(path, Color(0xFF143C45))
-                drawPath(path, GT.Line.copy(alpha = 0.35f), style = Stroke(width = 1.6.dp.toPx()))
+                drawPath(path, Color(0xFFE3ECE4))
+                drawPath(path, Sunlit.Brass.copy(alpha = 0.55f), style = Stroke(width = 1.6.dp.toPx()))
                 continue
             }
             val p = ((el - appearAt) / 0.30f).coerceIn(0f, 1f)
             if (p <= 0f) {
                 val path = starPath(center, 22.dp.toPx(), 9.5.dp.toPx())
-                drawPath(path, Color(0xFF143C45))
+                drawPath(path, Color(0xFFE3ECE4))
                 continue
             }
             val scale = easeOutBack(p)
             val radius = 27.dp.toPx() * (0.6f + 0.4f * scale)
             val pulse = 0.6f + 0.4f * sin(el * 4f + i)
-            drawCircle(GT.Gold.copy(alpha = 0.16f * (1f - p) + 0.10f * pulse), radius = radius * 1.35f, center = glowCenter)
+            drawCircle(Color(0xFFFFD772).copy(alpha = 0.22f * (1f - p) + 0.14f * pulse), radius = radius * 1.35f, center = glowCenter)
             val path = starPath(center, radius, radius * 0.44f)
-            drawPath(path, GT.Gold)
+            drawPath(path, Color(0xFFE9B23C))
             // 위쪽 광택
-            drawPath(path, GT.GoldLight.copy(alpha = 0.75f), style = Stroke(width = radius * 0.10f))
+            drawPath(path, Color(0xFFF9D97E), style = Stroke(width = radius * 0.10f))
             drawCircle(Color.White.copy(alpha = 0.85f * p), radius = radius * 0.13f, center = Offset(cx - radius * 0.22f, cy - radius * 0.28f))
         }
     }

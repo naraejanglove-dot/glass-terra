@@ -301,7 +301,9 @@ fun BoardCanvas(
         session.flash?.let { fl ->
             val p = (tick - fl.startMs) / fl.durationMs.toFloat()
             if (p in 0f..1f) {
-                val a = (1f - p) * (1f - p) * 0.42f
+                // v12: 연쇄가 길수록 보드 가운데 프리즘 빛 번짐이 조금 더 강해진다.
+                val chainBoost = 1f + 0.12f * (fl.order - 2).coerceIn(0, 3)
+                val a = (1f - p) * (1f - p) * 0.42f * chainBoost
                 val c = Offset(g.cx, g.cy)
                 val rad = g.s * 4.2f
                 drawCircle(
@@ -517,7 +519,7 @@ fun BoardCanvas(
                         )
                     }
                 }
-                else -> {
+                3 -> {
                     // 프리즘 반짝임 (4각 별 · Plus 가산광)
                     val sz = pt.size * g.s * (0.8f + 0.8f * (1f - q))
                     drawCircle(pal.glow.copy(alpha = a * 0.35f), radius = sz * 2.6f, center = pos, blendMode = BlendMode.Plus)
@@ -526,6 +528,27 @@ fun BoardCanvas(
                         drawCircle(Color.White.copy(alpha = a), radius = sz * 0.55f, center = pos)
                     }
                 }
+                4 -> {
+                    // v12 황금 햇살 스파크: 따뜻한 가산광 글로 + 두 겹의 4각 별 + 십자 광선
+                    val sz = pt.size * g.s * (0.85f + 0.75f * (1f - q))
+                    drawCircle(Color(0xFFFFE08A).copy(alpha = a * 0.52f), radius = sz * 3.0f, center = pos, blendMode = BlendMode.Plus)
+                    rotate(degrees = pt.rot + pt.vr * age, pivot = pos) {
+                        drawPath(starPath(pos, sz * 3.1f, sz * 0.16f, points = 4, rotationDeg = 45f), Color(0xFFFFD772).copy(alpha = a * 0.88f), blendMode = BlendMode.Plus)
+                        drawPath(starPath(pos, sz * 2.5f, sz * 0.44f, points = 4, rotationDeg = 0f), Color(0xFFFFF3C0).copy(alpha = a), blendMode = BlendMode.Plus)
+                    }
+                    drawCircle(Color.White.copy(alpha = a), radius = sz * 0.52f, center = pos)
+                }
+                5 -> {
+                    // v12 무지개 프리즘 스파크: 색마다 다른 4각 별가루 (Plus 가산광)
+                    val sz = pt.size * g.s * (0.95f + 0.90f * (1f - q))
+                    drawCircle(pal.glow.copy(alpha = a * 0.50f), radius = sz * 3.2f, center = pos, blendMode = BlendMode.Plus)
+                    rotate(degrees = pt.rot + pt.vr * age, pivot = pos) {
+                        drawPath(starPath(pos, sz * 2.7f, sz * 0.46f, points = 4, rotationDeg = 0f), pal.light.copy(alpha = a), blendMode = BlendMode.Plus)
+                        drawPath(starPath(pos, sz * 2.0f, sz * 0.30f, points = 4, rotationDeg = 45f), pal.main.copy(alpha = a * 0.92f), blendMode = BlendMode.Plus)
+                    }
+                    drawCircle(Color.White.copy(alpha = a), radius = sz * 0.50f, center = pos)
+                }
+                else -> Unit
             }
         }
 

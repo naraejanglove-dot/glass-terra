@@ -2,6 +2,7 @@ package com.glassterra.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,21 +60,29 @@ fun HomeScreen(
 
 @Composable
 private fun HomeNavBar(tab: HomeTab, onTabChange: (HomeTab) -> Unit) {
-    val shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
-    // v2.2: 따뜻한 오크 상단 레일 + 반투명 유리 내비게이션 바
+    val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    // v12 v2.10 햇살 온실: 반투명 크림 유리 바 + 황동(금빛) 상단 레일
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color(0xF7225A66), Color(0xF7113B46), Color(0xF708232B)))),
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0xFBFFFDF6),
+                        Color(0xF7F3FAF0),
+                        Color(0xF3E2F0E7),
+                    ),
+                ),
+            ),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(5.dp)
+                .height(4.dp)
                 .background(
                     Brush.verticalGradient(
-                        listOf(GT.OakHi, GT.OakLight, GT.Oak, GT.OakDark, GT.OakDeep),
+                        listOf(Sunlit.BrassHi, Sunlit.Brass, Sunlit.BrassDeep),
                     ),
                 ),
         )
@@ -81,93 +90,94 @@ private fun HomeNavBar(tab: HomeTab, onTabChange: (HomeTab) -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(Color.White.copy(alpha = 0.38f)),
+                .background(Color.White.copy(alpha = 0.75f)),
         )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        for (t in HomeTab.entries) {
-            val selected = t == tab
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .then(
-                        if (selected) {
-                            Modifier.glassChip(
-                                corner = 16.dp,
-                                accent = GT.Gold,
-                                top = Color(0xFF28606C),
-                                bottom = Color(0xFF0E3540),
-                                accentAlpha = 0.55f,
-                            )
-                        } else Modifier.clip(RoundedCornerShape(16.dp))
-                    )
-                    .clickable { if (!selected) onTabChange(t) }
-                    .padding(vertical = 7.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Canvas(Modifier.size(24.dp)) {
-                    val w = size.width
-                    val h = size.height
-                    val tint = if (selected) GT.GoldLight else GT.TextDim.copy(alpha = 0.82f)
-                    val stroke = Stroke(width = w * 0.09f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                    when (t) {
-                        HomeTab.PUZZLE -> {
-                            // 육각 퍼즐 조각
-                            val pts = Array(6) { k ->
-                                val ang = Math.toRadians(60.0 * k - 90.0)
-                                Offset(w * 0.5f + (Math.cos(ang) * w * 0.36f).toFloat(), h * 0.5f + (Math.sin(ang) * h * 0.36f).toFloat())
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            for (t in HomeTab.entries) {
+                val selected = t == tab
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .then(
+                            if (selected) {
+                                Modifier
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(Color(0xFFFFFCF0), Color(0xFFE4F4E8)),
+                                        ),
+                                    )
+                                    .border(1.2.dp, Sunlit.Brass.copy(alpha = 0.85f), RoundedCornerShape(16.dp))
+                            } else Modifier.clip(RoundedCornerShape(16.dp))
+                        )
+                        .clickable { if (!selected) onTabChange(t) }
+                        .padding(vertical = 7.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Canvas(Modifier.size(24.dp)) {
+                        val w = size.width
+                        val h = size.height
+                        val tint = if (selected) Sunlit.Emerald else Sunlit.InkSoft.copy(alpha = 0.80f)
+                        val stroke = Stroke(width = w * 0.09f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                        when (t) {
+                            HomeTab.PUZZLE -> {
+                                // 육각 퍼즐 조각
+                                val pts = Array(6) { k ->
+                                    val ang = Math.toRadians(60.0 * k - 90.0)
+                                    Offset(w * 0.5f + (Math.cos(ang) * w * 0.36f).toFloat(), h * 0.5f + (Math.sin(ang) * h * 0.36f).toFloat())
+                                }
+                                val p = Path().apply {
+                                    moveTo(pts[0].x, pts[0].y)
+                                    for (k in 1 until 6) lineTo(pts[k].x, pts[k].y)
+                                    close()
+                                }
+                                drawPath(p, tint.copy(alpha = 0.20f))
+                                drawPath(p, tint, style = stroke)
+                                drawCircle(tint, radius = w * 0.09f, center = Offset(w * 0.5f, h * 0.5f))
                             }
-                            val p = Path().apply {
-                                moveTo(pts[0].x, pts[0].y)
-                                for (k in 1 until 6) lineTo(pts[k].x, pts[k].y)
-                                close()
-                            }
-                            drawPath(p, tint.copy(alpha = 0.20f))
-                            drawPath(p, tint, style = stroke)
-                            drawCircle(tint, radius = w * 0.09f, center = Offset(w * 0.5f, h * 0.5f))
-                        }
 
-                        HomeTab.GREENHOUSE -> {
-                            // 잎사귀 + 새싹
-                            val leaf = Path().apply {
-                                moveTo(w * 0.20f, h * 0.78f)
-                                cubicTo(w * 0.18f, h * 0.30f, w * 0.55f, h * 0.14f, w * 0.84f, h * 0.16f)
-                                cubicTo(w * 0.82f, h * 0.52f, w * 0.66f, h * 0.82f, w * 0.20f, h * 0.78f)
-                                close()
+                            HomeTab.GREENHOUSE -> {
+                                // 잎사귀 + 새싹
+                                val leaf = Path().apply {
+                                    moveTo(w * 0.20f, h * 0.78f)
+                                    cubicTo(w * 0.18f, h * 0.30f, w * 0.55f, h * 0.14f, w * 0.84f, h * 0.16f)
+                                    cubicTo(w * 0.82f, h * 0.52f, w * 0.66f, h * 0.82f, w * 0.20f, h * 0.78f)
+                                    close()
+                                }
+                                drawPath(leaf, tint.copy(alpha = 0.18f))
+                                drawPath(leaf, tint, style = stroke)
+                                drawLine(tint, Offset(w * 0.26f, h * 0.74f), Offset(w * 0.64f, h * 0.38f), strokeWidth = w * 0.08f, cap = StrokeCap.Round)
                             }
-                            drawPath(leaf, tint.copy(alpha = 0.18f))
-                            drawPath(leaf, tint, style = stroke)
-                            drawLine(tint, Offset(w * 0.26f, h * 0.74f), Offset(w * 0.64f, h * 0.38f), strokeWidth = w * 0.08f, cap = StrokeCap.Round)
-                        }
 
-                        HomeTab.CODEX -> {
-                            // 펼친 책
-                            drawRoundRect(
-                                color = tint,
-                                topLeft = Offset(w * 0.14f, h * 0.20f),
-                                size = Size(w * 0.72f, h * 0.62f),
-                                cornerRadius = CornerRadius(w * 0.08f),
-                                style = stroke,
-                            )
-                            drawLine(tint, Offset(w * 0.5f, h * 0.20f), Offset(w * 0.5f, h * 0.82f), strokeWidth = w * 0.08f, cap = StrokeCap.Round)
-                            drawLine(tint.copy(alpha = 0.75f), Offset(w * 0.24f, h * 0.38f), Offset(w * 0.40f, h * 0.38f), strokeWidth = w * 0.07f, cap = StrokeCap.Round)
-                            drawLine(tint.copy(alpha = 0.75f), Offset(w * 0.60f, h * 0.38f), Offset(w * 0.76f, h * 0.38f), strokeWidth = w * 0.07f, cap = StrokeCap.Round)
+                            HomeTab.CODEX -> {
+                                // 펼친 책
+                                drawRoundRect(
+                                    color = tint,
+                                    topLeft = Offset(w * 0.14f, h * 0.20f),
+                                    size = Size(w * 0.72f, h * 0.62f),
+                                    cornerRadius = CornerRadius(w * 0.08f),
+                                    style = stroke,
+                                )
+                                drawLine(tint, Offset(w * 0.5f, h * 0.20f), Offset(w * 0.5f, h * 0.82f), strokeWidth = w * 0.08f, cap = StrokeCap.Round)
+                                drawLine(tint.copy(alpha = 0.75f), Offset(w * 0.24f, h * 0.38f), Offset(w * 0.40f, h * 0.38f), strokeWidth = w * 0.07f, cap = StrokeCap.Round)
+                                drawLine(tint.copy(alpha = 0.75f), Offset(w * 0.60f, h * 0.38f), Offset(w * 0.76f, h * 0.38f), strokeWidth = w * 0.07f, cap = StrokeCap.Round)
+                            }
                         }
                     }
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = t.label,
+                        color = if (selected) Sunlit.Ink else Sunlit.InkSoft,
+                        fontSize = 10.5.sp,
+                        fontWeight = if (selected) FontWeight.Black else FontWeight.SemiBold,
+                    )
                 }
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = t.label,
-                    color = if (selected) GT.GoldLight else GT.TextDim,
-                    fontSize = 10.5.sp,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                )
             }
         }
-    }
     }
 }

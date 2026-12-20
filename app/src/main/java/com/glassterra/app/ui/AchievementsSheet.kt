@@ -38,6 +38,8 @@ import com.glassterra.app.meta.Achievements
 /**
  * 업적(도전과제) 시트 (Phase 4).
  * 12개 업적의 달성 여부·진행도·보상을 보여 준다. 달성한 업적은 보상을 한 번만 지급받는다.
+ *
+ * v12: v2.10 「햇살 온실」 톤 — 크림 유리 + 금빛 테두리 + 짙은 숲녹색 글자.
  */
 @Composable
 fun AchievementsSheet(
@@ -55,7 +57,7 @@ fun AchievementsSheet(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(GT.Scrim.copy(alpha = 0.84f))
+            .background(Sunlit.Scrim.copy(alpha = 0.74f))
             .pointerInput(Unit) { detectTapGestures { } },
         contentAlignment = Alignment.Center,
     ) {
@@ -63,13 +65,10 @@ fun AchievementsSheet(
             modifier = Modifier
                 .padding(horizontal = 14.dp, vertical = 22.dp)
                 .fillMaxWidth()
-                .glassPanel(
+                .creamPanel(
                     corner = 24.dp,
-                    top = Color(0xFF235E6A),
-                    mid = Color(0xFF113B47),
-                    bottom = Color(0xFF07232A),
-                    accent = GT.Gold,
-                    accentAlpha = 0.60f,
+                    accent = Sunlit.Brass,
+                    accentAlpha = 0.90f,
                     oakRim = true,
                     oakWidth = 6.dp,
                     elevation = 18.dp,
@@ -78,16 +77,17 @@ fun AchievementsSheet(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("업적", color = GT.Text, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                    Text("업적", color = Sunlit.Ink, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                     Text(
                         text = "달성 $done / $total · 업적을 달성하면 물방울·씨앗을 받아요",
-                        color = GT.TextDim,
+                        color = Sunlit.InkSoft,
                         fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
-                StatPill("물방울 $droplets", GT.Droplet)
+                StatPill("물방울 $droplets", Sunlit.DropletDeep)
                 Spacer(Modifier.width(4.dp))
-                StatPill("씨앗 $seeds", GT.Seed)
+                StatPill("씨앗 $seeds", Sunlit.EmeraldBright)
             }
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -98,8 +98,8 @@ fun AchievementsSheet(
                             .weight(1f)
                             .height(5.dp)
                             .clip(RoundedCornerShape(50))
-                            .background(if (on) GT.Gold else Color(0xFF0B2B33))
-                            .border(1.dp, GT.Gold.copy(alpha = if (on) 0.8f else 0.2f), RoundedCornerShape(50)),
+                            .background(if (on) Sunlit.Brass else Color(0xFFD8E5DD))
+                            .border(1.dp, Sunlit.Brass.copy(alpha = if (on) 0.85f else 0.30f), RoundedCornerShape(50)),
                     )
                 }
             }
@@ -138,7 +138,6 @@ fun AchievementToast(
     val elapsed = 2800L - total
     val alphaIn = (elapsed / 200f).coerceIn(0f, 1f)
     val fadeOut = (total / 450f).coerceIn(0f, 1f)
-    val shape = RoundedCornerShape(18.dp)
     Column(
         modifier = modifier
             .padding(top = 10.dp, start = 18.dp, end = 18.dp)
@@ -147,13 +146,13 @@ fun AchievementToast(
                 translationY = (1f - alphaIn) * -24f
             }
             .fillMaxWidth()
-            .glassPanel(
+            .creamPanel(
                 corner = 16.dp,
-                top = Color(0xFF4A3E16),
-                mid = Color(0xFF332A0D),
-                bottom = Color(0xFF231C08),
-                accent = GT.Gold,
-                accentAlpha = 0.85f,
+                top = Color(0xFFFFFAE6),
+                mid = Color(0xFFFDF3D2),
+                bottom = Color(0xFFF8ECC4),
+                accent = Sunlit.Brass,
+                accentAlpha = 0.95f,
                 oakRim = true,
                 oakWidth = 3.dp,
                 elevation = 10.dp,
@@ -161,13 +160,13 @@ fun AchievementToast(
             .padding(horizontal = 14.dp, vertical = 9.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("★ 업적 달성!", color = GT.GoldLight, fontSize = 12.sp, fontWeight = FontWeight.Black)
+        Text("★ 업적 달성!", color = Sunlit.GoldText, fontSize = 12.sp, fontWeight = FontWeight.Black)
         for (a in list) {
             Text(
                 text = "${a.title} · ${a.rewardText()}",
-                color = GT.Text,
+                color = Sunlit.Ink,
                 fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
             )
         }
     }
@@ -179,23 +178,22 @@ private fun AchievementRow(
     unlocked: Boolean,
     state: com.glassterra.app.meta.AchievementState,
 ) {
-    val shape = RoundedCornerShape(16.dp)
     val accent = when (def.category) {
-        AchievementCategory.PUZZLE -> GT.Accent
-        AchievementCategory.GARDEN -> Color(0xFF9BF29B)
-        AchievementCategory.DAILY -> Color(0xFF8FD0FF)
+        AchievementCategory.PUZZLE -> Sunlit.Emerald
+        AchievementCategory.GARDEN -> Sunlit.Meadow
+        AchievementCategory.DAILY -> Sunlit.DropletDeep
     }
     val cur = def.current(state)
     val frac = if (def.target <= 0) 0f else cur.toFloat() / def.target
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .glassChip(
+            .creamChip(
                 corner = 16.dp,
-                accent = if (unlocked) GT.Gold else accent,
-                top = if (unlocked) Color(0xFF1E5560) else Color(0xFF16424D),
-                bottom = if (unlocked) Color(0xFF0D323C) else Color(0xFF0A2830),
-                accentAlpha = if (unlocked) 0.78f else 0.28f,
+                accent = if (unlocked) Sunlit.Brass else accent.copy(alpha = 0.70f),
+                top = if (unlocked) Color(0xFFFFFAE6) else Sunlit.CardTop,
+                bottom = if (unlocked) Color(0xFFEAF5EB) else Sunlit.CardPale,
+                accentAlpha = if (unlocked) 0.90f else 0.55f,
             )
             .padding(horizontal = 11.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -206,13 +204,23 @@ private fun AchievementRow(
                 .width(34.dp)
                 .height(34.dp)
                 .clip(RoundedCornerShape(50))
-                .background(if (unlocked) GT.Gold.copy(alpha = 0.22f) else accent.copy(alpha = 0.10f))
-                .border(1.dp, if (unlocked) GT.Gold.copy(alpha = 0.8f) else accent.copy(alpha = 0.4f), RoundedCornerShape(50)),
+                .background(
+                    if (unlocked) {
+                        Brush.verticalGradient(listOf(Sunlit.BrassHi, Sunlit.Brass))
+                    } else {
+                        Brush.verticalGradient(listOf(accent.copy(alpha = 0.14f), accent.copy(alpha = 0.08f)))
+                    },
+                )
+                .border(
+                    1.dp,
+                    if (unlocked) Sunlit.BrassDeep.copy(alpha = 0.85f) else accent.copy(alpha = 0.45f),
+                    RoundedCornerShape(50),
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = if (unlocked) "★" else def.category.labelKo.take(1),
-                color = if (unlocked) GT.GoldLight else accent.copy(alpha = 0.85f),
+                color = if (unlocked) Sunlit.Ink else accent,
                 fontSize = if (unlocked) 16.sp else 12.sp,
                 fontWeight = FontWeight.Black,
             )
@@ -222,7 +230,7 @@ private fun AchievementRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = def.title,
-                    color = if (unlocked) GT.Text else GT.Text.copy(alpha = 0.88f),
+                    color = Sunlit.Ink,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -236,33 +244,34 @@ private fun AchievementRow(
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = if (unlocked) "달성" else def.progressText(state),
-                    color = if (unlocked) GT.GoldLight else GT.TextDim,
+                    color = if (unlocked) Sunlit.GoldText else Sunlit.InkSoft,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                 )
             }
-            Text(def.description, color = GT.TextDim, fontSize = 10.sp, lineHeight = 13.sp)
+            Text(def.description, color = Sunlit.InkSoft, fontSize = 10.sp, lineHeight = 13.sp)
             Spacer(Modifier.height(4.dp))
             Box(
                 Modifier
                     .fillMaxWidth()
                     .height(5.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(Color(0xFF0A2228)),
+                    .background(Color(0xFFD8E5DD)),
             ) {
                 Box(
                     Modifier
                         .fillMaxWidth(if (unlocked) 1f else frac.coerceIn(0f, 1f))
                         .height(5.dp)
                         .clip(RoundedCornerShape(50))
-                        .background(if (unlocked) GT.Gold else accent.copy(alpha = 0.8f)),
+                        .background(if (unlocked) Sunlit.Brass else accent.copy(alpha = 0.85f)),
                 )
             }
             Spacer(Modifier.height(3.dp))
             Text(
                 text = "보상 · ${def.rewardText()}",
-                color = if (unlocked) GT.GoldLight.copy(alpha = 0.9f) else GT.TextDim.copy(alpha = 0.8f),
+                color = if (unlocked) Sunlit.GoldText else Sunlit.InkSoft.copy(alpha = 0.85f),
                 fontSize = 9.sp,
+                fontWeight = FontWeight.SemiBold,
             )
         }
     }

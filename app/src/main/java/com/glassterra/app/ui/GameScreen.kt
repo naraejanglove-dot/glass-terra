@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -51,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import com.glassterra.app.audio.Sfx
 import com.glassterra.app.game.FrameClock
 import com.glassterra.app.game.GameSession
+import com.glassterra.app.game.screenShakeOffset
 import com.glassterra.core.Rules
 import com.glassterra.core.TileColor
 import com.glassterra.core.TrayTile
@@ -142,6 +144,8 @@ fun GameScreen(
         }
     }
 
+    val shakePx: (Float) -> Float = { dp -> with(density) { dp.dp.toPx() } }
+
     Box(
         Modifier
             .fillMaxSize()
@@ -150,6 +154,12 @@ fun GameScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                // v12: 화면 미세 흔들림 — 일반 폭발 1~2dp(120ms), 2연쇄 이상 3~5dp 탄성 흔들림(220ms)
+                .graphicsLayer {
+                    val off = screenShakeOffset(session.screenShake, clock.nowMs)
+                    translationX = shakePx(off.dxDp)
+                    translationY = shakePx(off.dyDp)
+                }
                 .padding(horizontal = 12.dp),
         ) {
             Spacer(Modifier.height(6.dp))
@@ -175,6 +185,7 @@ fun GameScreen(
                 GlassIconButton(
                     icon = IconKind.BACK,
                     size = 36.dp,
+                    light = false,
                     onClick = {
                         session.clickSound()
                         onExit()
@@ -187,21 +198,37 @@ fun GameScreen(
                         color = GT.Accent,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.sp,
+                        letterSpacing = if (session.isDaily) 0.8.sp else 1.6.sp,
+                        maxLines = 1,
                     )
+                    // v12: 실기기에서 `일일 도전 · 가...` 로 잘리던 헤더 제목 수정 —
+                    // 제목은 짧은 `일일 도전` 한 줄(절대 `...` 없음)로 두고, 긴 템플릿 부제는 아래 보조 줄(최대 2줄)로 내렸다.
                     Text(
-                        text = if (session.isDaily) "일일 도전 · ${config.subtitle}" else config.title,
+                        text = if (session.isDaily) dailyHeaderTitle() else config.title,
                         color = GT.Text,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
                     )
+                    if (session.isDaily) {
+                        Text(
+                            text = config.subtitle,
+                            color = GT.Text.copy(alpha = 0.82f),
+                            fontSize = DAILY_HEADER_SUBTITLE_FONT_SP.sp,
+                            lineHeight = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = DAILY_HEADER_SUBTITLE_MAX_LINES,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 GlassIconButton(
                     icon = if (bgmOn) IconKind.MUSIC_ON else IconKind.MUSIC_OFF,
                     size = 34.dp,
                     highlighted = bgmOn,
+                    light = false,
                     onClick = {
                         session.clickSound()
                         onToggleBgm()
@@ -212,6 +239,7 @@ fun GameScreen(
                     icon = if (sfxOn) IconKind.SOUND_ON else IconKind.SOUND_OFF,
                     size = 34.dp,
                     highlighted = sfxOn,
+                    light = false,
                     onClick = {
                         session.clickSound()
                         onToggleSfx()
@@ -222,6 +250,7 @@ fun GameScreen(
                     icon = if (hapticsOn) IconKind.VIBE_ON else IconKind.VIBE_OFF,
                     size = 34.dp,
                     highlighted = hapticsOn,
+                    light = false,
                     onClick = {
                         session.clickSound()
                         onToggleHaptics()
@@ -231,6 +260,7 @@ fun GameScreen(
                 GlassIconButton(
                     icon = IconKind.RESTART,
                     size = 34.dp,
+                    light = false,
                     onClick = { session.restart() },
                 )
             }
@@ -245,6 +275,7 @@ fun GameScreen(
                     icon = IconKind.HELP,
                     size = 30.dp,
                     highlighted = true,
+                    light = false,
                     contentDescription = "게임 설명",
                     onClick = {
                         session.clickSound()
@@ -399,6 +430,22 @@ fun GameScreen(
             }
             Spacer(Modifier.height(2.dp))
         }
+
+        // ---- v12: 연쇄 화면 가장자리 햇살/프리즘 글로우 플래시 (2연쇄 이상) ----
+        ComboEdgeFlash(
+            flash = session.flash,
+            clock = clock,
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        // ---- v12: 플로팅 콤보 텍스트 — `2연쇄! ✨` · `3연쇄! 🌈` · `대폭발! xN 💎` ----
+        FloatingComboOverlay(
+            list = session.comboFx,
+            boardGeom = geom(),
+            boardOrigin = boardOrigin,
+            clock = clock,
+            modifier = Modifier.fillMaxSize(),
+        )
 
         // ---- 드래그 고스트 타일 (손가락 위로 띄워서 보여 준다) ----
         if (drag.active) {
@@ -606,7 +653,7 @@ private fun PrismColorPicker(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(GT.Scrim.copy(alpha = 0.72f))
+            .background(Sunlit.Scrim.copy(alpha = 0.62f))
             .pointerInput(Unit) { detectTapGestures { } },
         contentAlignment = Alignment.Center,
     ) {
@@ -614,13 +661,10 @@ private fun PrismColorPicker(
             modifier = Modifier
                 .padding(horizontal = 30.dp)
                 .fillMaxWidth()
-                .glassPanel(
+                .creamPanel(
                     corner = 22.dp,
-                    top = Color(0xFF205A66),
-                    mid = Color(0xFF103A46),
-                    bottom = Color(0xFF08242C),
-                    accent = GT.Accent,
-                    accentAlpha = 0.75f,
+                    accent = Sunlit.Brass,
+                    accentAlpha = 0.90f,
                     oakRim = true,
                     oakWidth = 6.dp,
                     elevation = 18.dp,
@@ -628,11 +672,11 @@ private fun PrismColorPicker(
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("프리즘 타일", color = GT.Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Text("프리즘 타일", color = Sunlit.Emerald, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
             Spacer(Modifier.height(2.dp))
-            Text("어떤 색으로 피어날까요?", color = GT.Text, fontSize = 18.sp, fontWeight = FontWeight.Black)
+            Text("어떤 색으로 피어날까요?", color = Sunlit.Ink, fontSize = 18.sp, fontWeight = FontWeight.Black)
             Spacer(Modifier.height(4.dp))
-            Text("빈 칸에 놓을 색을 골라 주세요.", color = GT.TextDim, fontSize = 11.sp, textAlign = TextAlign.Center)
+            Text("빈 칸에 놓을 색을 골라 주세요.", color = Sunlit.InkSoft, fontSize = 11.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(12.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (c in listOf(TileColor.CORAL, TileColor.MINT)) ColorChoiceTile(c, Modifier.weight(1f)) { onPick(c) }
@@ -649,16 +693,15 @@ private fun PrismColorPicker(
 
 @Composable
 private fun ColorChoiceTile(color: TileColor, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
     val pal = color.palette()
     Column(
         modifier = modifier
-            .glassChip(
+            .creamChip(
                 corner = 16.dp,
                 accent = pal.main,
-                top = Color(0xFF1B4D58),
-                bottom = Color(0xFF092730),
-                accentAlpha = 0.70f,
+                top = Sunlit.CardTop,
+                bottom = Sunlit.CardPale,
+                accentAlpha = 0.85f,
             )
             .clickable { onClick() }
             .padding(vertical = 8.dp),
@@ -675,7 +718,7 @@ private fun ColorChoiceTile(color: TileColor, modifier: Modifier = Modifier, onC
             )
         }
         Spacer(Modifier.height(3.dp))
-        Text(color.labelKo, color = GT.Text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(color.labelKo, color = Sunlit.Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
 

@@ -13,7 +13,8 @@ import com.glassterra.app.ui.GlassTerraTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // 배경이 항상 어두운 청록이므로 시스템 바 아이콘은 항상 밝게(흰색) 고정한다.
+        // v12: 홈 화면은 밝은 햇살 온실 배경, 퍼즐 화면은 어두운 배경이라
+        // 상태줄·내비바 아이콘 모드는 GlassTerraApp 이 playing 상태에 맞춰 전환한다(여기서는 투명 엣지투엣지만 설정).
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
