@@ -5,7 +5,7 @@ import android.media.AudioAttributes
 import android.media.SoundPool
 import com.glassterra.app.R
 
-/** v2.9 합성 사운드 목록(+ Phase 2 특수 타일·온실 소리, Phase 3 부스터 소리). 파일은 `tools/generate_sfx.py` 가 만든 `res/raw` 의 스테레오 ogg 들이다. */
+/** v2.9 합성 사운드 목록(+ Phase 2 특수 타일·온실 소리, Phase 3 부스터 소리, Phase 4 탭 차임·업적·이어하기). 파일은 `tools/generate_sfx.py` 가 만든 `res/raw` 의 스테레오 ogg 들이다. */
 enum class Sfx(val resId: Int) {
     SELECT(R.raw.sfx_select),
     PLACE(R.raw.sfx_place),
@@ -28,6 +28,9 @@ enum class Sfx(val resId: Int) {
     BLOOM(R.raw.sfx_bloom),
     SCISSORS(R.raw.sfx_scissors),
     REFRESH(R.raw.sfx_refresh),
+    CHIME(R.raw.sfx_chime),
+    ACHIEVE(R.raw.sfx_achieve),
+    REVIVE(R.raw.sfx_revive),
 }
 
 /**
@@ -46,6 +49,10 @@ class SfxPlayer(context: Context) {
 
     @Volatile
     var enabled: Boolean = true
+
+    /** 사용자 효과음 볼륨 배율(0f~1f, 설정 시트, Phase 4). 모든 재생 음량에 곱해진다. */
+    @Volatile
+    var volumeScale: Float = 1f
 
     init {
         val attrs = AudioAttributes.Builder()
@@ -80,7 +87,9 @@ class SfxPlayer(context: Context) {
             lastPlayed[sfx] = now
         }
         val id = synchronized(loaded) { loaded[sfx] } ?: return
-        pool.play(id, volume.coerceIn(0f, 1f), volume.coerceIn(0f, 1f), 1, 0, rate.coerceIn(0.5f, 2f))
+        val v = (volume * volumeScale).coerceIn(0f, 1f)
+        if (v <= 0.001f) return
+        pool.play(id, v, v, 1, 0, rate.coerceIn(0.5f, 2f))
     }
 
     fun release() {

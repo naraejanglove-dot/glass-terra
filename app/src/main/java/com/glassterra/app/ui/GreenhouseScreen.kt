@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -53,21 +54,44 @@ import com.glassterra.app.meta.PlantDef
 import com.glassterra.app.meta.PlantRarity
 import kotlin.math.sin
 
-/** 온실 id → 배경 이미지 리소스(햇살 온실 · 달빛 온실). */
+/** 온실 id → 배경 이미지 리소스(햇살 · 달빛 · 겨울 온실). */
 private fun greenhouseBgRes(id: String): Int = when (id) {
     Garden.GREENHOUSE_MOONLIT -> R.drawable.moon_greenhouse_bg
+    Garden.GREENHOUSE_WINTER -> R.drawable.winter_greenhouse_bg
     else -> R.drawable.greenhouse_bg
 }
 
+/** 온실별 포인트 색(테두리·강조). */
+private fun greenhouseAccent(id: String): Color = when (id) {
+    Garden.GREENHOUSE_MOONLIT -> Color(0xFF9BC8FF)
+    Garden.GREENHOUSE_WINTER -> Color(0xFFBFEAFF)
+    else -> GT.Gold
+}
+
+/** 온실별 밝은 포인트 색(제목·강조 글자). */
+private fun greenhouseSoft(id: String): Color = when (id) {
+    Garden.GREENHOUSE_MOONLIT -> Color(0xFFBEE3FF)
+    Garden.GREENHOUSE_WINTER -> Color(0xFFE2F6FF)
+    else -> GT.GoldLight
+}
+
+/** 온실별 패널 그라디언트 첫 색. */
+private fun greenhousePanelTop(id: String): Color = when (id) {
+    Garden.GREENHOUSE_MOONLIT -> Color(0xFF122A45)
+    Garden.GREENHOUSE_WINTER -> Color(0xFF16344A)
+    else -> Color(0xFF123E47)
+}
+
 /**
- * 온실 화면 — v2.3 식물 수집·성장·온실 복원 + Phase 3 두 번째 온실(달빛 온실).
+ * 온실 화면 — v2.3 식물 수집·성장·온실 복원 + Phase 3 달빛 온실 + Phase 4 겨울 온실·탭 인터랙션.
  *
- * - 상단에서 햇살 온실 / 달빛 온실을 오간다. 달빛 온실은 햇살 온실 복원 4단계(완전 복원)를 마치면 열린다.
- * - AI 로 그린 유리 온실 배경 위에 그 온실의 식물 3종을 Canvas 로 그린다(햇살 3종 + 달빛 3종 = 총 6종).
+ * - 상단에서 햇살 온실 / 달빛 온실 / 겨울 온실을 오간다. 달빛은 햇살 복원 4단계, 겨울은 달빛 복원 4단계에 열린다.
+ * - AI 로 그린 유리 온실 배경 위에 그 온실의 식물 3종을 Canvas 로 그린다(햇살·달빛·겨울 3종씩 = 총 9종).
  * - 물방울로 식물에 물을 주면 씨앗→새싹→봉오리→개화 4단계로 자란다(즉시 성장, 대기 없음).
  * - 잠긴 식물은 스테이지 첫 클리어로 얻는 씨앗으로 깨운다.
  * - 스테이지 클리어로 쌓은 복원 포인트(8점마다 1단계)로 각 온실이 4단계까지 복원된다.
- *   스테이지 1~15는 햇살 온실, 16~20은 달빛 온실 복원 포인트가 쌓인다.
+ *   스테이지 1~15는 햇살 온실, 16~20은 달빛 온실, 21~30은 겨울 온실 복원 포인트가 쌓인다.
+ * - Phase 4: 식물을 탭하면 반짝임 입자 + 유리 차임 + 도감 한줄 코멘트가 나온다.
  */
 @Composable
 fun GreenhouseScreen(
@@ -81,11 +105,14 @@ fun GreenhouseScreen(
     onToggleBgm: () -> Unit,
     onToggleSfx: () -> Unit,
     onToggleHaptics: () -> Unit,
+    onOpenSettings: (() -> Unit)? = null,
 ) {
     val version = store.version
     val droplets = remember(version) { store.droplets() }
     val seeds = remember(version) { store.seeds() }
-    val sunlitStep = remember(version) { store.restoreStepOf(Garden.GREENHOUSE_SUNLIT) }
+    val ghSteps = remember(version) {
+        Garden.GREENHOUSES.associate { it.id to store.restoreStepOf(it.id) }
+    }
     val greenhouseUnlocked = remember(version) {
         Garden.GREENHOUSES.associate { it.id to store.isGreenhouseUnlocked(it.id) }
     }
@@ -96,8 +123,13 @@ fun GreenhouseScreen(
     val gh: GreenhouseDef = Garden.greenhouse(selectedGhId)
     val ghUnlocked = greenhouseUnlocked[gh.id] == true
     val ghPlants = remember(gh.id) { Garden.plantsFor(gh.id) }
-    val restoreStep = remember(version, gh.id) { store.restoreStepOf(gh.id) }
+    val restoreStep = ghSteps[gh.id] ?: 0
     val isMoonlit = gh.id == Garden.GREENHOUSE_MOONLIT
+    val isWinter = gh.id == Garden.GREENHOUSE_WINTER
+    val ghAccent = greenhouseAccent(gh.id)
+    val ghSoft = greenhouseSoft(gh.id)
+    val prereq = remember(gh.id) { Garden.prerequisiteOf(gh.id) }
+    val prereqStep = prereq?.let { ghSteps[it.id] } ?: 0
 
     var selectedPlantId by remember(gh.id) { mutableStateOf(ghPlants.first().id) }
     // 온실을 바꾸면 그 온실의 첫 식물을 선택한다.
@@ -109,6 +141,22 @@ fun GreenhouseScreen(
     var bloomPlant by remember { mutableStateOf<String?>(null) }
     var bloomStart by remember { mutableLongStateOf(0L) }
     var restoreFlash by remember { mutableIntStateOf(0) }
+
+    // Phase 4: 식물 탭 인터랙션 — 반짝임 입자 + 유리 차임 + 도감 한줄 코멘트
+    var tapPlantId by remember { mutableStateOf<String?>(null) }
+    var tapStartMs by remember { mutableLongStateOf(0L) }
+    var tapCount by remember { mutableIntStateOf(0) }
+    var tapText by remember { mutableStateOf("") }
+
+    fun tapPlant(def: PlantDef) {
+        selectedPlantId = def.id
+        tapPlantId = def.id
+        tapStartMs = clock.nowMs
+        tapCount += 1
+        tapText = Garden.tapComment(def, tapCount - 1)
+        sfx.play(Sfx.CHIME, volume = 0.82f, rate = 1.0f + 0.035f * (tapCount % 4))
+        haptics.place()
+    }
 
     val selected = Garden.plant(selectedId)
     val selectedStage = stages[selectedId] ?: 0
@@ -130,6 +178,7 @@ fun GreenhouseScreen(
                 bgmOn = bgmOn, sfxOn = sfxOn, hapticsOn = hapticsOn,
                 onToggleBgm = onToggleBgm, onToggleSfx = onToggleSfx, onToggleHaptics = onToggleHaptics,
                 onClickSound = { sfx.play(Sfx.SELECT, volume = 0.7f) },
+                onOpenSettings = onOpenSettings,
             )
         }
         Spacer(Modifier.height(6.dp))
@@ -140,7 +189,7 @@ fun GreenhouseScreen(
             Spacer(Modifier.weight(1f))
             Text(
                 text = if (ghUnlocked) Garden.restoreStepName(gh.id, restoreStep) else "잠긴 온실",
-                color = GT.Accent,
+                color = ghSoft,
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -165,8 +214,11 @@ fun GreenhouseScreen(
                         .background(
                             if (sel) {
                                 Brush.horizontalGradient(
-                                    if (def.id == Garden.GREENHOUSE_MOONLIT) listOf(Color(0xFF233B63), Color(0xFF13233F))
-                                    else listOf(Color(0xFF1A4B4E), Color(0xFF0D3034)),
+                                    when (def.id) {
+                                        Garden.GREENHOUSE_MOONLIT -> listOf(Color(0xFF233B63), Color(0xFF13233F))
+                                        Garden.GREENHOUSE_WINTER -> listOf(Color(0xFF234B63), Color(0xFF102C40))
+                                        else -> listOf(Color(0xFF1A4B4E), Color(0xFF0D3034))
+                                    },
                                 )
                             } else {
                                 Brush.horizontalGradient(listOf(Color(0xFF0B2A31), Color(0xFF082128)))
@@ -175,8 +227,7 @@ fun GreenhouseScreen(
                         .border(
                             width = if (sel) 1.5.dp else 1.dp,
                             color = when {
-                                sel && def.id == Garden.GREENHOUSE_MOONLIT -> Color(0xFF9BC8FF).copy(alpha = 0.85f)
-                                sel -> GT.GoldLight.copy(alpha = 0.85f)
+                                sel -> greenhouseSoft(def.id).copy(alpha = 0.85f)
                                 else -> GT.Line.copy(alpha = 0.25f)
                             },
                             shape = shape,
@@ -195,15 +246,15 @@ fun GreenhouseScreen(
                     Text(
                         text = def.name,
                         color = if (open) GT.Text else GT.TextDim.copy(alpha = 0.75f),
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                     )
-                    Spacer(Modifier.width(5.dp))
+                    Spacer(Modifier.width(4.dp))
                     Text(
                         text = if (open) "열림" else "잠김",
-                        color = if (open) (if (def.id == Garden.GREENHOUSE_MOONLIT) Color(0xFF9BC8FF) else GT.Accent) else GT.Warning.copy(alpha = 0.85f),
-                        fontSize = 9.5.sp,
+                        color = if (open) greenhouseSoft(def.id) else GT.Warning.copy(alpha = 0.85f),
+                        fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                     )
@@ -220,7 +271,7 @@ fun GreenhouseScreen(
                 .clip(RoundedCornerShape(22.dp))
                 .border(
                     1.5.dp,
-                    (if (isMoonlit) Color(0xFF9BC8FF) else GT.Accent).copy(alpha = 0.35f),
+                    ghAccent.copy(alpha = 0.35f),
                     RoundedCornerShape(22.dp),
                 ),
         ) {
@@ -236,15 +287,20 @@ fun GreenhouseScreen(
                 Modifier
                     .fillMaxSize()
                     .background(
-                        if (isMoonlit) {
-                            Brush.verticalGradient(
+                        when {
+                            isWinter -> Brush.verticalGradient(
+                                0f to Color(0xAA0E2438),
+                                0.28f to Color.Transparent,
+                                0.62f to Color.Transparent,
+                                1f to Color(0xCC0A1C2E),
+                            )
+                            isMoonlit -> Brush.verticalGradient(
                                 0f to Color(0xAA0A1530),
                                 0.28f to Color.Transparent,
                                 0.62f to Color.Transparent,
                                 1f to Color(0xCC071226),
                             )
-                        } else {
-                            Brush.verticalGradient(
+                            else -> Brush.verticalGradient(
                                 0f to Color(0x66041418),
                                 0.28f to Color.Transparent,
                                 0.62f to Color.Transparent,
@@ -267,10 +323,10 @@ fun GreenhouseScreen(
                         val px = (bx + drift + size.width) % size.width
                         val py = (by + sin(t * 0.35f + i * 0.8f) * 10f).coerceIn(0f, size.height)
                         val warm = i % 3 == 0
-                        val col = if (isMoonlit) {
-                            if (warm) Color(0xFFE6F0FF) else Color(0xFF9BD8FF)
-                        } else {
-                            if (warm) Color(0xFFFFF0B8) else Color(0xFFC9FFF6)
+                        val col = when {
+                            isWinter -> if (warm) Color(0xFFF2FBFF) else Color(0xFFA6DCFF)
+                            isMoonlit -> if (warm) Color(0xFFE6F0FF) else Color(0xFF9BD8FF)
+                            else -> if (warm) Color(0xFFFFF0B8) else Color(0xFFC9FFF6)
                         }
                         drawCircle(
                             color = col.copy(alpha = 0.12f + 0.34f * tw),
@@ -280,7 +336,11 @@ fun GreenhouseScreen(
                     }
                     // 복원 단계가 오르면 빛무리가 조금씩 강해진다
                     val glow = 0.10f + 0.06f * restoreStep
-                    val glowCol = if (isMoonlit) Color(0xFFB8D8FF) else Color(0xFFFFE9A8)
+                    val glowCol = when {
+                        isWinter -> Color(0xFFD6F2FF)
+                        isMoonlit -> Color(0xFFB8D8FF)
+                        else -> Color(0xFFFFE9A8)
+                    }
                     drawRect(
                         brush = Brush.radialGradient(
                             colors = listOf(glowCol.copy(alpha = glow), Color.Transparent),
@@ -292,7 +352,11 @@ fun GreenhouseScreen(
                     if (restoreStep >= 3) {
                         val fx = size.width * 0.82f
                         val fy = size.height * 0.78f
-                        val dropCol = if (isMoonlit) Color(0xFFD8E6FF) else Color(0xFFBFEFFF)
+                        val dropCol = when {
+                            isWinter -> Color(0xFFE6FAFF)
+                            isMoonlit -> Color(0xFFD8E6FF)
+                            else -> Color(0xFFBFEFFF)
+                        }
                         for (k in 0 until 7) {
                             val ph = ((t * 0.9f + k * 0.13f) % 1f)
                             val px = fx + sin(k * 1.1f) * 20f * ph * density
@@ -314,7 +378,7 @@ fun GreenhouseScreen(
             ) {
                 Text(
                     text = "${gh.name} 복원 $restoreStep / ${Garden.RESTORE_MAX_STEPS}",
-                    color = if (isMoonlit) Color(0xFFBEE3FF) else GT.GoldLight,
+                    color = ghSoft,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -327,11 +391,11 @@ fun GreenhouseScreen(
                                 .height(5.dp)
                                 .clip(RoundedCornerShape(50))
                                 .background(
-                                    if (k < restoreStep) (if (isMoonlit) Color(0xFF9BC8FF) else GT.Gold) else Color(0xFF123A44),
+                                    if (k < restoreStep) ghAccent else Color(0xFF123A44),
                                 )
                                 .border(
                                     1.dp,
-                                    (if (isMoonlit) Color(0xFF9BC8FF) else GT.Gold).copy(alpha = if (k < restoreStep) 0.8f else 0.25f),
+                                    ghAccent.copy(alpha = if (k < restoreStep) 0.8f else 0.25f),
                                     RoundedCornerShape(50),
                                 ),
                         )
@@ -349,42 +413,45 @@ fun GreenhouseScreen(
 
             if (!ghUnlocked) {
                 // ---- 잠긴 온실 안내 ----
+                val preGh = prereq
                 Column(
                     modifier = Modifier
                         .align(Alignment.Center)
                         .padding(horizontal = 24.dp)
                         .clip(RoundedCornerShape(20.dp))
                         .background(Color(0xE60A1A2C))
-                        .border(1.5.dp, Color(0xFF9BC8FF).copy(alpha = 0.5f), RoundedCornerShape(20.dp))
+                        .border(1.5.dp, ghSoft.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text("달빛 온실은 아직 잠겨 있어요", color = Color(0xFFD6E8FF), fontSize = 16.sp, fontWeight = FontWeight.Black)
+                    Text("${gh.name}은 아직 잠겨 있어요", color = ghSoft, fontSize = 16.sp, fontWeight = FontWeight.Black)
                     Spacer(Modifier.height(4.dp))
                     Text(gh.unlockHint, color = GT.TextDim, fontSize = 11.sp, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "햇살 온실 복원 $sunlitStep / ${Garden.RESTORE_MAX_STEPS}",
-                        color = Color(0xFF9BC8FF),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        for (k in 0 until Garden.RESTORE_MAX_STEPS) {
-                            Box(
-                                Modifier
-                                    .width(34.dp)
-                                    .height(6.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .background(if (k < sunlitStep) Color(0xFF9BC8FF) else Color(0xFF123A44))
-                                    .border(1.dp, Color(0xFF9BC8FF).copy(alpha = if (k < sunlitStep) 0.8f else 0.25f), RoundedCornerShape(50)),
-                            )
+                    if (preGh != null) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "${preGh.name} 복원 $prereqStep / ${Garden.RESTORE_MAX_STEPS}",
+                            color = ghSoft,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            for (k in 0 until Garden.RESTORE_MAX_STEPS) {
+                                Box(
+                                    Modifier
+                                        .width(34.dp)
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (k < prereqStep) ghSoft else Color(0xFF123A44))
+                                        .border(1.dp, ghSoft.copy(alpha = if (k < prereqStep) 0.8f else 0.25f), RoundedCornerShape(50)),
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "달빛 온실에는 " + ghPlants.joinToString(" · ") { it.name } + "이(가) 기다리고 있어요.",
+                        text = "${gh.name}에는 " + ghPlants.joinToString(" · ") { it.name } + "이(가) 기다리고 있어요.",
                         color = GT.TextDim.copy(alpha = 0.85f),
                         fontSize = 10.sp,
                         textAlign = TextAlign.Center,
@@ -414,10 +481,7 @@ fun GreenhouseScreen(
                                     if (isSel) GT.GoldLight.copy(alpha = 0.85f) else Color.Transparent,
                                     RoundedCornerShape(16.dp),
                                 )
-                                .clickable {
-                                    selectedPlantId = def.id
-                                    sfx.play(Sfx.SELECT, volume = 0.65f)
-                                }
+                                .clickable { tapPlant(def) }
                                 .padding(vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
@@ -442,6 +506,66 @@ fun GreenhouseScreen(
                     }
                 }
             }
+
+            // Phase 4: 식물 탭 반짝임 입자 + 도감 한줄 코멘트
+            val tappedId = tapPlantId
+            if (tappedId != null && ghUnlocked) {
+                val elapsed = clock.nowMs - tapStartMs
+                if (elapsed in 0L..2600L) {
+                    val tappedIndex = ghPlants.indexOfFirst { it.id == tappedId }.coerceAtLeast(0)
+                    val tappedPlant = Garden.plant(tappedId)
+                    if (elapsed < 1500L) {
+                        Canvas(Modifier.fillMaxSize()) {
+                            val p = (elapsed / 1500f).coerceIn(0f, 1f)
+                            val cx0 = size.width * (tappedIndex + 0.5f) / ghPlants.size
+                            val cy0 = size.height * 0.62f
+                            for (i in 0 until 16) {
+                                val ang = i * 2.399963f + 0.4f
+                                val dist = size.width * (0.06f + 0.34f * p) * (0.6f + 0.4f * ((i % 5) / 4f))
+                                val px = cx0 + kotlin.math.cos(ang) * dist
+                                val py = cy0 + kotlin.math.sin(ang) * dist * 0.9f - 46f * p * density
+                                val fade = (1f - p).coerceIn(0f, 1f)
+                                val tw = 0.6f + 0.4f * sin(elapsed / 90f + i * 1.3f)
+                                val col = if (isWinter) Color(0xFFEAF9FF) else ghSoft
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(col.copy(alpha = 0.55f * fade * tw), Color.Transparent),
+                                        center = Offset(px, py),
+                                        radius = 16f * density,
+                                    ),
+                                    radius = 16f * density,
+                                    center = Offset(px, py),
+                                )
+                                drawPath(
+                                    starPath(
+                                        Offset(px, py),
+                                        (8f + 4f * (i % 3)) * density * (0.7f + 0.5f * tw),
+                                        2.4f * density,
+                                        points = 4,
+                                        rotationDeg = elapsed * 0.08f * (if (i % 2 == 0) 1f else -1f),
+                                    ),
+                                    Color.White.copy(alpha = fade * 0.95f),
+                                )
+                            }
+                        }
+                    }
+                    val fadeOut = if (elapsed > 2100L) ((2600L - elapsed) / 500f).coerceIn(0f, 1f) else 1f
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 78.dp, start = 12.dp, end = 12.dp)
+                            .graphicsLayer { alpha = fadeOut }
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xE60A1C2A))
+                            .border(1.dp, ghAccent.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text("\u2728 ${tappedPlant.name}", color = ghSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(tapText, color = GT.Text, fontSize = 11.sp, textAlign = TextAlign.Center)
+                    }
+                }
+            }
         }
 
         Spacer(Modifier.height(8.dp))
@@ -453,13 +577,23 @@ fun GreenhouseScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(20.dp))
                     .background(Brush.verticalGradient(listOf(Color(0xF2122A45), Color(0xF2081A2E))))
-                    .border(1.dp, Color(0xFF9BC8FF).copy(alpha = 0.30f), RoundedCornerShape(20.dp))
+                    .border(1.dp, ghAccent.copy(alpha = 0.30f), RoundedCornerShape(20.dp))
                     .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
-                Text("달빛 온실 열기", color = Color(0xFFBEE3FF), fontSize = 14.sp, fontWeight = FontWeight.Black)
+                Text(
+                    text = if (gh.id == Garden.GREENHOUSE_WINTER) "겨울 온실 열기" else "달빛 온실 열기",
+                    color = ghSoft,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Black,
+                )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "햇살 온실 복원을 4단계까지 마치면 달빛 온실이 열리고, 그 안에서 새로운 식물 3종을 키울 수 있어요. 스테이지 16~20 클리어로 달빛 온실을 복원하세요.",
+                    text = when (gh.id) {
+                        Garden.GREENHOUSE_WINTER ->
+                            "달빛 온실 복원을 4단계까지 마치면 겨울 온실이 열리고, 그 안에서 새로운 식물 3종을 키울 수 있어요. 스테이지 21~30 클리어로 겨울 온실을 복원하세요."
+                        else ->
+                            "햇살 온실 복원을 4단계까지 마치면 달빛 온실이 열리고, 그 안에서 새로운 식물 3종을 키울 수 있어요. 스테이지 16~20 클리어로 달빛 온실을 복원하세요."
+                    },
                     color = GT.Text.copy(alpha = 0.9f),
                     fontSize = 11.5.sp,
                     lineHeight = 16.sp,
@@ -476,7 +610,7 @@ fun GreenhouseScreen(
                             Modifier
                                 .size(8.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF9BC8FF).copy(alpha = 0.7f)),
+                                .background(ghAccent.copy(alpha = 0.7f)),
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(def.name, color = GT.Text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -500,10 +634,7 @@ fun GreenhouseScreen(
                             .clip(shape)
                             .background(if (isSel) Color(0xFF16434E) else Color(0xFF0B2A31))
                             .border(1.dp, if (isSel) GT.Gold.copy(alpha = 0.8f) else GT.Line.copy(alpha = 0.25f), shape)
-                            .clickable {
-                                selectedPlantId = def.id
-                                sfx.play(Sfx.SELECT, volume = 0.65f)
-                            }
+                            .clickable { tapPlant(def) }
                             .padding(horizontal = 6.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -535,7 +666,7 @@ fun GreenhouseScreen(
                     .fillMaxWidth()
                     .weight(0.9f)
                     .clip(RoundedCornerShape(20.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0xF2123E47), Color(0xF2082229))))
+                    .background(Brush.verticalGradient(listOf(greenhousePanelTop(gh.id), Color(0xF2082229))))
                     .border(1.dp, GT.Line.copy(alpha = 0.30f), RoundedCornerShape(20.dp))
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -545,7 +676,7 @@ fun GreenhouseScreen(
                         modifier = Modifier
                             .size(86.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(if (isMoonlit) Color(0xFF14233F) else Color(0xFF0A2A32)),
+                            .background(if (isWinter) Color(0xFF16344A) else if (isMoonlit) Color(0xFF14233F) else Color(0xFF0A2A32)),
                         contentAlignment = Alignment.Center,
                     ) {
                         PlantCanvas(
@@ -601,7 +732,7 @@ fun GreenhouseScreen(
                         val canUnlock = seeds >= Garden.UNLOCK_SEED_COST
                         GlassButton(
                             text = "씨앗 ${Garden.UNLOCK_SEED_COST}개로 깨우기",
-                            sub = if (canUnlock) "마일스톤 스테이지(5·10·15·20)와 일일 도전 연속 보상으로 씨앗을 얻어요"
+                            sub = if (canUnlock) "마일스톤 스테이지(5·10·15·20·30)와 일일 도전 연속 보상으로 씨앗을 얻어요"
                             else "씨앗이 부족해요 · 현재 씨앗 ${seeds}개",
                             height = 56.dp,
                             onClick = {

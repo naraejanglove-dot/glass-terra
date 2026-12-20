@@ -87,7 +87,7 @@ fun ResultOverlay(
         ) {
             when (result) {
                 is StageResult.Cleared -> ClearContent(result, el, shownAt, session, onNext, onRetry, onExit)
-                is StageResult.Failed -> FailContent(result, onRetry, onExit)
+                is StageResult.Failed -> FailContent(result, session, onRetry, onExit)
             }
         }
     }
@@ -229,7 +229,11 @@ private fun ClearContent(
         }
     }
     if (r.restoredStep >= 1) {
-        val ghName = if (data.stage >= 16) "달빛 온실" else "햇살 온실"
+        val ghName = when {
+            data.stage >= 21 -> "겨울 온실"
+            data.stage >= 16 -> "달빛 온실"
+            else -> "햇살 온실"
+        }
         Spacer(Modifier.height(4.dp))
         Text(
             text = "$ghName 복원 ${r.restoredStep}단계 달성! 보너스 물방울 +${com.glassterra.app.meta.Garden.RESTORE_REWARD_DROPLETS}",
@@ -238,6 +242,10 @@ private fun ClearContent(
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
         )
+    }
+    if (r.newAchievements.isNotEmpty()) {
+        Spacer(Modifier.height(6.dp))
+        AchievementUnlockCard(r.newAchievements)
     }
     if (!isDaily && data.stage == 10) {
         Spacer(Modifier.height(4.dp))
@@ -257,10 +265,19 @@ private fun ClearContent(
             textAlign = TextAlign.Center,
         )
     }
+    if (!isDaily && data.stage == 20) {
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "챕터 3을 완주했어요. 달빛 온실 복원을 모두 마치면 겨울 온실과 새 식물이 열립니다.",
+            color = GT.Accent,
+            fontSize = 11.sp,
+            textAlign = TextAlign.Center,
+        )
+    }
     if (!isDaily && data.stage == stageTotal) {
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "모든 스테이지를 완주했어요! 달빛 온실에서 새로운 식물을 키워 도감을 완성해 보세요.",
+            text = "모든 스테이지를 완주했어요! 겨울 온실에서 새로운 식물을 키워 도감을 완성해 보세요.",
             color = GT.Accent,
             fontSize = 11.sp,
             textAlign = TextAlign.Center,
@@ -294,6 +311,7 @@ private fun ClearContent(
 @Composable
 private fun FailContent(
     r: StageResult.Failed,
+    session: GameSession,
     onRetry: () -> Unit,
     onExit: () -> Unit,
 ) {
@@ -366,7 +384,65 @@ private fun FailContent(
     Spacer(Modifier.height(14.dp))
     GlassButton(text = "즉시 재도전", onClick = onRetry)
     Spacer(Modifier.height(8.dp))
+    // Phase 4: 실패 이어하기 — 물방울을 내고 이동 +3회(판당 1회, 이동 소진 실패에서만)
+    if (r.newAchievements.isNotEmpty()) {
+        AchievementUnlockCard(r.newAchievements)
+        Spacer(Modifier.height(8.dp))
+    }
+    val canRevive = session.canRevive()
+    val alreadyRevived = session.reviveAlreadyUsed()
+    if (canRevive) {
+        GlassButton(
+            text = "물방울 ${com.glassterra.core.Rules.REVIVE_DROPLETS}개로 이어하기",
+            sub = "이동 +${com.glassterra.core.Rules.REVIVE_MOVES}회 · 판당 1회 · 남은 물방울 ${session.store.droplets()}개",
+            primary = false,
+            onClick = { session.reviveWithDroplets() },
+        )
+        Spacer(Modifier.height(8.dp))
+    } else if (data.reason == com.glassterra.core.FailReason.MOVES_EXHAUSTED && !alreadyRevived) {
+        Text(
+            text = "이어하기에는 물방울 ${com.glassterra.core.Rules.REVIVE_DROPLETS}개가 필요해요 · 현재 ${session.store.droplets()}개",
+            color = GT.TextDim,
+            fontSize = 10.sp,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(8.dp))
+    } else if (alreadyRevived) {
+        Text(
+            text = "이어하기는 판당 1회만 쓸 수 있어요",
+            color = GT.TextDim,
+            fontSize = 10.sp,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(8.dp))
+    }
     GlassButton(text = "스테이지 목록", primary = false, height = 44.dp, onClick = onExit)
+}
+
+/** 결과 팝업에 보여 주는 "새로 달성한 업적" 카드(Phase 4). */
+@Composable
+private fun AchievementUnlockCard(list: List<com.glassterra.app.meta.AchievementDef>) {
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Color(0xFF2A230A))
+            .border(1.dp, GT.Gold.copy(alpha = 0.65f), shape)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("★ 업적 달성!", color = GT.GoldLight, fontSize = 11.sp, fontWeight = FontWeight.Black)
+        for (a in list) {
+            Text(
+                text = "${a.title} · ${a.rewardText()}",
+                color = GT.Text,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
 }
 
 @Composable

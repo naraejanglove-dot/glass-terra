@@ -9,17 +9,19 @@ import org.junit.Test
 class StageCatalogTest {
 
     @Test
-    fun `stages json 은 스테이지 1~20 을 순서대로 담는다`() {
+    fun `stages json 은 스테이지 1~30 을 순서대로 담는다`() {
         val stages = StageCatalog.loadDefault()
         assertEquals(StageCatalog.STAGE_COUNT, stages.size)
-        assertEquals(20, stages.size)
-        assertEquals((1..20).toList(), stages.map { it.stage })
+        assertEquals(30, stages.size)
+        assertEquals((1..30).toList(), stages.map { it.stage })
         assertEquals(
             listOf(
                 "첫 번째 정원", "같은 색의 힘", "세 가지 선택", "공간을 생각하자", "첫 번째 연쇄",
                 "새로운 목표", "선택과 판단", "연쇄를 노려라", "정원의 시험", "첫 번째 온실의 시작",
                 "프리즘의 빛", "햇살의 꽃", "봉인된 유리", "온실의 시험", "햇살 온실 완성",
                 "가위의 등장", "새로고침의 바람", "봉인의 정원", "수정의 연쇄", "달빛 온실의 문",
+                "서리의 첫걸음", "고드름 꽃", "눈보라의 가위", "얼음 정원의 바람", "서리꽃의 시험",
+                "설원의 가지치기", "눈결정 프리즘", "겨울 정원의 연쇄", "얼어붙은 미로", "겨울 온실 완성",
             ),
             stages.map { it.title },
         )
@@ -71,6 +73,55 @@ class StageCatalogTest {
         assertTrue(s20.goals.any { it.type == GoalType.SEAL_BREAKS })
         assertTrue(s20.goals.any { it.type == GoalType.MAX_CHAIN && it.target == 3 })
         assertTrue(s20.goals.any { it.type == GoalType.CHAIN_BURSTS })
+
+        // 21~30 Phase 4(겨울 온실) 스테이지: 프리즘·태양꽃·봉인·가위·새로고침이 단계적으로 조합된다.
+        val s21 = byStage.getValue(21)
+        assertTrue(s21.hasPrism && s21.sealed.size == 2)
+        assertTrue(s21.initialTray!!.any { it.isPrism })
+        assertTrue(s21.goals.any { it.type == GoalType.SEAL_BREAKS })
+        val s22 = byStage.getValue(22)
+        assertTrue(s22.sunflowerEnabled && s22.sunflowerStart == 1)
+        assertTrue(s22.goals.any { it.type == GoalType.CHAIN_BURSTS })
+        val s23 = byStage.getValue(23)
+        assertEquals(1, s23.scissorStart)
+        assertEquals(1, s23.scissorReward)
+        assertTrue(s23.initialTiles.size >= 20) // 빽빽한 보드
+        val s24 = byStage.getValue(24)
+        assertEquals(1, s24.refreshStart)
+        assertEquals(1, s24.refreshReward)
+        assertTrue(s24.hasPrism && s24.sunflowerEnabled)
+        val s25 = byStage.getValue(25)
+        assertTrue(s25.hasPrism && s25.sunflowerEnabled && s25.sealed.size == 2)
+        assertTrue(s25.scissorStart >= 1 && s25.refreshStart >= 1)
+        assertTrue(s25.goals.any { it.type == GoalType.MAX_CHAIN && it.target == 3 })
+        val s26 = byStage.getValue(26)
+        assertTrue(s26.hasPrism && s26.sealed.size == 2)
+        assertEquals(1, s26.scissorStart)
+        assertEquals(1, s26.refreshStart)
+        val s27 = byStage.getValue(27)
+        assertTrue(s27.hasPrism && s27.sunflowerEnabled)
+        val colorGoal27 = s27.goals.first { it.type == GoalType.COLOR_EXPLOSIONS }
+        assertEquals(TileColor.GOLD, colorGoal27.color)
+        val s28 = byStage.getValue(28)
+        assertTrue(s28.sealed.size == 2 && s28.sunflowerEnabled && s28.hasPrism)
+        assertTrue(s28.goals.any { it.type == GoalType.MAX_CHAIN && it.target == 3 })
+        assertTrue(s28.goals.any { it.type == GoalType.SEAL_BREAKS })
+        val s29 = byStage.getValue(29)
+        assertEquals(1, s29.scissorStart)
+        assertEquals(1, s29.refreshStart)
+        assertTrue(s29.sealed.size == 2 && s29.hasPrism)
+        assertTrue(s29.initialTiles.size >= 20)
+        val s30 = byStage.getValue(30)
+        assertTrue(s30.hasPrism && s30.sunflowerEnabled && s30.sealed.size == 2)
+        assertEquals(1, s30.scissorStart)
+        assertEquals(1, s30.refreshStart)
+        assertEquals(1, s30.scissorReward)
+        assertEquals(1, s30.refreshReward)
+        assertEquals(1, s30.seedFirstClear)
+        assertEquals(
+            setOf(GoalType.TOTAL_EXPLOSIONS, GoalType.MAX_CHAIN, GoalType.CHAIN_BURSTS, GoalType.SEAL_BREAKS),
+            s30.goals.map { it.type }.toSet(),
+        )
     }
 
     @Test
@@ -117,12 +168,13 @@ class StageCatalogTest {
             setOf(GoalType.COLOR_EXPLOSIONS, GoalType.MAX_CHAIN, GoalType.TOTAL_EXPLOSIONS),
             stages.getValue(10).goals.map { it.type }.toSet(),
         )
-        // 마일스톤(5·10·15·20)만 최초 클리어 씨앗 1개
+        // 마일스톤(5·10·15·20·30)만 최초 클리어 씨앗 1개
         assertEquals(1, stages.getValue(5).seedFirstClear)
         assertEquals(1, stages.getValue(10).seedFirstClear)
         assertEquals(1, stages.getValue(15).seedFirstClear)
         assertEquals(1, stages.getValue(20).seedFirstClear)
-        for (i in 1..20) if (i != 5 && i != 10 && i != 15 && i != 20) assertEquals(0, stages.getValue(i).seedFirstClear)
+        assertEquals(1, stages.getValue(30).seedFirstClear)
+        for (i in 1..30) if (i != 5 && i != 10 && i != 15 && i != 20 && i != 30) assertEquals(0, stages.getValue(i).seedFirstClear)
     }
 
     @Test

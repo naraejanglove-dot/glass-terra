@@ -56,6 +56,8 @@ fun StageSelectScreen(
     onToggleBgm: () -> Unit,
     onToggleSfx: () -> Unit,
     onToggleHaptics: () -> Unit,
+    onOpenSettings: (() -> Unit)? = null,
+    onOpenAchievements: () -> Unit = {},
     onStartStage: (Int) -> Unit,
     onStartDaily: (String) -> Unit = {},
 ) {
@@ -95,9 +97,9 @@ fun StageSelectScreen(
                 Text(
                     text = "GLASS TERRA",
                     color = GT.Text,
-                    fontSize = 25.sp,
+                    fontSize = 23.sp,
                     fontWeight = FontWeight.Black,
-                    letterSpacing = 3.sp,
+                    letterSpacing = 2.sp,
                 )
                 Text(
                     text = "빛과 생명을 모으는 유리 온실 퍼즐",
@@ -105,10 +107,21 @@ fun StageSelectScreen(
                     fontSize = 11.sp,
                 )
             }
+            GlassIconButton(
+                icon = IconKind.TROPHY,
+                size = 32.dp,
+                highlighted = true,
+                onClick = {
+                    sfx.play(Sfx.SELECT, volume = 0.7f)
+                    onOpenAchievements()
+                },
+            )
+            Spacer(Modifier.width(5.dp))
             SoundToggles(
                 bgmOn = bgmOn, sfxOn = sfxOn, hapticsOn = hapticsOn,
                 onToggleBgm = onToggleBgm, onToggleSfx = onToggleSfx, onToggleHaptics = onToggleHaptics,
                 onClickSound = { sfx.play(Sfx.SELECT, volume = 0.7f) },
+                onOpenSettings = null,
             )
         }
         Spacer(Modifier.height(6.dp))
@@ -214,10 +227,22 @@ fun StageSelectScreen(
 
         Spacer(Modifier.height(4.dp))
 
-        // ---- 바닥: 테스트용 전체 열기 ----
+        // ---- 바닥: 설정 · 테스트용 전체 열기 ----
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (onOpenSettings != null) {
+                GlassIconButton(
+                    icon = IconKind.SETTINGS,
+                    size = 30.dp,
+                    highlighted = true,
+                    onClick = {
+                        sfx.play(Sfx.SELECT, volume = 0.7f)
+                        onOpenSettings()
+                    },
+                )
+                Spacer(Modifier.width(6.dp))
+            }
             Text(
-                text = "Phase 3 빌드 · 별과 기록은 이 기기에 저장",
+                text = "Phase 4 빌드 · 기록은 이 기기에 저장",
                 color = GT.TextDim.copy(alpha = 0.65f),
                 fontSize = 10.sp,
                 modifier = Modifier.weight(1f),

@@ -1,17 +1,17 @@
 package com.glassterra.core
 
 /**
- * `stages.json` 을 읽어 스테이지 1~20 설정을 검증·제공한다.
+ * `stages.json` 을 읽어 스테이지 1~30 설정을 검증·제공한다.
  *
  * 1~10 은 규칙 v1(기본 규칙만), 11~15 는 Phase 2(v2.7 프리즘·태양꽃·봉인된 유리),
- * 16~20 은 Phase 3(부스터 가위·새로고침 + 특수 타일 종합) 스테이지다.
+ * 16~20 은 Phase 3(부스터 가위·새로고침 + 특수 타일 종합), 21~30 은 Phase 4(겨울 온실·종합) 스테이지다.
  */
 object StageCatalog {
 
     const val RESOURCE_PATH = "/stages.json"
 
-    /** 이 빌드의 스테이지 수 (1~20). */
-    const val STAGE_COUNT = 20
+    /** 이 빌드의 스테이지 수 (1~30). */
+    const val STAGE_COUNT = 30
 
     /** 클래스패스의 stages.json 을 읽는다. */
     fun loadDefault(): List<StageConfig> {
@@ -81,7 +81,7 @@ object StageCatalog {
         )
     }
 
-    /** 스테이지 1~20 연속, 보드 크기·프리필 유효성, 목표 유효성, Phase 2·3 기믹 유효성. */
+    /** 스테이지 1~30 연속, 보드 크기·프리필 유효성, 목표 유효성, Phase 2·3·4 기믹 유효성. */
     fun validate(stages: List<StageConfig>) {
         require(stages.size == STAGE_COUNT) { "스테이지는 정확히 ${STAGE_COUNT}개여야 합니다 (현재 ${stages.size}개)." }
         require(stages.map { it.stage } == (1..STAGE_COUNT).toList()) {

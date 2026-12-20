@@ -218,7 +218,7 @@ object Simulator {
      * 목표 커브(클리어율) 구간.
      * 1~4: 95%+ · 5~8: 80~90% · 9~10: 65~80%
      * 11(프리즘 입문): 80~92% · 12(태양꽃 입문): 70~92% · 13~15(봉인·종합): 65~85%
-     * 16~20(부스터·종합): 70~88%.
+     * 16~20(부스터·종합): 70~88% · 21~30(Phase 4 겨울 온실·종합): 65~88%.
      */
     fun targetBand(stage: Int): ClosedFloatingPointRange<Double> = when (stage) {
         in 1..4 -> 0.95..1.0
@@ -228,7 +228,8 @@ object Simulator {
         12 -> 0.70..0.92
         in 13..15 -> 0.65..0.85
         in 16..20 -> 0.70..0.88
-        else -> 0.65..0.85
+        in 21..30 -> 0.65..0.88
+        else -> 0.65..0.88
     }
 
     /** 클리어율이 목표 구간 안인가. */
@@ -261,7 +262,7 @@ object Simulator {
         appendLine("| 스테이지 | 프리즘 배치(판당) | 태양꽃 사용(판당) | 봉인 해제(판당) |")
         appendLine("|---|---:|---:|---:|")
         for (s in stats) {
-            if (s.stage < 11) continue
+            if (s.stage < 11 || s.stage > 15) continue
             append("| ${s.stage} | ${"%.2f".format(s.avgPrismPlaced)} | ${"%.2f".format(s.avgSunflowersUsed)} | ${"%.2f".format(s.avgSealsBroken)} |")
             appendLine()
         }
@@ -272,7 +273,19 @@ object Simulator {
         appendLine("| 스테이지 | 가위 사용(판당) | 새로고침 사용(판당) | 태양꽃 사용(판당) | 봉인 해제(판당) | 프리즘 배치(판당) |")
         appendLine("|---|---:|---:|---:|---:|---:|")
         for (s in stats) {
-            if (s.stage < 16) continue
+            if (s.stage < 16 || s.stage > 20) continue
+            append("| ${s.stage} | ${"%.2f".format(s.avgScissorsUsed)} | ${"%.2f".format(s.avgRefreshesUsed)} | ")
+            append("${"%.2f".format(s.avgSunflowersUsed)} | ${"%.2f".format(s.avgSealsBroken)} | ${"%.2f".format(s.avgPrismPlaced)} |")
+            appendLine()
+        }
+    }
+
+    /** Phase 4 기믹 지표 표 — 21~30 스테이지(겨울 온실). */
+    fun phase4Table(stats: List<StageStats>): String = buildString {
+        appendLine("| 스테이지 | 가위 사용(판당) | 새로고침 사용(판당) | 태양꽃 사용(판당) | 봉인 해제(판당) | 프리즘 배치(판당) |")
+        appendLine("|---|---:|---:|---:|---:|---:|")
+        for (s in stats) {
+            if (s.stage < 21) continue
             append("| ${s.stage} | ${"%.2f".format(s.avgScissorsUsed)} | ${"%.2f".format(s.avgRefreshesUsed)} | ")
             append("${"%.2f".format(s.avgSunflowersUsed)} | ${"%.2f".format(s.avgSealsBroken)} | ${"%.2f".format(s.avgPrismPlaced)} |")
             appendLine()

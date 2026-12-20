@@ -126,7 +126,15 @@ class GameEngine(
     var movesUsed: Int = 0
         private set
 
-    val movesRemaining: Int get() = (config.moves - movesUsed).coerceAtLeast(0)
+    /** 이어하기로 추가된 이동 횟수(Phase 4). */
+    var bonusMoves: Int = 0
+        private set
+
+    /** 이 판에서 이어하기를 사용한 횟수 (판당 최대 [Rules.REVIVE_MAX_PER_GAME]). */
+    var revivesUsed: Int = 0
+        private set
+
+    val movesRemaining: Int get() = (config.moves + bonusMoves - movesUsed).coerceAtLeast(0)
 
     /** 진행 중 누적된 폭발 점수(클리어 보너스 제외). */
     var score: Int = 0
@@ -244,6 +252,33 @@ class GameEngine(
     /** 트레이 새로고침을 지금 쓸 수 있는가(개수 + 잠금 해제 + 입력 가능 상태). */
     fun canUseRefresh(): Boolean =
         refreshCharges > 0 && !refreshLocked && (state == GameState.IDLE || state == GameState.TILE_SELECTED)
+
+    /**
+     * 지금 이어하기(Phase 4)를 쓸 수 있는가.
+     * 이동 소진으로 실패했고, 판당 이어하기 횟수가 남아 있으며, 보드가 막혀 있지 않을 때만 가능하다.
+     * 보드 막힘 실패는 이동을 더 줘도 둘 곳이 없으므로 이어할 수 없다.
+     */
+    fun canRevive(): Boolean =
+        state == GameState.FAILED &&
+            failReason == FailReason.MOVES_EXHAUSTED &&
+            revivesUsed < Rules.REVIVE_MAX_PER_GAME &&
+            !(board.isFull() && tray.allBlocked(board))
+
+    /**
+     * 실패 이어하기(Phase 4): 이동 횟수 [extraMoves]회([Rules.REVIVE_MOVES] = +3)를 더해 판을 다시 이어 간다.
+     * 판당 [Rules.REVIVE_MAX_PER_GAME] = 1회. 물방울 비용 차감은 앱(`GameSession`)이 담당한다.
+     *
+     * @return 이어하기가 적용됐으면 true
+     */
+    fun revive(extraMoves: Int = Rules.REVIVE_MOVES): Boolean {
+        if (!canRevive() || extraMoves <= 0) return false
+        revivesUsed++
+        bonusMoves += extraMoves
+        failReason = null
+        selectedSlot = -1
+        state = GameState.IDLE
+        return true
+    }
 
     /** 트레이 [slot] 타일을 고른다. 게임이 끝났으면 null. 같은 슬롯을 다시 고르면 선택 해제. */
     fun select(slot: Int): TileSelected? {

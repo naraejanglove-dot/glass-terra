@@ -52,6 +52,7 @@ fun CodexScreen(
     onToggleBgm: () -> Unit,
     onToggleSfx: () -> Unit,
     onToggleHaptics: () -> Unit,
+    onOpenSettings: (() -> Unit)? = null,
 ) {
     val version = store.version
     val unlocked = remember(version) { Garden.PLANTS.associate { it.id to store.isPlantUnlocked(it.id) } }
@@ -72,12 +73,13 @@ fun CodexScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("식물 도감", color = GT.Text, fontSize = 24.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                Text("햇살 온실과 달빛 온실에서 만나는 식물 기록", color = GT.TextDim, fontSize = 10.5.sp)
+                Text("햇살·달빛·겨울 온실에서 만나는 식물 기록", color = GT.TextDim, fontSize = 10.5.sp)
             }
             SoundToggles(
                 bgmOn = bgmOn, sfxOn = sfxOn, hapticsOn = hapticsOn,
                 onToggleBgm = onToggleBgm, onToggleSfx = onToggleSfx, onToggleHaptics = onToggleHaptics,
                 onClickSound = { sfx.play(Sfx.SELECT, volume = 0.7f) },
+                onOpenSettings = onOpenSettings,
             )
         }
         Spacer(Modifier.height(6.dp))
@@ -131,6 +133,11 @@ fun CodexScreen(
                 val ghPlants = Garden.plantsFor(gh.id)
                 val ghFound = Garden.foundCountIn(gh.id) { unlocked[it] == true }
                 val ghBloomed = Garden.bloomedCountIn(gh.id) { stages[it] ?: 0 }
+                val ghColor = when (gh.id) {
+                    Garden.GREENHOUSE_MOONLIT -> Color(0xFFBEE3FF)
+                    Garden.GREENHOUSE_WINTER -> Color(0xFFE2F6FF)
+                    else -> GT.GoldLight
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -139,7 +146,7 @@ fun CodexScreen(
                 ) {
                     Text(
                         text = gh.name,
-                        color = if (gh.id == Garden.GREENHOUSE_MOONLIT) Color(0xFFBEE3FF) else GT.GoldLight,
+                        color = ghColor,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Black,
                     )

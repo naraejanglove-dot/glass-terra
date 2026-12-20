@@ -16,6 +16,7 @@ import com.glassterra.app.audio.SfxPlayer
 import com.glassterra.core.Board
 import com.glassterra.core.BoosterKind
 import com.glassterra.core.DailyChallenge
+import com.glassterra.core.FailReason
 import com.glassterra.core.GameEngine
 import com.glassterra.core.GameState
 import com.glassterra.core.Goal
@@ -69,6 +70,9 @@ class GameSession(
     /** 스테이지 시작 때 무료로 주어진 부스터 개수(이 횟수를 넘게 쓰면 저장된 재고에서 차감한다). */
     private var freeScissors = 0
     private var freeRefreshes = 0
+
+    /** 이 판에서 이미 업적 통계에 반영한 폭발 수(이어하기 후 중복 누적 방지, Phase 4). */
+    private var statsRecordedExplosions = 0
 
     // ---- 화면에 보이는 상태 ----
     val cells = mutableStateListOf<CellView?>()
@@ -205,6 +209,7 @@ class GameSession(
     private fun begin(cfg: StageConfig, index: Int, seed: Long, daily: String?) {
         freeScissors = cfg.scissorStart
         freeRefreshes = cfg.refreshStart
+        statsRecordedExplosions = 0
         val first = if (cfg.isDaily) !store.isDailyCleared(daily!!) else !store.isCleared(cfg.stage)
         val e = GameEngine(
             config = cfg,
@@ -818,6 +823,7 @@ class GameSession(
 
             is Cue.Clear -> {
                 val cfg = config ?: return
+                recordRunStats()
                 val data = cue.result
                 score = data.finalScore
                 movesRemaining = data.movesRemaining
@@ -825,6 +831,7 @@ class GameSession(
                     val date = cfg.dailyDate ?: return
                     val before = store.dailyBestScore(date)
                     val outcome = store.recordDailyClear(date, data.stars, data.finalScore)
+                    val unlockedNow = store.drainPendingAchievements()
                     result = StageResult.Cleared(
                         data = data,
                         config = cfg,
@@ -834,6 +841,8 @@ class GameSession(
                         restoredStep = -1,
                         daily = outcome,
                         dailyAlreadyCleared = !outcome.firstToday,
+                        newAchievements = unlockedNow,
+                        revivesUsed = engine?.revivesUsed ?: 0,
                     )
                 } else {
                     val before = store.bestScore(data.stage)
@@ -847,6 +856,7 @@ class GameSession(
                         bonusScissors = if (firstClear) cfg.scissorReward else 0,
                         bonusRefreshes = if (firstClear) cfg.refreshReward else 0,
                     )
+                    val unlockedNow = store.drainPendingAchievements()
                     result = StageResult.Cleared(
                         data = data,
                         config = cfg,
@@ -854,6 +864,8 @@ class GameSession(
                         newBest = data.finalScore > before,
                         firstClear = firstClear,
                         restoredStep = restoredStep,
+                        newAchievements = unlockedNow,
+                        revivesUsed = engine?.revivesUsed ?: 0,
                     )
                 }
                 sfx.play(Sfx.CLEAR, volume = 0.95f)
@@ -863,7 +875,12 @@ class GameSession(
 
             is Cue.Fail -> {
                 val cfg = config ?: return
-                result = StageResult.Failed(data = cue.result, config = cfg)
+                recordRunStats()
+                result = StageResult.Failed(
+                    data = cue.result,
+                    config = cfg,
+                    newAchievements = store.drainPendingAchievements(),
+                )
                 sfx.play(Sfx.FAIL, volume = 0.9f)
                 haptics.fail()
                 bgm?.unduck()
@@ -883,6 +900,59 @@ class GameSession(
             selectedSlot = -1
         }
         bgm?.unduck()
+    }
+
+    // ------------------------------------------------------------------
+    // 판 기록·업적·이어하기 (Phase 4)
+    // ------------------------------------------------------------------
+
+    /** 이번 판에서 아직 반영하지 않은 폭발 횟수·최고 연쇄를 저장소에 누적한다(업적 판정용). */
+    private fun recordRunStats() {
+        val e = engine ?: return
+        val delta = (e.totalExplosions - statsRecordedExplosions).coerceAtLeast(0)
+        if (delta > 0 || e.maxChain > 0) {
+            statsRecordedExplosions = e.totalExplosions
+            store.recordRunStats(delta, e.maxChain)
+        }
+    }
+
+    /** 지금 실패 팝업에서 이어하기(물방울 [Rules.REVIVE_DROPLETS]개 → 이동 +3, 판당 1회)를 쓸 수 있는가. */
+    fun canRevive(): Boolean {
+        val e = engine ?: return false
+        val failed = result as? StageResult.Failed ?: return false
+        return failed.data.reason == FailReason.MOVES_EXHAUSTED &&
+            e.canRevive() &&
+            store.droplets() >= Rules.REVIVE_DROPLETS
+    }
+
+    /** 이어하기가 이미 이번 판에서 쓰였는가. */
+    fun reviveAlreadyUsed(): Boolean = (engine?.revivesUsed ?: 0) >= Rules.REVIVE_MAX_PER_GAME
+
+    /**
+     * 실패 이어하기(Phase 4): 물방울 [Rules.REVIVE_DROPLETS]개를 내고 이동 [Rules.REVIVE_MOVES]회를 더 받아
+     * 같은 판을 계속한다(판당 1회). 보드 막힘 실패는 이어할 수 없다.
+     */
+    fun reviveWithDroplets(): Boolean {
+        val e = engine ?: return false
+        if (busy || prismPick != null) return false
+        if (!canRevive()) return false
+        if (!store.spendDroplets(Rules.REVIVE_DROPLETS)) return false
+        if (!e.revive()) return false
+        result = null
+        selectedSlot = -1
+        selectingSunflower = false
+        selectingScissors = false
+        scissorTarget = null
+        clearFx()
+        tickMs = 0L
+        busy = false
+        syncBoardFromEngine(e)
+        selectedSlot = -1
+        playToken++
+        sfx.play(Sfx.REVIVE, volume = 0.95f)
+        haptics.clear()
+        bgm?.unduck()
+        return true
     }
 
     // ------------------------------------------------------------------

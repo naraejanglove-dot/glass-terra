@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-enum class IconKind { BACK, SOUND_ON, SOUND_OFF, MUSIC_ON, MUSIC_OFF, VIBE_ON, VIBE_OFF, RESTART }
+enum class IconKind { BACK, SOUND_ON, SOUND_OFF, MUSIC_ON, MUSIC_OFF, VIBE_ON, VIBE_OFF, RESTART, SETTINGS, TROPHY }
 
 /** 상단 바·팝업에 쓰는 작은 유리 버튼(아이콘은 직접 그린다). */
 @Composable
@@ -194,6 +194,44 @@ fun GlassIconButton(
                     }
                     drawPath(head, tint)
                 }
+
+                IconKind.SETTINGS -> {
+                    // 톱니바퀴: 바깥 링 + 8개 이 + 가운데 구멍
+                    val c = Offset(w * 0.5f, h * 0.5f)
+                    val ring = w * 0.25f
+                    for (k in 0 until 8) {
+                        val a = Math.toRadians(k * 45.0)
+                        val dx = Math.cos(a).toFloat()
+                        val dy = Math.sin(a).toFloat()
+                        drawLine(
+                            color = tint,
+                            start = Offset(c.x + dx * ring, c.y + dy * ring),
+                            end = Offset(c.x + dx * (ring + w * 0.13f), c.y + dy * (ring + h * 0.13f)),
+                            strokeWidth = w * 0.13f,
+                            cap = StrokeCap.Round,
+                        )
+                    }
+                    drawCircle(tint, radius = ring, center = c, style = Stroke(width = w * 0.12f))
+                    drawCircle(tint.copy(alpha = 0.55f), radius = w * 0.08f, center = c)
+                }
+
+                IconKind.TROPHY -> {
+                    // 트로피 컵: 잔 + 양손잡이 + 줄기 + 받침
+                    val cup = Path().apply {
+                        moveTo(0.26f * w, 0.16f * h)
+                        lineTo(0.74f * w, 0.16f * h)
+                        cubicTo(0.72f * w, 0.42f * h, 0.62f * w, 0.54f * h, 0.50f * w, 0.55f * h)
+                        cubicTo(0.38f * w, 0.54f * h, 0.28f * w, 0.42f * h, 0.26f * w, 0.16f * h)
+                        close()
+                    }
+                    drawPath(cup, tint.copy(alpha = 0.30f))
+                    drawPath(cup, tint, style = stroke)
+                    drawArc(tint, 80f, 200f, false, topLeft = p(0.08f, 0.18f), size = Size(0.22f * w, 0.24f * h), style = Stroke(width = w * 0.10f, cap = StrokeCap.Round))
+                    drawArc(tint, -100f, 200f, false, topLeft = p(0.70f, 0.18f), size = Size(0.22f * w, 0.24f * h), style = Stroke(width = w * 0.10f, cap = StrokeCap.Round))
+                    drawLine(tint, p(0.50f, 0.55f), p(0.50f, 0.74f), strokeWidth = w * 0.12f, cap = StrokeCap.Round)
+                    drawLine(tint, p(0.30f, 0.84f), p(0.70f, 0.84f), strokeWidth = w * 0.12f, cap = StrokeCap.Round)
+                    drawLine(tint, p(0.38f, 0.74f), p(0.62f, 0.74f), strokeWidth = w * 0.10f, cap = StrokeCap.Round)
+                }
             }
         }
     }
@@ -281,7 +319,7 @@ fun StatPill(text: String, color: Color, modifier: Modifier = Modifier) {
     }
 }
 
-/** 홈 화면용 사운드 토글 3종(배경음악·효과음·햅틱). 게임 화면 상단 바와 같은 아이콘을 쓴다. */
+/** 홈 화면용 사운드 토글 3종(배경음악·효과음·햅틱) + 설정 버튼(Phase 4). 게임 화면 상단 바와 같은 아이콘을 쓴다. */
 @Composable
 fun SoundToggles(
     bgmOn: Boolean,
@@ -291,6 +329,7 @@ fun SoundToggles(
     onToggleSfx: () -> Unit,
     onToggleHaptics: () -> Unit,
     onClickSound: () -> Unit = {},
+    onOpenSettings: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     androidx.compose.foundation.layout.Row(
@@ -325,5 +364,16 @@ fun SoundToggles(
                 onToggleHaptics()
             },
         )
+        if (onOpenSettings != null) {
+            GlassIconButton(
+                icon = IconKind.SETTINGS,
+                size = 32.dp,
+                highlighted = true,
+                onClick = {
+                    onClickSound()
+                    onOpenSettings()
+                },
+            )
+        }
     }
 }

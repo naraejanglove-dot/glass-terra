@@ -29,6 +29,7 @@ class SimulatorTest {
         println(Simulator.scoreDistributionReport(stats))
         println(Simulator.phase2Table(stats))
         println(Simulator.phase3Table(stats))
+        println(Simulator.phase4Table(stats))
 
         assertEquals(StageCatalog.STAGE_COUNT, stats.size)
         assertEquals(StageCatalog.STAGE_COUNT * GAMES_PER_STAGE, stats.sumOf { it.games })
@@ -84,6 +85,26 @@ class SimulatorTest {
             assertTrue("스테이지 $stage: 새로고침 사용", byStage.getValue(stage).avgRefreshesUsed > 0.1)
             assertTrue("스테이지 $stage: 태양꽃 사용", byStage.getValue(stage).avgSunflowersUsed > 0.5)
         }
+
+        // Phase 4 기믹 지표: 21~30 은 스테이지별로 프리즘·태양꽃·봉인·가위·새로고침을 실제로 쓴다.
+        assertTrue("스테이지 21: 프리즘 사용", byStage.getValue(21).avgPrismPlaced > 0.5)
+        assertTrue("스테이지 21: 봉인 해제", byStage.getValue(21).avgSealsBroken >= 0.9)
+        assertTrue("스테이지 22: 태양꽃 사용", byStage.getValue(22).avgSunflowersUsed > 0.5)
+        assertTrue("스테이지 23: 가위 사용", byStage.getValue(23).avgScissorsUsed > 0.5)
+        assertTrue("스테이지 24: 새로고침 사용", byStage.getValue(24).avgRefreshesUsed > 0.1)
+        for (stage in listOf(25, 30)) {
+            assertTrue("스테이지 $stage: 태양꽃 사용", byStage.getValue(stage).avgSunflowersUsed > 0.5)
+            assertTrue("스테이지 $stage: 봉인 해제", byStage.getValue(stage).avgSealsBroken >= 0.9)
+            assertTrue("스테이지 $stage: 프리즘 배치", byStage.getValue(stage).avgPrismPlaced > 0.1)
+        }
+        assertTrue("스테이지 26: 봉인 해제", byStage.getValue(26).avgSealsBroken >= 0.9)
+        assertTrue("스테이지 27: 프리즘 사용", byStage.getValue(27).avgPrismPlaced > 0.5)
+        assertTrue("스테이지 27: 태양꽃 사용", byStage.getValue(27).avgSunflowersUsed > 0.5)
+        assertTrue("스테이지 28: 봉인 해제", byStage.getValue(28).avgSealsBroken >= 0.9)
+        assertTrue("스테이지 28: 연쇄 발생", byStage.getValue(28).chainRate >= 0.95)
+        assertTrue("스테이지 29: 가위 사용", byStage.getValue(29).avgScissorsUsed > 0.5)
+        assertTrue("스테이지 29: 봉인 해제", byStage.getValue(29).avgSealsBroken >= 0.9)
+        assertTrue("스테이지 30: 새로고침 사용", byStage.getValue(30).avgRefreshesUsed > 0.1)
     }
 
     @Test

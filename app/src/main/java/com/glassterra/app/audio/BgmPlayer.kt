@@ -33,6 +33,23 @@ class BgmPlayer(context: Context) {
     private var ducked = false
     private var pausedByLifecycle = false
 
+    /** 사용자 배경음악 볼륨 배율(0f~1f, 설정 시트, Phase 4). 트랙 기본 음량에 곱해진다. */
+    var volumeScale: Float = 1f
+        set(value) {
+            val v = value.coerceIn(0f, 1f)
+            if (field == v) return
+            field = v
+            val p = player ?: return
+            try {
+                if (p.isPlaying) {
+                    val vol = volumeFor(current)
+                    p.setVolume(vol, vol)
+                    baseVolume = vol
+                }
+            } catch (_: Exception) {
+            }
+        }
+
     @Volatile
     var enabled: Boolean = true
         set(value) {
@@ -88,7 +105,7 @@ class BgmPlayer(context: Context) {
     }
 
     private fun volumeFor(track: BgmTrack?): Float =
-        (track?.volume ?: 0.5f) * (if (ducked) 0.35f else 1f)
+        (track?.volume ?: 0.5f) * volumeScale.coerceIn(0f, 1f) * (if (ducked) 0.35f else 1f)
 
     private fun fadeTo(target: Float) {
         val p = player ?: return

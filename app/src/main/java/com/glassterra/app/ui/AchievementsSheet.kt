@@ -1,0 +1,253 @@
+package com.glassterra.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.glassterra.app.ProgressStore
+import com.glassterra.app.game.FrameClock
+import com.glassterra.app.meta.AchievementCategory
+import com.glassterra.app.meta.AchievementDef
+import com.glassterra.app.meta.Achievements
+
+/**
+ * 업적(도전과제) 시트 (Phase 4).
+ * 12개 업적의 달성 여부·진행도·보상을 보여 준다. 달성한 업적은 보상을 한 번만 지급받는다.
+ */
+@Composable
+fun AchievementsSheet(
+    store: ProgressStore,
+    onClose: () -> Unit,
+) {
+    val version = store.version
+    val state = remember(version) { store.achievementState() }
+    val unlocked = remember(version) { store.unlockedAchievementIds() }
+    val done = unlocked.size
+    val total = Achievements.count()
+    val droplets = remember(version) { store.droplets() }
+    val seeds = remember(version) { store.seeds() }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(GT.Scrim.copy(alpha = 0.84f))
+            .pointerInput(Unit) { detectTapGestures { } },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(horizontal = 14.dp, vertical = 24.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(26.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFF13424B), Color(0xFF082329))))
+                .border(1.5.dp, GT.Gold.copy(alpha = 0.55f), RoundedCornerShape(26.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("업적", color = GT.Text, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                    Text(
+                        text = "달성 $done / $total · 업적을 달성하면 물방울·씨앗을 받아요",
+                        color = GT.TextDim,
+                        fontSize = 10.5.sp,
+                    )
+                }
+                StatPill("물방울 $droplets", GT.Droplet)
+                Spacer(Modifier.width(4.dp))
+                StatPill("씨앗 $seeds", GT.Seed)
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (k in 0 until total) {
+                    val on = Achievements.LIST[k].id in unlocked
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(if (on) GT.Gold else Color(0xFF0B2B33))
+                            .border(1.dp, GT.Gold.copy(alpha = if (on) 0.8f else 0.2f), RoundedCornerShape(50)),
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                for (a in Achievements.LIST) {
+                    AchievementRow(def = a, unlocked = a.id in unlocked, state = state)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            GlassButton(text = "닫기", onClick = onClose)
+        }
+    }
+}
+
+/**
+ * 게임 밖(온실·도감)에서 업적을 달성했을 때 화면 위쪽에 잠깐 보여 주는 토스트(Phase 4).
+ * [untilMs] 가 지나면 자동으로 그려지지 않는다.
+ */
+@Composable
+fun AchievementToast(
+    list: List<AchievementDef>,
+    untilMs: Long,
+    clock: FrameClock,
+    modifier: Modifier = Modifier,
+) {
+    val now = clock.nowMs
+    if (now > untilMs || list.isEmpty()) return
+    val total = (untilMs - now).coerceAtLeast(1L)
+    val elapsed = 2800L - total
+    val alphaIn = (elapsed / 200f).coerceIn(0f, 1f)
+    val fadeOut = (total / 450f).coerceIn(0f, 1f)
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier = modifier
+            .padding(top = 10.dp, start = 18.dp, end = 18.dp)
+            .graphicsLayer {
+                alpha = minOf(alphaIn, fadeOut)
+                translationY = (1f - alphaIn) * -24f
+            }
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Color(0xF02A230A))
+            .border(1.5.dp, GT.Gold.copy(alpha = 0.8f), shape)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("★ 업적 달성!", color = GT.GoldLight, fontSize = 12.sp, fontWeight = FontWeight.Black)
+        for (a in list) {
+            Text(
+                text = "${a.title} · ${a.rewardText()}",
+                color = GT.Text,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AchievementRow(
+    def: AchievementDef,
+    unlocked: Boolean,
+    state: com.glassterra.app.meta.AchievementState,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    val accent = when (def.category) {
+        AchievementCategory.PUZZLE -> GT.Accent
+        AchievementCategory.GARDEN -> Color(0xFF9BF29B)
+        AchievementCategory.DAILY -> Color(0xFF8FD0FF)
+    }
+    val cur = def.current(state)
+    val frac = if (def.target <= 0) 0f else cur.toFloat() / def.target
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (unlocked) Color(0xFF16434E) else Color(0xFF0B2A31))
+            .border(
+                width = if (unlocked) 1.5.dp else 1.dp,
+                color = if (unlocked) GT.Gold.copy(alpha = 0.75f) else accent.copy(alpha = 0.25f),
+                shape = shape,
+            )
+            .padding(horizontal = 11.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // 왼쪽 배지: 달성 = 금빛 별, 미달성 = 범주 색 원
+        Box(
+            modifier = Modifier
+                .width(34.dp)
+                .height(34.dp)
+                .clip(RoundedCornerShape(50))
+                .background(if (unlocked) GT.Gold.copy(alpha = 0.22f) else accent.copy(alpha = 0.10f))
+                .border(1.dp, if (unlocked) GT.Gold.copy(alpha = 0.8f) else accent.copy(alpha = 0.4f), RoundedCornerShape(50)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = if (unlocked) "★" else def.category.labelKo.take(1),
+                color = if (unlocked) GT.GoldLight else accent.copy(alpha = 0.85f),
+                fontSize = if (unlocked) 16.sp else 12.sp,
+                fontWeight = FontWeight.Black,
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = def.title,
+                    color = if (unlocked) GT.Text else GT.Text.copy(alpha = 0.88f),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = def.category.labelKo,
+                    color = accent,
+                    fontSize = 8.5.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = if (unlocked) "달성" else def.progressText(state),
+                    color = if (unlocked) GT.GoldLight else GT.TextDim,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Text(def.description, color = GT.TextDim, fontSize = 10.sp, lineHeight = 13.sp)
+            Spacer(Modifier.height(4.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xFF0A2228)),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(if (unlocked) 1f else frac.coerceIn(0f, 1f))
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(if (unlocked) GT.Gold else accent.copy(alpha = 0.8f)),
+                )
+            }
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = "보상 · ${def.rewardText()}",
+                color = if (unlocked) GT.GoldLight.copy(alpha = 0.9f) else GT.TextDim.copy(alpha = 0.8f),
+                fontSize = 9.sp,
+            )
+        }
+    }
+}

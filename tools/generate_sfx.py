@@ -27,6 +27,9 @@
     sfx_bloom.ogg      식물 개화 — 개화 전용 화음·반짝임 강조 (v2.9 §7.4, §9.2)
     sfx_scissors.ogg   가지치기 가위 — 두 번의 스닙과 유리 스택이 사라지는 소리 (Phase 3)
     sfx_refresh.ogg    트레이 새로고침 — 카드 섞는 바람 + 새 타일 3장 차임 (Phase 3)
+    sfx_chime.ogg      온실 식물 탭 — 유리 차임 두 음 (Phase 4)
+    sfx_achieve.ogg    업적 달성 — 밝은 상승 아르페지오 + 반짝임 (Phase 4)
+    sfx_revive.ogg     실패 이어하기 — 물방울이 차오르며 다시 피어나는 차임 (Phase 4)
 """
 from __future__ import annotations
 
@@ -542,6 +545,56 @@ def make_refresh() -> np.ndarray:
     return normalize(edge_fade(x, 6), 0.78)
 
 
+def make_chime() -> np.ndarray:
+    """온실 식물 탭(Phase 4): 맑고 부드러운 유리 차임 두 음(E6 → B6)과 짧은 반짝임."""
+    total = 0.62
+    n = secs(total)
+    x = np.zeros(n, dtype=np.float64)
+    x += pads(bell(1318.51, 0.46, amp=0.46, decay=0.16, attack=0.004, bright=0.9), n, secs(0.0))
+    x += pads(bell(1975.53, 0.40, amp=0.34, decay=0.14, attack=0.004, bright=0.95), n, secs(0.085))
+    x += pads(bell(2637.02, 0.30, amp=0.16, decay=0.10, attack=0.003, bright=0.8), n, secs(0.15))
+    rng = np.random.default_rng(1401)
+    for i in range(4):
+        f = float(rng.choice([1975.53, 2637.02, 3135.96]))
+        x += pads(bell(f, 0.22, amp=0.08, decay=0.07, bright=0.7), n, secs(0.18 + rng.uniform(0.0, 0.18)))
+    return normalize(edge_fade(x, 5), 0.72)
+
+
+def make_achieve() -> np.ndarray:
+    """업적 달성(Phase 4): 밝은 상승 아르페지오(C6 → E6 → G6 → C7) + 별가루 반짝임."""
+    total = 0.95
+    n = secs(total)
+    x = np.zeros(n, dtype=np.float64)
+    notes = [1046.5, 1318.51, 1567.98, 2093.0]
+    for i, f in enumerate(notes):
+        st = 0.06 * i
+        x += pads(bell(f, 0.55, amp=0.42 - 0.03 * i, decay=0.18, attack=0.004, bright=1.05), n, secs(st))
+        x += pads(bell(f * 0.5, 0.34, amp=0.15, decay=0.12, bright=0.7), n, secs(st))
+    # 마지막 화음 (C7 + E7 + G6)
+    for f, a in [(2093.0, 0.30), (2637.02, 0.18), (1567.98, 0.16)]:
+        x += pads(bell(f, 0.55, amp=a, decay=0.20, attack=0.004, bright=1.0), n, secs(0.26))
+    rng = np.random.default_rng(1402)
+    for i in range(8):
+        f = float(rng.choice([2093.0, 2637.02, 3135.96, 4186.0]))
+        x += pads(bell(f, 0.20, amp=0.07, decay=0.06, bright=0.75), n, secs(0.42 + rng.uniform(0.0, 0.34)))
+    return normalize(edge_fade(x, 6), 0.82)
+
+
+def make_revive() -> np.ndarray:
+    """실패 이어하기(Phase 4): 물방울 소리 + 다시 차오르는 온기 어린 상승 차임(A5 → E6)."""
+    total = 0.78
+    n = secs(total)
+    x = np.zeros(n, dtype=np.float64)
+    x += pads(chirp(520.0, 1380.0, 0.26, amp=0.24, decay=0.12, attack=0.010, shape="soft"), n, secs(0.0))
+    x += pads(bell(880.0, 0.46, amp=0.36, decay=0.16, attack=0.004, bright=0.9), n, secs(0.10))
+    x += pads(bell(1318.51, 0.44, amp=0.32, decay=0.16, attack=0.004, bright=0.95), n, secs(0.22))
+    x += pads(bell(1760.0, 0.36, amp=0.18, decay=0.13, attack=0.004, bright=0.85), n, secs(0.34))
+    rng = np.random.default_rng(1403)
+    for i in range(4):
+        x += pads(bell(float(rng.choice([1760.0, 2093.0, 2637.02])), 0.18, amp=0.07, decay=0.06, bright=0.7), n, secs(0.36 + rng.uniform(0.0, 0.20)))
+    return normalize(edge_fade(x, 6), 0.78)
+
+
 # ---------------------------------------------------------------------------
 # WAV 저장 + Ogg Vorbis 변환
 # ---------------------------------------------------------------------------
@@ -591,6 +644,9 @@ def main() -> int:
         "sfx_bloom": (make_bloom(), 0.28, 0.58, 0.52, 0.36),
         "sfx_scissors": (make_scissors(), 0.20, 0.38, 0.52, 0.18),
         "sfx_refresh": (make_refresh(), 0.24, 0.46, 0.54, 0.24),
+        "sfx_chime": (make_chime(), 0.24, 0.48, 0.56, 0.26),
+        "sfx_achieve": (make_achieve(), 0.28, 0.58, 0.56, 0.36),
+        "sfx_revive": (make_revive(), 0.24, 0.50, 0.52, 0.28),
     }
     with tempfile.TemporaryDirectory() as tmp:
         for name, (mono, wet, room, bright, tail) in dry.items():

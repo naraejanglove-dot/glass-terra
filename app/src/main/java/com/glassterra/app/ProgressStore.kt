@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import com.glassterra.app.meta.AchievementDef
+import com.glassterra.app.meta.AchievementState
+import com.glassterra.app.meta.Achievements
 import com.glassterra.app.meta.Boosters
 import com.glassterra.app.meta.DailyClearOutcome
 import com.glassterra.app.meta.DailyProgress
@@ -13,12 +16,12 @@ import com.glassterra.core.BoosterKind
 import com.glassterra.core.StageCatalog
 
 /**
- * 스테이지 1~20 진행 상황(별·최고 점수·누적 물방울/씨앗), 온실 2곳(햇살·달빛) 복원 진행도,
- * 식물 6종 성장, 부스터 재고, 일일 도전 기록(연속 클리어), 설정(효과음·배경음악·진동 토글)을
+ * 스테이지 1~30 진행 상황(별·최고 점수·누적 물방울/씨앗), 온실 3곳(햇살·달빛·겨울) 복원 진행도,
+ * 식물 9종 성장, 부스터 재고, 일일 도전 기록(연속 클리어), 업적(Phase 4), 사운드 설정(켜기·끄기·볼륨)을
  * SharedPreferences 에 저장한다.
  *
- * 기존 Phase 1·2 저장 키(`glass_terra_p1` 저장소의 `stars_*`, `best_*`, `droplets`, `seeds`,
- * `restore_points`, `plant_*`, `sfx_enabled`, `haptics_enabled`, `unlock_all`)를 그대로 이어 쓴다.
+ * 기존 Phase 1·2·3 저장 키(`glass_terra_p1` 저장소의 `stars_*`, `best_*`, `droplets`, `seeds`,
+ * `restore_points`, `moon_restore_points`, `plant_*`, `sfx_enabled`, `haptics_enabled`, `unlock_all` 등)를 그대로 이어 쓴다.
  *
  * [version] 은 Compose 상태로, 값을 바꿀 때마다 올라 화면이 즉시 새 값을 읽게 한다.
  */
@@ -30,6 +33,9 @@ class ProgressStore(context: Context) {
 
         /** 달빛 온실 복원 포인트가 쌓이는 스테이지 번호 범위(16~20). */
         const val MOONLIT_STAGE_FROM = 16
+
+        /** 겨울 온실 복원 포인트가 쌓이는 스테이지 번호 범위(21~30). */
+        const val WINTER_STAGE_FROM = 21
     }
 
     private val prefs = context.applicationContext
@@ -98,10 +104,28 @@ class ProgressStore(context: Context) {
             bump()
         }
 
+    // ---- 사운드 볼륨 (Phase 4 설정: 0f~1f, 0.05 단위) ----
+
+    /** 배경음악 볼륨 배율(0f~1f, 기본 1f). */
+    var bgmVolume: Float
+        get() = prefs.getFloat("bgm_volume", 1f).coerceIn(0f, 1f)
+        set(value) {
+            prefs.edit().putFloat("bgm_volume", value.coerceIn(0f, 1f)).apply()
+            bump()
+        }
+
+    /** 효과음 볼륨 배율(0f~1f, 기본 1f). */
+    var sfxVolume: Float
+        get() = prefs.getFloat("sfx_volume", 1f).coerceIn(0f, 1f)
+        set(value) {
+            prefs.edit().putFloat("sfx_volume", value.coerceIn(0f, 1f)).apply()
+            bump()
+        }
+
     /**
      * 클리어 기록: 별은 최고값, 점수는 최고 기록, 물방울·씨앗·부스터 보상은 누적한다.
      *
-     * - 스테이지 1~15 클리어는 햇살 온실 복원 포인트, 16~20 클리어는 달빛 온실 복원 포인트가 쌓인다
+     * - 스테이지 1~15 클리어는 햇살 온실, 16~20은 달빛 온실, 21~30은 겨울 온실 복원 포인트가 쌓인다
      *   (첫 클리어 2점·재클리어 1점, 8점마다 1단계). 새 복원 단계에 도달하면 보너스 물방울([Garden.RESTORE_REWARD_DROPLETS]).
      * - [bonusScissors]·[bonusRefreshes] 는 스테이지 최초 클리어 부스터 보상이다.
      *
@@ -119,9 +143,9 @@ class ProgressStore(context: Context) {
         val oldStars = stars(stage)
         val oldBest = bestScore(stage)
         val firstClear = oldStars <= 0
-        val moonlit = stage >= MOONLIT_STAGE_FROM
+        val greenhouseId = Garden.greenhouseForStage(stage)
         val gain = Garden.restorePointsForClear(firstClear)
-        val oldPoints = if (moonlit) moonRestorePoints() else restorePoints()
+        val oldPoints = restorePointsOf(greenhouseId)
         val oldStep = Garden.restoreStep(oldPoints)
         val newPoints = oldPoints + gain
         val newStep = Garden.restoreStep(newPoints)
@@ -131,11 +155,12 @@ class ProgressStore(context: Context) {
             .putInt("best_$stage", maxOf(oldBest, finalScore))
             .putInt("droplets", droplets() + droplets + bonus)
             .putInt("seeds", seeds() + seeds)
-        if (moonlit) edit.putInt("moon_restore_points", newPoints) else edit.putInt("restore_points", newPoints)
+        edit.putInt(restorePointsKey(greenhouseId), newPoints)
         if (bonusScissors > 0) edit.putInt("boosters_scissors", scissors() + bonusScissors)
         if (bonusRefreshes > 0) edit.putInt("boosters_refreshes", refreshes() + bonusRefreshes)
         edit.apply()
         bump()
+        syncAchievements()
         return if (newStep > oldStep) newStep else -1
     }
 
@@ -222,8 +247,14 @@ class ProgressStore(context: Context) {
     }
 
     // ------------------------------------------------------------------
-    // 온실 2곳 — 복원 진행도·해금
+    // 온실 3곳 — 복원 진행도·해금 (Phase 3: 달빛 · Phase 4: 겨울)
     // ------------------------------------------------------------------
+
+    private fun restorePointsKey(greenhouseId: String): String = when (greenhouseId) {
+        Garden.GREENHOUSE_MOONLIT -> "moon_restore_points"
+        Garden.GREENHOUSE_WINTER -> "winter_restore_points"
+        else -> "restore_points"
+    }
 
     /** 햇살 온실 복원 포인트. */
     fun restorePoints(): Int = prefs.getInt("restore_points", 0)
@@ -237,19 +268,26 @@ class ProgressStore(context: Context) {
     /** 달빛 온실 복원 단계(0~4). */
     fun moonRestoreStep(): Int = Garden.restoreStep(moonRestorePoints())
 
+    /** 겨울 온실 복원 포인트(Phase 4). */
+    fun winterRestorePoints(): Int = prefs.getInt("winter_restore_points", 0)
+
+    /** 겨울 온실 복원 단계(0~4). */
+    fun winterRestoreStep(): Int = Garden.restoreStep(winterRestorePoints())
+
     fun restorePointsOf(greenhouseId: String): Int =
-        if (greenhouseId == Garden.GREENHOUSE_MOONLIT) moonRestorePoints() else restorePoints()
+        prefs.getInt(restorePointsKey(greenhouseId), 0)
 
     fun restoreStepOf(greenhouseId: String): Int = Garden.restoreStep(restorePointsOf(greenhouseId))
 
     /**
-     * 온실이 열려 있는가. 달빛 온실은 햇살 온실 복원 4단계(완전 복원) 또는 전체 열기로 열린다.
+     * 온실이 열려 있는가 (Phase 4 체인): 햇살은 처음부터, 달빛은 햇살 복원 4단계,
+     * 겨울은 달빛 복원 4단계(또는 테스트용 전체 열기).
      */
     fun isGreenhouseUnlocked(greenhouseId: String): Boolean =
-        Garden.isGreenhouseUnlocked(greenhouseId, restoreStep(), unlockAll)
+        Garden.isGreenhouseUnlocked(greenhouseId, { restoreStepOf(it) }, unlockAll)
 
     // ------------------------------------------------------------------
-    // 식물 성장·도감 (온실 2곳 · 식물 6종)
+    // 식물 성장·도감 (온실 3곳 · 식물 9종)
     // ------------------------------------------------------------------
 
     fun isPlantUnlocked(id: String): Boolean {
@@ -271,6 +309,7 @@ class ProgressStore(context: Context) {
         if (!spendSeeds(Garden.UNLOCK_SEED_COST)) return false
         prefs.edit().putBoolean("plant_unlocked_$id", true).apply()
         bump()
+        syncAchievements()
         return true
     }
 
@@ -287,6 +326,7 @@ class ProgressStore(context: Context) {
         val next = (stage + 1).coerceAtMost(Garden.MAX_STAGE)
         prefs.edit().putInt("plant_stage_$id", next).apply()
         bump()
+        syncAchievements()
         return next
     }
 
@@ -330,11 +370,88 @@ class ProgressStore(context: Context) {
         }
         edit.apply()
         bump()
+        syncAchievements()
         return outcome
+    }
+
+    // ------------------------------------------------------------------
+    // 판 기록·업적 (Phase 4)
+    // ------------------------------------------------------------------
+
+    /** 지금까지 누적된 전체 폭발 횟수. */
+    fun totalExplosionsEver(): Int = prefs.getInt("total_explosions_ever", 0)
+
+    /** 한 배치에서 가장 길게 이어진 연쇄 폭발 수(최고 기록). */
+    fun bestChain(): Int = prefs.getInt("best_chain", 0)
+
+    /**
+     * 한 판(클리어 또는 실패)에서 얻은 폭발 통계를 누적한다. 업적 판정에 쓰인다.
+     * 같은 판에서 여러 번 부르면 중복 누적되므로 GameSession 이 판이 끝날 때 한 번만 부른다.
+     */
+    fun recordRunStats(totalExplosions: Int, maxChain: Int) {
+        val newTotal = totalExplosionsEver() + totalExplosions.coerceAtLeast(0)
+        val newBestChain = maxOf(bestChain(), maxChain.coerceAtLeast(0))
+        prefs.edit()
+            .putInt("total_explosions_ever", newTotal)
+            .putInt("best_chain", newBestChain)
+            .apply()
+        bump()
+        syncAchievements()
+    }
+
+    /** 현재 진행 상태로 본 업적 스냅샷. */
+    fun achievementState(): AchievementState = AchievementState(
+        totalExplosionsEver = totalExplosionsEver(),
+        bestChain = bestChain(),
+        maxClearedStage = maxClearedStage(),
+        totalStars = totalStars(),
+        foundPlants = Garden.foundCount { isPlantUnlocked(it) },
+        bloomedPlants = Garden.bloomedCount { plantStage(it) },
+        sunlitStep = restoreStepOf(Garden.GREENHOUSE_SUNLIT),
+        moonlitStep = restoreStepOf(Garden.GREENHOUSE_MOONLIT),
+        winterStep = restoreStepOf(Garden.GREENHOUSE_WINTER),
+        dailyBestStreak = dailyBestStreak(),
+    )
+
+    fun isAchievementUnlocked(id: String): Boolean = prefs.getBoolean("ach_$id", false)
+
+    fun unlockedAchievementIds(): Set<String> =
+        Achievements.LIST.map { it.id }.filter { isAchievementUnlocked(it) }.toSet()
+
+    /** 아직 확인하지 않은 새 업적 알림 큐(화면에서 꺼내 보여 준다). */
+    private val pendingAchievements = ArrayDeque<AchievementDef>()
+
+    /**
+     * 지금까지의 진행도로 업적을 판정한다. 새로 달성한 업적이 있으면 잠금 해제로 기록하고
+     * 보상(물방울·씨앗)을 지급한 뒤 목록을 돌려준다(달성당 1회만 보상).
+     */
+    fun syncAchievements(): List<AchievementDef> {
+        val state = achievementState()
+        val already = unlockedAchievementIds()
+        val newly = Achievements.newlyMet(state, already)
+        if (newly.isEmpty()) return emptyList()
+        val (dropletsReward, seedsReward) = Achievements.totalReward(newly)
+        val edit = prefs.edit()
+        for (a in newly) edit.putBoolean("ach_${a.id}", true)
+        if (dropletsReward > 0) edit.putInt("droplets", droplets() + dropletsReward)
+        if (seedsReward > 0) edit.putInt("seeds", seeds() + seedsReward)
+        edit.apply()
+        pendingAchievements.addAll(newly)
+        bump()
+        return newly
+    }
+
+    /** 새로 달성해서 아직 화면에 알리지 않은 업적을 꺼내 간다. */
+    fun drainPendingAchievements(): List<AchievementDef> {
+        if (pendingAchievements.isEmpty()) return emptyList()
+        val out = pendingAchievements.toList()
+        pendingAchievements.clear()
+        return out
     }
 
     fun clearProgressForTests() {
         prefs.edit().clear().apply()
+        pendingAchievements.clear()
         bump()
     }
 }

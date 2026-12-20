@@ -13,6 +13,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -22,9 +23,13 @@ import androidx.compose.ui.platform.LocalContext
 import com.glassterra.app.audio.BgmPlayer
 import com.glassterra.app.audio.BgmTrack
 import com.glassterra.app.audio.Haptics
+import com.glassterra.app.audio.Sfx
 import com.glassterra.app.audio.SfxPlayer
 import com.glassterra.app.game.FrameClock
 import com.glassterra.app.game.GameSession
+import com.glassterra.app.meta.AchievementDef
+import com.glassterra.app.ui.AchievementToast
+import com.glassterra.app.ui.AchievementsSheet
 import com.glassterra.app.ui.CodexScreen
 import com.glassterra.app.ui.GT
 import com.glassterra.app.ui.GameScreen
@@ -32,6 +37,7 @@ import com.glassterra.app.ui.GreenhouseBackground
 import com.glassterra.app.ui.GreenhouseScreen
 import com.glassterra.app.ui.HomeScreen
 import com.glassterra.app.ui.HomeTab
+import com.glassterra.app.ui.SettingsSheet
 import com.glassterra.app.ui.StageSelectScreen
 
 /**
@@ -67,23 +73,44 @@ fun GlassTerraApp() {
     var sfxOn by remember { mutableStateOf(store.sfxEnabled) }
     var bgmOn by remember { mutableStateOf(store.bgmEnabled) }
     var hapticsOn by remember { mutableStateOf(store.hapticsEnabled) }
+    var bgmVolume by remember { mutableStateOf(store.bgmVolume) }
+    var sfxVolume by remember { mutableStateOf(store.sfxVolume) }
     SideEffect {
         sfx.enabled = sfxOn
+        sfx.volumeScale = sfxVolume
         haptics.enabled = hapticsOn
         bgm.enabled = bgmOn
+        bgm.volumeScale = bgmVolume
     }
 
     var tab by remember { mutableStateOf(HomeTab.PUZZLE) }
     var playing by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    var showAchievements by remember { mutableStateOf(false) }
+    var achievementToast by remember { mutableStateOf<List<AchievementDef>>(emptyList()) }
+    var achievementToastUntil by remember { mutableLongStateOf(0L) }
+
+    // 게임 밖(온실·도감)에서 달성한 업적을 작은 토스트로 알려 준다.
+    // (게임 결과에서 달성한 업적은 GameSession 이 먼저 꺼내 결과 팝업에 보여 준다.)
+    LaunchedEffect(store.version) {
+        val newly = store.drainPendingAchievements()
+        if (newly.isNotEmpty()) {
+            achievementToast = newly
+            achievementToastUntil = clock.nowMs + 2800L
+        }
+    }
 
     // 화면에 맞는 BGM: 퍼즐 중에는 퍼즐 음악, 홈(온실·도감·스테이지 선택)에는 온실 음악.
     LaunchedEffect(playing, bgmOn) {
         bgm.enabled = bgmOn
+        bgm.volumeScale = bgmVolume
         if (bgmOn) bgm.play(if (playing) BgmTrack.PUZZLE else BgmTrack.GREENHOUSE)
     }
 
-    BackHandler(enabled = playing) { playing = false }
-    BackHandler(enabled = !playing && tab != HomeTab.PUZZLE) { tab = HomeTab.PUZZLE }
+    BackHandler(enabled = showSettings) { showSettings = false }
+    BackHandler(enabled = !showSettings && showAchievements) { showAchievements = false }
+    BackHandler(enabled = playing && !showSettings && !showAchievements) { playing = false }
+    BackHandler(enabled = !playing && !showSettings && !showAchievements && tab != HomeTab.PUZZLE) { tab = HomeTab.PUZZLE }
 
     val toggleSfx = {
         val next = !sfxOn
@@ -99,6 +126,10 @@ fun GlassTerraApp() {
         val next = !hapticsOn
         hapticsOn = next
         store.hapticsEnabled = next
+    }
+    val openSettings = {
+        showAchievements = false
+        showSettings = true
     }
 
     Box(
@@ -136,6 +167,11 @@ fun GlassTerraApp() {
                             onToggleBgm = toggleBgm,
                             onToggleSfx = toggleSfx,
                             onToggleHaptics = toggleHaptics,
+                            onOpenSettings = openSettings,
+                            onOpenAchievements = {
+                                showSettings = false
+                                showAchievements = true
+                            },
                             onStartStage = { index ->
                                 session.startStage(index)
                                 playing = true
@@ -157,6 +193,7 @@ fun GlassTerraApp() {
                             onToggleBgm = toggleBgm,
                             onToggleSfx = toggleSfx,
                             onToggleHaptics = toggleHaptics,
+                            onOpenSettings = openSettings,
                         )
 
                         HomeTab.CODEX -> CodexScreen(
@@ -169,10 +206,43 @@ fun GlassTerraApp() {
                             onToggleBgm = toggleBgm,
                             onToggleSfx = toggleSfx,
                             onToggleHaptics = toggleHaptics,
+                            onOpenSettings = openSettings,
                         )
                     }
                 }
             }
+        }
+
+        // ---- Phase 4 오버레이: 설정 시트·업적 시트·업적 토스트 ----
+        if (showSettings) {
+            SettingsSheet(
+                bgmOn = bgmOn,
+                sfxOn = sfxOn,
+                hapticsOn = hapticsOn,
+                bgmVolume = bgmVolume,
+                sfxVolume = sfxVolume,
+                onToggleBgm = toggleBgm,
+                onToggleSfx = toggleSfx,
+                onToggleHaptics = toggleHaptics,
+                onBgmVolume = { v -> bgmVolume = v; store.bgmVolume = v },
+                onSfxVolume = { v -> sfxVolume = v; store.sfxVolume = v },
+                onPreviewSfx = { sfx.play(Sfx.CHIME, volume = 0.9f); sfx.play(Sfx.ACHIEVE, volume = 0.55f) },
+                onClose = { showSettings = false },
+            )
+        }
+        if (showAchievements) {
+            AchievementsSheet(store = store, onClose = { showAchievements = false })
+        }
+        if (achievementToast.isNotEmpty()) {
+            AchievementToast(
+                list = achievementToast,
+                untilMs = achievementToastUntil,
+                clock = clock,
+                modifier = Modifier
+                    .align(androidx.compose.ui.Alignment.TopCenter)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .then(Modifier),
+            )
         }
     }
 }

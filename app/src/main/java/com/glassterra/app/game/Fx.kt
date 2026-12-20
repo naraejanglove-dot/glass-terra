@@ -3,6 +3,7 @@ package com.glassterra.app.game
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.setValue
+import com.glassterra.app.meta.AchievementDef
 import com.glassterra.app.meta.DailyClearOutcome
 import com.glassterra.core.HexCoord
 import com.glassterra.core.StageCleared
@@ -135,11 +136,17 @@ sealed interface StageResult {
         val daily: DailyClearOutcome? = null,
         /** 일일 도전에서 오늘 이미 보상을 받았는지(재도전). */
         val dailyAlreadyCleared: Boolean = false,
+        /** 이번 클리어로 새로 달성한 업적(Phase 4). */
+        val newAchievements: List<AchievementDef> = emptyList(),
+        /** 이 판에서 이어하기를 쓴 횟수(Phase 4). */
+        val revivesUsed: Int = 0,
     ) : StageResult
 
     data class Failed(
         val data: StageFailed,
         override val config: StageConfig,
+        /** 이번 실패로 새로 달성한 업적(Phase 4). */
+        val newAchievements: List<AchievementDef> = emptyList(),
     ) : StageResult
 }
 

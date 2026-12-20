@@ -92,6 +92,9 @@ fun DrawScope.drawPlantPot(
             "moonmoss" -> drawMoonMoss(cx, soilY, size, stage, ambient, bloom, dim)
             "starorchid" -> drawStarOrchid(cx, soilY, size, stage, ambient, bloom, dim)
             "crystalfern" -> drawCrystalFern(cx, soilY, size, stage, ambient, bloom, dim)
+            "frostpine" -> drawFrostPine(cx, soilY, size, stage, ambient, bloom, dim)
+            "iciclebell" -> drawIcicleBell(cx, soilY, size, stage, ambient, bloom, dim)
+            "icelily" -> drawIceLily(cx, soilY, size, stage, ambient, bloom, dim)
             else -> drawSunfern(cx, soilY, size, stage, ambient, bloom, dim)
         }
     }
@@ -939,6 +942,347 @@ private fun DrawScope.drawCrystalBlade(base: Offset, tip: Offset, width: Float, 
     drawLine(Color.White.copy(alpha = 0.55f * a), base, tip, strokeWidth = width * 0.12f, cap = StrokeCap.Round)
     // 결정 면 반짝임
     drawLine(Color(0xFFB8ECFF).copy(alpha = 0.45f * a), Offset(base.x + dx * 0.35f + nx * width * 0.45f, base.y + dy * 0.35f + ny * width * 0.45f), Offset(base.x + dx * 0.62f + nx * width * 0.35f, base.y + dy * 0.62f + ny * width * 0.35f), strokeWidth = width * 0.09f, cap = StrokeCap.Round)
+}
+
+// ---------------------------------------------------------------------------
+// 식물 7 — 서리 소나무 (frostpine, 일반) — 겨울 온실 (Phase 4)
+// ---------------------------------------------------------------------------
+private fun DrawScope.drawFrostPine(cx: Float, soilY: Float, size: Float, stage: Int, ambient: Float, bloom: Float, dim: Boolean) {
+    val s = size
+    when (stage) {
+        0 -> {
+            drawGlow(Offset(cx, soilY - s * 0.03f), s * 0.12f, Color(0xFFBFEAFF), 0.34f + 0.15f * sin(ambient * 2.3f), dim)
+            // 흰빛 서리 씨앗(타원 + 찬 빛)
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFF6FDFF), Color(0xFFA9DEF2), Color(0xFF3F6FA8)),
+                    center = Offset(cx - s * 0.014f, soilY - s * 0.045f),
+                    radius = s * 0.06f,
+                ),
+                topLeft = Offset(cx - s * 0.048f, soilY - s * 0.085f),
+                size = Size(s * 0.096f, s * 0.08f),
+            )
+            drawCircle(Color.White.copy(alpha = 0.7f), radius = s * 0.011f, center = Offset(cx - s * 0.02f, soilY - s * 0.06f))
+        }
+        1 -> {
+            // 어린 소나무 싹: 짧은 줄기 + 서리 내린 바늘 두 짝
+            drawLine(Color(0xFF3F7A76), Offset(cx, soilY), Offset(cx, soilY - s * 0.13f), strokeWidth = s * 0.020f, cap = StrokeCap.Round)
+            for (side in intArrayOf(-1, 1)) {
+                for (k in 0 until 3) {
+                    val ang = (if (side < 0) -1f else 1f) * (0.55f + 0.22f * k)
+                    val len = s * (0.15f - 0.02f * k)
+                    val base = Offset(cx, soilY - s * (0.035f + 0.03f * k))
+                    val tip = Offset(base.x + sin(ang) * len, base.y - cos(ang) * len * 0.55f)
+                    drawLine(Color(0xFF4E9C8E), base, tip, strokeWidth = s * 0.014f, cap = StrokeCap.Round)
+                    drawLine(Color(0xFFE6FBFF).copy(alpha = 0.85f), base, tip, strokeWidth = s * 0.006f, cap = StrokeCap.Round)
+                }
+            }
+            drawCircle(Color.White.copy(alpha = 0.85f), radius = s * 0.012f, center = Offset(cx, soilY - s * 0.14f))
+        }
+        else -> {
+            val full = stage >= Garden.MAX_STAGE
+            val tiers = if (full) 3 else 2
+            if (full) drawGlow(Offset(cx, soilY - s * 0.26f), s * 0.50f, Color(0xFFBFEAFF), 0.34f + 0.14f * sin(ambient * 1.8f), dim)
+            // 줄기
+            drawLine(Color(0xFF4A5A62), Offset(cx, soilY), Offset(cx, soilY - s * 0.34f), strokeWidth = s * 0.028f, cap = StrokeCap.Round)
+            // 아래에서 위로 3단 잎층 (삼각형)
+            for (tier in 0 until tiers) {
+                val t = tier / (tiers - 1f).coerceAtLeast(1f)
+                val baseY = soilY - s * (0.03f + 0.105f * tier)
+                val half = s * (0.30f - 0.065f * tier)
+                val topY = baseY - s * 0.20f
+                val needle = Path().apply {
+                    moveTo(cx, topY)
+                    lineTo(cx + half, baseY)
+                    quadraticBezierTo(cx, baseY - s * 0.035f, cx - half, baseY)
+                    close()
+                }
+                val a = if (dim) 0.7f else 1f
+                drawPath(
+                    needle,
+                    brush = Brush.verticalGradient(
+                        listOf(Color(0xFFD8F2F4).copy(alpha = 0.95f * a), Color(0xFF4E9C96).copy(alpha = 0.95f * a), Color(0xFF2A6274).copy(alpha = 0.95f * a)),
+                        startY = topY,
+                        endY = baseY,
+                    ),
+                )
+                drawPath(needle, color = Color(0xFF1E424E).copy(alpha = 0.5f * a), style = Stroke(width = s * 0.010f, join = StrokeJoin.Round))
+                // 가지에 쌓인 서리(흰색 눈결)
+                val snowCap = Path().apply {
+                    moveTo(cx, topY)
+                    lineTo(cx + half * 0.72f, baseY - s * 0.045f)
+                    quadraticBezierTo(cx, baseY - s * 0.085f, cx - half * 0.72f, baseY - s * 0.045f)
+                    close()
+                }
+                drawPath(snowCap, brush = Brush.verticalGradient(listOf(Color(0xFFFFFFFF).copy(alpha = 0.92f * a), Color(0xFFD6F2FF).copy(alpha = 0.65f * a)), startY = topY, endY = baseY * 0.8f))
+            }
+            // 가지 중간에 빛나는 서리빛 점
+            for (i in 0 until 5) {
+                val a = i * 1.3f + ambient * 0.25f
+                val px = cx + cos(a) * s * (0.14f + 0.05f * (i % 2))
+                val py = soilY - s * (0.10f + 0.07f * (i % 3)) + sin(a * 1.5f) * s * 0.03f
+                val tw = 0.5f + 0.5f * sin(ambient * 2.5f + i * 1.2f)
+                drawCircle(Color(0xFFEAF9FF).copy(alpha = 0.65f * tw), radius = s * 0.010f, center = Offset(px, py))
+            }
+            if (full) {
+                // 꼭대기 눈결 별 + 반짝임
+                drawPath(starPath(Offset(cx, soilY - s * 0.40f), s * 0.050f, s * 0.018f, points = 6, rotationDeg = ambient * 20f), Color(0xFFF4FDFF).copy(alpha = 0.95f))
+                for (i in 0 until 6) {
+                    val a = i * 1.05f + ambient * 0.4f
+                    val px = cx + cos(a) * s * 0.24f
+                    val py = soilY - s * 0.30f + sin(a * 1.3f) * s * 0.12f
+                    val tw = 0.5f + 0.5f * sin(ambient * 2.8f + i * 1.6f)
+                    drawPath(starPath(Offset(px, py), s * 0.020f * (0.7f + 0.5f * tw), s * 0.006f, points = 4, rotationDeg = 0f), Color(0xFFEAF9FF).copy(alpha = 0.8f * tw))
+                }
+            } else {
+                // 부풀어 오르는 서리 꽃봉오리
+                val budC = Offset(cx, soilY - s * 0.33f)
+                val bud = Path().apply {
+                    moveTo(budC.x, budC.y - s * 0.10f)
+                    cubicTo(budC.x + s * 0.070f, budC.y - s * 0.02f, budC.x + s * 0.050f, budC.y + s * 0.07f, budC.x, budC.y + s * 0.075f)
+                    cubicTo(budC.x - s * 0.050f, budC.y + s * 0.07f, budC.x - s * 0.070f, budC.y - s * 0.02f, budC.x, budC.y - s * 0.10f)
+                    close()
+                }
+                drawPath(bud, brush = Brush.linearGradient(listOf(Color(0xFFF6FDFF), Color(0xFFB8E6F8), Color(0xFF5C8EC8)), start = Offset(budC.x - s * 0.05f, budC.y - s * 0.1f), end = Offset(budC.x + s * 0.05f, budC.y + s * 0.08f)))
+                drawPath(bud, color = Color.White.copy(alpha = 0.75f), style = Stroke(width = s * 0.009f))
+                drawCircle(Color.White.copy(alpha = 0.8f), radius = s * 0.012f, center = Offset(budC.x - s * 0.02f, budC.y - s * 0.02f))
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 식물 8 — 고드름 초롱 (iciclebell, 희귀) — 겨울 온실 (Phase 4)
+// ---------------------------------------------------------------------------
+private fun DrawScope.drawIcicleBell(cx: Float, soilY: Float, size: Float, stage: Int, ambient: Float, bloom: Float, dim: Boolean) {
+    val s = size
+    when (stage) {
+        0 -> {
+            drawGlow(Offset(cx, soilY - s * 0.035f), s * 0.12f, Color(0xFF9BE8FF), 0.34f + 0.15f * sin(ambient * 2.4f), dim)
+            // 다면체 얼음 씨앗
+            val p = Path().apply {
+                moveTo(cx, soilY - s * 0.095f)
+                lineTo(cx + s * 0.040f, soilY - s * 0.045f)
+                lineTo(cx + s * 0.026f, soilY + s * 0.010f)
+                lineTo(cx - s * 0.026f, soilY + s * 0.010f)
+                lineTo(cx - s * 0.040f, soilY - s * 0.045f)
+                close()
+            }
+            drawPath(p, brush = Brush.linearGradient(listOf(Color(0xFFF6FDFF), Color(0xFFA6E4FF), Color(0xFF4C8AD8)), start = Offset(cx - s * 0.04f, soilY - s * 0.09f), end = Offset(cx + s * 0.04f, soilY + s * 0.01f)))
+            drawPath(p, color = Color.White.copy(alpha = 0.75f), style = Stroke(width = s * 0.008f))
+        }
+        1 -> {
+            // 가느다란 얼음 줄기와 축 처진 고드름 잎 두 장
+            drawLine(Color(0xFF5A97B6), Offset(cx, soilY), Offset(cx, soilY - s * 0.15f), strokeWidth = s * 0.018f, cap = StrokeCap.Round)
+            drawCrystalBlade(Offset(cx, soilY - s * 0.08f), Offset(cx - s * 0.12f, soilY - s * 0.12f), s * 0.036f, dim)
+            drawCrystalBlade(Offset(cx, soilY - s * 0.08f), Offset(cx + s * 0.12f, soilY - s * 0.12f), s * 0.036f, dim)
+            drawCircle(Color.White.copy(alpha = 0.85f), radius = s * 0.013f, center = Offset(cx, soilY - s * 0.16f))
+        }
+        else -> {
+            val full = stage >= Garden.MAX_STAGE
+            val stemH = s * (if (full) 0.44f else 0.34f)
+            val top = Offset(cx + sin(ambient * 1.0f) * s * 0.010f, soilY - stemH)
+            if (full) drawGlow(Offset(cx, soilY - s * 0.32f), s * 0.50f, Color(0xFF9BE8FF), 0.36f + 0.14f * sin(ambient * 1.8f), dim)
+            // 아치형 얼음 줄기
+            val stem = Path().apply {
+                moveTo(cx, soilY)
+                cubicTo(cx - s * 0.04f, soilY - stemH * 0.45f, cx - s * 0.05f, soilY - stemH * 0.80f, top.x, top.y)
+            }
+            drawPath(stem, Color(0xFF5A97B6), style = Stroke(width = s * 0.022f, cap = StrokeCap.Round))
+            drawPath(stem, Color(0xFFD6F6FF).copy(alpha = 0.55f), style = Stroke(width = s * 0.008f, cap = StrokeCap.Round))
+            // 줄기 위 작은 얼음 잎
+            drawCrystalBlade(Offset(cx, soilY - stemH * 0.35f), Offset(cx - s * 0.13f, soilY - stemH * 0.52f), s * 0.034f, dim)
+            drawCrystalBlade(Offset(cx, soilY - stemH * 0.55f), Offset(cx + s * 0.12f, soilY - stemH * 0.68f), s * 0.032f, dim)
+
+            val bells = if (full) 4 else 3
+            val spread = s * (if (full) 0.25f else 0.18f)
+            for (i in 0 until bells) {
+                val t = if (bells == 1) 0.5f else i / (bells - 1f)
+                val bx = top.x + (t - 0.5f) * 2f * spread
+                val hang = s * (0.06f + 0.05f * kotlin.math.abs(t - 0.5f) * 2f) + sin(ambient * 1.4f + i) * s * 0.008f
+                val bellTop = Offset(bx, top.y + hang)
+                val stalk = Path().apply {
+                    moveTo(top.x, top.y)
+                    quadraticBezierTo((top.x + bx) * 0.5f, top.y - s * 0.02f, bellTop.x, bellTop.y)
+                }
+                drawPath(stalk, Color(0xFF5A97B6), style = Stroke(width = s * 0.012f, cap = StrokeCap.Round))
+                if (full) drawIcicleLantern(bellTop, s * 0.105f, ambient + i * 0.9f, bloom, dim)
+                else drawIcicleBud(bellTop, s * 0.070f, dim)
+            }
+            if (full) {
+                for (i in 0 until 8) {
+                    val a = i * 0.95f + ambient * 0.35f
+                    val px = cx + cos(a) * s * (0.20f + 0.05f * (i % 3))
+                    val py = soilY - s * 0.30f + sin(a * 1.35f) * s * 0.15f
+                    val tw = 0.5f + 0.5f * sin(ambient * 3.0f + i * 1.5f)
+                    drawPath(starPath(Offset(px, py), s * 0.020f * (0.7f + 0.5f * tw), s * 0.006f, points = 4, rotationDeg = 0f), Color(0xFFF0FBFF).copy(alpha = 0.8f * tw))
+                }
+            }
+        }
+    }
+}
+
+/** 닫힌 고드름 꽃봉오리: 아래로 길게 뻗은 반투명 얼음 방울. */
+private fun DrawScope.drawIcicleBud(top: Offset, len: Float, dim: Boolean) {
+    val a = if (dim) 0.7f else 1f
+    val p = Path().apply {
+        moveTo(top.x, top.y - len * 0.10f)
+        cubicTo(top.x + len * 0.50f, top.y + len * 0.10f, top.x + len * 0.34f, top.y + len * 0.80f, top.x, top.y + len * 1.15f)
+        cubicTo(top.x - len * 0.34f, top.y + len * 0.80f, top.x - len * 0.50f, top.y + len * 0.10f, top.x, top.y - len * 0.10f)
+        close()
+    }
+    drawPath(p, brush = Brush.verticalGradient(listOf(Color(0xFFF4FDFF).copy(alpha = 0.95f * a), Color(0xFFA6E4FF).copy(alpha = 0.9f * a), Color(0xFF5C8AD8).copy(alpha = 0.9f * a)), startY = top.y - len * 0.1f, endY = top.y + len * 1.15f))
+    drawPath(p, color = Color.White.copy(alpha = 0.7f * a), style = Stroke(width = len * 0.08f))
+    drawCircle(Color.White.copy(alpha = 0.8f * a), radius = len * 0.10f, center = Offset(top.x - len * 0.16f, top.y + len * 0.22f))
+}
+
+/** 고드름 초롱꽃: 아래로 매달린 유리 종 + 안쪽에서 새어 나오는 푸른 빛. */
+private fun DrawScope.drawIcicleLantern(top: Offset, len: Float, ambient: Float, bloom: Float, dim: Boolean) {
+    val a = if (dim) 0.72f else 1f
+    val open = 0.6f + 0.4f * bloom
+    val pulse = 0.5f + 0.5f * sin(ambient * 1.6f)
+    val w = len * 0.56f * open
+    val depth = len * (0.95f + 0.35f * bloom)
+    drawGlow(Offset(top.x, top.y + depth * 0.55f), len * 2.2f, Color(0xFF9BE8FF), 0.36f + 0.18f * pulse, dim)
+    // 초롱 몸통 (아래로 뾰족한 고드름)
+    val bell = Path().apply {
+        moveTo(top.x, top.y - len * 0.10f)
+        cubicTo(top.x + w * 0.95f, top.y + len * 0.10f, top.x + w * 0.80f, top.y + depth * 0.75f, top.x, top.y + depth)
+        cubicTo(top.x - w * 0.80f, top.y + depth * 0.75f, top.x - w * 0.95f, top.y + len * 0.10f, top.x, top.y - len * 0.10f)
+        close()
+    }
+    drawPath(bell, brush = Brush.verticalGradient(listOf(Color(0xFFF4FDFF).copy(alpha = 0.96f * a), Color(0xFFB4EAFF).copy(alpha = 0.92f * a), Color(0xFF6CC4F2).copy(alpha = 0.9f * a), Color(0xFF8E9CFF).copy(alpha = 0.9f * a)), startY = top.y - len * 0.1f, endY = top.y + depth))
+    drawPath(bell, color = Color.White.copy(alpha = 0.75f * a), style = Stroke(width = len * 0.07f, join = StrokeJoin.Round))
+    // 초롱 안의 불빛
+    drawCircle(brush = Brush.radialGradient(listOf(Color(0xFFFFFFE0).copy(alpha = 0.95f * a), Color(0xFF9BE8FF).copy(alpha = 0.75f * a), Color.Transparent), center = Offset(top.x, top.y + depth * 0.45f), radius = w * 0.9f), radius = w * 0.85f, center = Offset(top.x, top.y + depth * 0.45f))
+    drawCircle(Color(0xFFFFF8D6).copy(alpha = 0.95f * a), radius = len * 0.11f, center = Offset(top.x, top.y + depth * 0.45f))
+    // 세로 결정면
+    drawLine(Color.White.copy(alpha = 0.55f * a), Offset(top.x, top.y), Offset(top.x, top.y + depth * 0.88f), strokeWidth = len * 0.045f, cap = StrokeCap.Round)
+    drawLine(Color.White.copy(alpha = 0.4f * a), Offset(top.x - w * 0.40f, top.y + len * 0.20f), Offset(top.x - w * 0.22f, top.y + depth * 0.66f), strokeWidth = len * 0.035f, cap = StrokeCap.Round)
+    drawLine(Color.White.copy(alpha = 0.4f * a), Offset(top.x + w * 0.40f, top.y + len * 0.20f), Offset(top.x + w * 0.22f, top.y + depth * 0.66f), strokeWidth = len * 0.035f, cap = StrokeCap.Round)
+    // 끝에 매달린 물방울
+    drawDroplet(Offset(top.x, top.y + depth + len * 0.12f), len * 0.16f, Color(0xFFC8F0FF), dim)
+}
+
+// ---------------------------------------------------------------------------
+// 식물 9 — 얼음 수련 (icelily, 에픽) — 겨울 온실 (Phase 4)
+// ---------------------------------------------------------------------------
+private fun DrawScope.drawIceLily(cx: Float, soilY: Float, size: Float, stage: Int, ambient: Float, bloom: Float, dim: Boolean) {
+    val s = size
+    when (stage) {
+        0 -> {
+            drawGlow(Offset(cx, soilY - s * 0.035f), s * 0.13f, Color(0xFFCFE8FF), 0.36f + 0.16f * sin(ambient * 2.5f), dim)
+            // 육각 얼음 결정 씨앗
+            val c = Offset(cx, soilY - s * 0.05f)
+            val p = Path().apply {
+                for (k in 0 until 6) {
+                    val ang = Math.toRadians(k * 60.0 - 90.0)
+                    val x = c.x + (cos(ang.toFloat()) * s * 0.066f)
+                    val y = c.y + (sin(ang.toFloat()) * s * 0.066f)
+                    if (k == 0) moveTo(x, y) else lineTo(x, y)
+                }
+                close()
+            }
+            drawPath(p, brush = Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFC8E8FF), Color(0xFF8A8CF2)), start = Offset(c.x - s * 0.06f, c.y - s * 0.06f), end = Offset(c.x + s * 0.06f, c.y + s * 0.06f)))
+            drawPath(p, color = Color.White.copy(alpha = 0.8f), style = Stroke(width = s * 0.008f))
+            drawCircle(Color.White.copy(alpha = 0.8f), radius = s * 0.012f, center = Offset(c.x - s * 0.016f, c.y - s * 0.018f))
+        }
+        1 -> {
+            // 작은 얼음 수련 잎 한 장 + 물 위 싹
+            drawOval(color = Color(0xFF9BD8F2).copy(alpha = 0.85f), topLeft = Offset(cx - s * 0.15f, soilY - s * 0.055f), size = Size(s * 0.30f, s * 0.085f))
+            drawOval(color = Color(0xFFE6FBFF).copy(alpha = 0.7f), topLeft = Offset(cx - s * 0.11f, soilY - s * 0.065f), size = Size(s * 0.16f, s * 0.045f))
+            drawCrystalBlade(Offset(cx, soilY - s * 0.04f), Offset(cx - s * 0.02f, soilY - s * 0.17f), s * 0.030f, dim)
+            drawCircle(Color.White.copy(alpha = 0.8f), radius = s * 0.012f, center = Offset(cx, soilY - s * 0.18f))
+        }
+        else -> {
+            val full = stage >= Garden.MAX_STAGE
+            // 얼음 연못: 둥근 물그림자 + 눈 테두리
+            drawOval(color = Color(0xFF0A2B44).copy(alpha = 0.45f), topLeft = Offset(cx - s * 0.34f, soilY - s * 0.11f), size = Size(s * 0.68f, s * 0.22f))
+            drawOval(brush = Brush.radialGradient(listOf(Color(0xFFB8E8FF).copy(alpha = 0.75f), Color(0xFF4C90D8).copy(alpha = 0.55f), Color(0xFF1A4A7C).copy(alpha = 0.5f)), center = Offset(cx, soilY - s * 0.02f), radius = s * 0.33f), topLeft = Offset(cx - s * 0.32f, soilY - s * 0.095f), size = Size(s * 0.64f, s * 0.19f))
+            drawOval(color = Color(0xFFEAF8FF).copy(alpha = 0.85f), topLeft = Offset(cx - s * 0.34f, soilY - s * 0.105f), size = Size(s * 0.30f, s * 0.05f))
+            drawOval(color = Color(0xFFEAF8FF).copy(alpha = 0.75f), topLeft = Offset(cx + s * 0.05f, soilY + s * 0.015f), size = Size(s * 0.28f, s * 0.045f))
+            // 수련 잎 두 장
+            drawOval(color = Color(0xFF5FB8D8).copy(alpha = 0.9f), topLeft = Offset(cx - s * 0.30f, soilY - s * 0.035f), size = Size(s * 0.26f, s * 0.085f))
+            drawOval(color = Color(0xFF7FD0E8).copy(alpha = 0.9f), topLeft = Offset(cx + s * 0.04f, soilY - s * 0.025f), size = Size(s * 0.28f, s * 0.09f))
+            if (full) {
+                val center = Offset(cx, soilY - s * 0.20f)
+                drawGlow(center, s * 0.48f, Color(0xFFBFD8FF), 0.38f + 0.16f * sin(ambient * 1.7f), dim)
+                drawIceLilyBloom(center, s * 0.20f, ambient, bloom, dim)
+                // 눈가루·반짝임
+                for (i in 0 until 9) {
+                    val a = i * 0.7f + ambient * 0.3f
+                    val px = cx + cos(a) * s * (0.22f + 0.05f * (i % 3))
+                    val py = soilY - s * 0.24f + sin(a * 1.4f) * s * 0.14f
+                    val tw = 0.5f + 0.5f * sin(ambient * 3.0f + i * 1.4f)
+                    drawPath(starPath(Offset(px, py), s * 0.022f * (0.7f + 0.5f * tw), s * 0.006f, points = 4, rotationDeg = 0f), Color(0xFFF2FAFF).copy(alpha = 0.85f * tw))
+                }
+            } else {
+                // 얼음 봉오리: 뾰족한 수정 결정 + 아래 꽃받침
+                val c = Offset(cx, soilY - s * 0.20f)
+                drawGlow(c, s * 0.34f, Color(0xFFBFD8FF), 0.34f + 0.14f * sin(ambient * 2.0f), dim)
+                val bud = Path().apply {
+                    moveTo(c.x, c.y - s * 0.15f)
+                    cubicTo(c.x + s * 0.085f, c.y - s * 0.04f, c.x + s * 0.060f, c.y + s * 0.075f, c.x, c.y + s * 0.085f)
+                    cubicTo(c.x - s * 0.060f, c.y + s * 0.075f, c.x - s * 0.085f, c.y - s * 0.04f, c.x, c.y - s * 0.15f)
+                    close()
+                }
+                drawPath(bud, brush = Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFC8E8FF), Color(0xFF9A9CF4)), start = Offset(c.x - s * 0.06f, c.y - s * 0.14f), end = Offset(c.x + s * 0.06f, c.y + s * 0.09f)))
+                drawPath(bud, color = Color.White.copy(alpha = 0.8f), style = Stroke(width = s * 0.009f))
+                drawLine(Color.White.copy(alpha = 0.55f), Offset(c.x, c.y - s * 0.12f), Offset(c.x, c.y + s * 0.07f), strokeWidth = s * 0.008f, cap = StrokeCap.Round)
+                drawCircle(Color.White.copy(alpha = 0.85f), radius = s * 0.013f, center = Offset(c.x - s * 0.02f, c.y - s * 0.04f))
+            }
+        }
+    }
+}
+
+/** 얼음 수련 개화: 여섯 겹의 투명한 꽃잎 + 두 겹의 안쪽 꽃잎 + 얼음빛 꽃술. */
+private fun DrawScope.drawIceLilyBloom(center: Offset, radius: Float, ambient: Float, bloom: Float, dim: Boolean) {
+    val a = if (dim) 0.72f else 1f
+    val open = 0.5f + 0.5f * bloom
+    val pulse = 0.5f + 0.5f * sin(ambient * 1.8f)
+    drawGlow(center, radius * 1.8f, Color(0xFFCFE8FF), 0.34f + 0.18f * pulse, dim)
+    // 바깥 꽃잎 6장
+    for (i in 0 until 6) {
+        val ang = i * (360f / 6f) + sin(ambient * 0.8f + i) * 2.5f
+        rotate(degrees = ang, pivot = center) {
+            val len = radius * (0.78f + 0.22f * open)
+            val w = radius * 0.36f * (0.7f + 0.3f * open)
+            val petal = Path().apply {
+                moveTo(center.x, center.y - radius * 0.05f)
+                cubicTo(center.x + w, center.y - len * 0.35f, center.x + w * 0.82f, center.y - len * 0.86f, center.x, center.y - len)
+                cubicTo(center.x - w * 0.82f, center.y - len * 0.86f, center.x - w, center.y - len * 0.35f, center.x, center.y - radius * 0.05f)
+                close()
+            }
+            drawPath(petal, brush = Brush.linearGradient(listOf(Color(0xFFFFFFFF).copy(alpha = 0.96f * a), Color(0xFFC8ECFF).copy(alpha = 0.92f * a), Color(0xFF9EC4FF).copy(alpha = 0.88f * a), Color(0xFFB8A8FF).copy(alpha = 0.86f * a)), start = center, end = Offset(center.x, center.y - len)))
+            drawPath(petal, color = Color.White.copy(alpha = 0.85f * a), style = Stroke(width = radius * 0.035f, join = StrokeJoin.Round))
+            drawLine(Color.White.copy(alpha = 0.55f * a), Offset(center.x, center.y - radius * 0.12f), Offset(center.x, center.y - len * 0.84f), strokeWidth = radius * 0.028f, cap = StrokeCap.Round)
+        }
+    }
+    // 안쪽 꽃잎 6장 (반 회전, 더 작게)
+    for (i in 0 until 6) {
+        val ang = i * 60f + 30f + sin(ambient * 0.9f + i * 1.3f) * 2f
+        rotate(degrees = ang, pivot = center) {
+            val len = radius * 0.52f * open
+            val w = radius * 0.20f
+            val petal = Path().apply {
+                moveTo(center.x, center.y - radius * 0.04f)
+                cubicTo(center.x + w, center.y - len * 0.4f, center.x + w * 0.75f, center.y - len * 0.88f, center.x, center.y - len)
+                cubicTo(center.x - w * 0.75f, center.y - len * 0.88f, center.x - w, center.y - len * 0.4f, center.x, center.y - radius * 0.04f)
+                close()
+            }
+            drawPath(petal, brush = Brush.linearGradient(listOf(Color(0xFFF8FDFF).copy(alpha = 0.95f * a), Color(0xFFD6F0FF).copy(alpha = 0.9f * a), Color(0xFFB8CCFF).copy(alpha = 0.85f * a)), start = center, end = Offset(center.x, center.y - len)))
+            drawPath(petal, color = Color.White.copy(alpha = 0.75f * a), style = Stroke(width = radius * 0.024f, join = StrokeJoin.Round))
+        }
+    }
+    // 꽃 중심: 빛나는 얼음 알갱이 + 별빛 수술
+    drawCircle(brush = Brush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFFCFE8FF), Color(0xFF8A9CF2)), center = center, radius = radius * 0.30f), radius = radius * 0.18f, center = center)
+    for (i in 0 until 6) {
+        val ang = i * 1.05f + 0.3f
+        val tx = center.x + cos(ang) * radius * 0.30f
+        val ty = center.y + sin(ang) * radius * 0.30f
+        drawLine(Color(0xFFF0F8FF).copy(alpha = 0.9f * a), center, Offset(tx, ty), strokeWidth = radius * 0.022f, cap = StrokeCap.Round)
+        drawCircle(Color(0xFFFFFFFF), radius = radius * 0.042f, center = Offset(tx, ty))
+    }
 }
 
 // ---------------------------------------------------------------------------
