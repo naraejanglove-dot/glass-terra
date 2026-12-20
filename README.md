@@ -8,7 +8,7 @@
 **Phase 4 (겨울 온실 + 식물 3종 추가(총 9종, 도감 완성) + 탭 인터랙션 · 스테이지 21~30 + 30,000판 시뮬레이션 · 업적 12종 + 물방울/씨앗 보상 · 실패 이어하기(+3이동, 물방울 15개, 판당 1회) · 설정 시트(BGM/SFX 켜기·끄기·볼륨) + SFX 3종)**,
 **Phase 5 (v2.3 4온실 순서 햇살 → 가을 → 달빛 → 겨울 — 가을 온실 배경·식물 3종 추가로 총 12종 도감 완성 · 스테이지별 복원 포인트 매핑 1~10 햇살 · 11~15 가을 · 16~20 달빛 · 21~30 겨울 · 업적 "도감의 절반" 6종·"도감 완성" 12종 기준 갱신)**,
 **Phase 6 (v2.2 비주얼 퀄리티 업그레이드 — 식물 12종 보태니컬 일러스트 에셋 `plant_{id}.webp` + 성장 4단계 연동 · 퍼즐 보드·트레이·HUD·팝업·온실의 반투명 유리+따뜻한 오크 나무 UI · 보석 타일 입체 베벨/스페큘러/프리즘 빛 번짐 · 온실 God rays·오크 선반 · 스테이지 11~15 가을 온실 제목 정리)**,
-**Phase 7 (v2.10 통합 — 별 2·3개 점수 기준 현실화(시뮬레이터 클리어 분포 P25~35/P65~75) · BGM 4곡(퍼즐 전용 + 메뉴·햇살/가을/달빛·겨울 온실, `-21 dBFS` 정규화 OGG 루프) · 온실 꾸미기(장식 스냅 슬롯 4곳 × 기본/유리/오크 3스타일, 복원 1~4단계 해금, 밝은 유리 꾸미기 시트·로컬 저장))** 결과물이다.
+**Phase 7 (v2.10 통합 — 별 2·3개 점수 기준 현실화(시뮬레이터 클리어 분포 P25~35/P65~75) · BGM 4곡(퍼즐 전용 + 메뉴·햇살/가을/달빛·겨울 온실, `-21 dBFS` 정규화 OGG 루프) · 온실 꾸미기(장식 스냅 슬롯 4곳 × 기본/유리/오크 3스타일, 복원 1~4단계 해금, 밝은 유리 꾸미기 시트·로컬 저장))**, **v0.8.0-guide (실기기 테스트 반영 — BGM 트랙 전환 버그 수정(`BgmTrackState`) · 밝은 유리 게임 설명 시트 `HowToPlaySheet` + 상단 `?` 버튼 + 첫 스테이지 1 진입 1회 자동 팝업(`tutorial_seen`))** 결과물이다.
 
 - 규칙 전문(1~17장 규칙 v1 + 18~22장 Phase 2 + 23~27장 Phase 3 + 28~32장 Phase 4 + 33~36장 Phase 5 + 37장 Phase 6 + 38장 Phase 7): [`docs/glass-terra-rules-v1.md`](docs/glass-terra-rules-v1.md)
 - 스테이지 1~30 데이터: [`core/src/main/resources/stages.json`](core/src/main/resources/stages.json)
@@ -48,6 +48,8 @@ app/                                        Android 모듈 (Kotlin + Jetpack Com
     meta/Boosters.kt                        부스터 표시 정보·물방울 충전 비용(10)·재고 상한(9)
     meta/Achievements.kt                    Phase 4 업적 12종 정의·진행도 판정·보상 합계 (순수 Kotlin, AchievementsTest)
     audio/BgmPlayer.kt                      MediaPlayer 무한 루프 BGM 4곡 (GREENHOUSE 메뉴·햇살·도감 / AUTUMN 가을 / MOONLIT 달빛·겨울 / PUZZLE 퍼즐, ducking, 볼륨 배율, 백그라운드 정지)
+    audio/BgmTrackState.kt                  BGM 트랙 전환 상태 기계(요청 트랙과 실제 올라간 트랙 분리 — v0.8.0-guide 전환 버그 수정, 순수 Kotlin)
+    meta/TutorialGuide.kt                   게임 설명 자동 노출 규칙(스테이지 1 첫 진입 · `tutorial_seen`)
     audio/SfxPlayer.kt / Haptics.kt         SoundPool SFX 24종(차임·업적·이어하기 포함) · Vibrator/VibratorManager 햅틱 3종
     game/Timeline.kt                        MoveResult(events) → 연출 큐(MoveTimeline), v2.9 타이밍 밴드 + 가위/새로고침 큐
     game/GameSession.kt                     GameEngine 연결, withFrameNanos 프레임 루프, 입력 처리, 가위 확인 바·일일 보상·이어하기·업적
@@ -66,7 +68,8 @@ app/                                        Android 모듈 (Kotlin + Jetpack Com
     ui/CodexScreen.kt                       식물 도감 (온실별 묶음 3+3+3+3, 발견/개화·단계·설명·획득 경로, 총 12종)
     ui/SettingsSheet.kt                     Phase 4 설정 시트 (배경음악·효과음 켜기/끄기 + 볼륨 슬라이더, 햅틱)
     ui/AchievementsSheet.kt                 Phase 4 업적 시트(12종 진행도·보상) + 업적 토스트
-    ui/Buttons.kt / Theme.kt / Labels.kt    유리 버튼·아이콘(트로피·톱니 포함)·테마·목표 문구
+    ui/HowToPlaySheet.kt                    v0.8.0-guide 인게임 게임 설명 시트(밝은 유리 카드형 — 기본 배치·10개 폭발, 연쇄 폭발 팁, 특수 타일 & 부스터)
+    ui/Buttons.kt / Theme.kt / Labels.kt    유리 버튼·아이콘(트로피·톱니·물음표 포함)·테마·목표 문구
   src/main/res/raw/*.ogg                    유리 ASMR 효과음 키트 SFX 24개 + BGM 루프 4곡 (bgm_greenhouse·bgm_autumn·bgm_moon·bgm_puzzle, tools/render_kit_sfx.py · generate_bgm.py)
   src/main/res/drawable-nodpi/greenhouse_bg.webp         햇살 온실 배경 (AI 생성, tools/art/greenhouse_bg_raw.png)
   src/main/res/drawable-nodpi/autumn_greenhouse_bg.webp  가을 온실 배경 (AI 생성, tools/art/autumn_greenhouse_bg_raw.png, 인물 없음)
@@ -77,12 +80,14 @@ app/                                        Android 모듈 (Kotlin + Jetpack Com
   src/test/java/.../meta/GardenTest.kt      온실 4곳·식물 12종 성장 비용·복원 단계·해금 체인·장식 스냅 슬롯 JUnit 11개
   src/test/java/.../meta/DailyProgressTest.kt 일일 연속 클리어·보상·부스터 상수 JUnit 6개
   src/test/java/.../meta/AchievementsTest.kt  업적 12종 판정·보상 JUnit 5개
+  src/test/java/.../audio/BgmPlayerTest.kt     BGM 트랙 전환(GREENHOUSE→PUZZLE→AUTUMN→MOONLIT)·유지·백그라운드·음소거 JUnit 8개
+  src/test/java/.../meta/TutorialGuideTest.kt   게임 설명 자동 노출 규칙 JUnit 5개
 tools/render_kit_sfx.py                     유리 ASMR 효과음 키트 HTML 의 Web Audio 합성 엔진을 헤드리스 Chromium OfflineAudioContext 로 렌더링 → SFX 24종 OGG (kit 에 없는 슬롯은 키트 음색으로 파생)
 tools/generate_sfx.py                       (이전) numpy 합성 + 스테레오 리버브 SFX 생성 스크립트 — 현재 raw SFX 는 render_kit_sfx.py 결과물
 tools/generate_bgm.py                       tools/bgm_src/* 4곡(petals_under_glass·terracotta_afternoon·glasshouse_moon·puzzle_bgm_01) → -21 dBFS 무한 루프 OGG 4곡 (eq-power 크로스페이드)
 tools/plant_cutout.py                       tools/art/plant_{id}_raw.png(흰 배경) → 외곽선 정리·알파 투명화 → 600×800 WebP (Pillow+OpenCV)
 tools/bgm_src/* · tools/art/*.png           BGM 원본 4곡(사용자 제공) · 온실 배경 원본 이미지 4장
-docs/glass-terra-rules-v1.md               규칙 v1(1~17장) + Phase 2(18~22장) + Phase 3(23~27장) + Phase 4(28~32장) + Phase 5(33~36장) + Phase 6(37장) + Phase 7(38장)
+docs/glass-terra-rules-v1.md               규칙 v1(1~17장) + Phase 2(18~22장) + Phase 3(23~27장) + Phase 4(28~32장) + Phase 5(33~36장) + Phase 6(37장) + Phase 7(38장) + v0.8.0-guide(39장)
 docs/ci-build.yml                          `.github/workflows/build.yml` 로 복사해 쓰는 CI 워크플로 예시
 ```
 
@@ -99,9 +104,9 @@ JDK 17과 Android SDK(플랫폼 android-36, build-tools 35.0.0)가 필요하다
 ./gradlew :core:simulate
 ./gradlew :core:simulate -Pgames="500 2026 16"
 
-# Phase 7: 코어 테스트 + 앱 타임라인/가든/일일/업적 테스트(34개) + 디버그 APK 빌드
+# v0.8.0-guide: 코어 테스트 + 앱 타임라인/가든/일일/업적/BGM전환/튜토리얼 테스트(47개) + 디버그 APK 빌드
 ./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug -Duser.home=$HOME
-# → app/build/outputs/apk/debug/app-debug.apk  (0.7.0-v210)
+# → app/build/outputs/apk/debug/app-debug.apk  (0.8.0-guide)
 
 # 식물 일러스트 다시 만들기 (tools/art/plant_{id}_raw.png → plant_{id}.webp)
 python3 tools/plant_cutout.py
@@ -283,3 +288,23 @@ python3 tools/generate_bgm.py
 - **설정**: BGM·SFX 개별 볼륨 슬라이더(0~100%, 5% 단위)와 켜기/끄기(음소거)가 함께 동작하고 값이 기기에 저장된다(기존 구현 유지·점검).
   기존 유리 ASMR 효과음 키트 SFX 24종은 그대로 유지했다.
 - **빌드**: `versionCode 7`, `versionName "0.7.0-v210"` — `downloads/glass-terra-v7-debug.apk`.
+
+## v0.8.0-guide — BGM 전환 버그 수정 · 인게임 게임 설명
+
+실기기 테스트에서 발견된 두 가지를 고치고 더한 버전이다(규칙·스테이지·점수 밸런스는 그대로).
+
+- **BGM 트랙 전환 버그 수정** (`audio/BgmPlayer.kt` + `audio/BgmTrackState.kt`)
+  - 원인: `play(track)` 이 `current = track` 을 먼저 넣고 `startTrack()` 안에서 `current == track && ...` 로 비교해서,
+    첫 곡이 재생 중이면 다른 곡을 요청해도 "이미 같은 곡"으로 오인해 **절대 바뀌지 않았다**.
+  - 수정: **요청된 곡(`requested`) 과 실제로 플레이어에 올라간 곡(`loaded`)** 을 분리한 순수 Kotlin 상태 기계 `BgmTrackState` 를 두고,
+    `play()` 는 직전 요청과 비교해 유지(true→false)/교체(true→새 플레이어)를 판단한다. 다른 곡이면 기존 MediaPlayer 를 내리고 새 곡을 시작한다.
+    준비 중(`prepareAsync`) 교체·같은 곡 유지·BGM 껐다 켜기·백그라운드 복귀(그 사이 곡이 바뀌었으면 교체)도 같은 상태 기계로 처리한다.
+  - 테스트: `app/src/test/.../audio/BgmPlayerTest.kt` JUnit 8개 — `GREENHOUSE → PUZZLE → AUTUMN → MOONLIT` 전환마다 실제로 교체되는지,
+    같은 곡 재요청 유지, 준비 중 교체, 음소거 후 재개, 백그라운드 복귀, release 후 재시작 검증.
+- **인게임 게임 설명 / 튜토리얼** (`ui/HowToPlaySheet.kt` · `meta/TutorialGuide.kt` · `ProgressStore.kt`)
+  - 스테이지 선택 상단(능력치 줄 오른쪽)·플레이 HUD 줄·온실·도감 헤더의 **`?` 유리 버튼**으로 언제든 여는 **밝은 유리 카드형 시트**.
+  - 카드 3장: ① 기본 배치 & 10개 폭발 ② 도미노 연쇄 폭발 팁(주변 6칸 +1 · 9개 옆에서 촉발 → 고득점·별 3개의 핵심) ③ 특수 타일 & 부스터(프리즘·태양꽃·봉인 유리·가지치기 가위·트레이 새로고침).
+  - 첫 실행에서 **스테이지 1에 처음 들어갈 때 한 번 자동**으로 뜨고(`tutorial_seen` 미기록 시), "알겠어요!" 버튼·✕·백 버튼으로 닫힌다. 닫은 뒤에는 다시 자동으로 뜨지 않는다.
+  - 테스트: `app/src/test/.../meta/TutorialGuideTest.kt` JUnit 5개.
+- **빌드**: `versionCode 8`, `versionName "0.8.0-guide"` — `downloads/glass-terra-v8-debug.apk`.
+- 상세 설계·모듈 표는 `docs/glass-terra-rules-v1.md` §39.

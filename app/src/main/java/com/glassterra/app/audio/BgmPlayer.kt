@@ -28,6 +28,8 @@ enum class BgmTrack(val resId: Int, val volume: Float) {
  * MediaPlayer 기반 앰비언트 BGM 재생기 (v2.9 §10, §9.3).
  *
  * - 트랙을 바꾸면 이전 곡을 부드럽게 줄이고 새 곡을 처음부터 반복 재생한다.
+ *   (v0.8.0-guide: [BgmTrackState] 가 "요청된 곡"과 "실제로 올라간 곡"을 분리해 추적한다.
+ *    예전에는 play() 가 current 를 먼저 바꿔 버려 첫 곡 뒤엔 다른 곡으로 바뀌지 않았다.)
  * - [enabled] 가 false 면 멈춘다(상단 BGM 토글).
  * - [duck]/[unduck]: 연쇄·클리어 같은 주요 순간에 음악을 잠시 낮춘다.
  * - [pauseForBackground]/[resumeFromBackground]: 앱이 백그라운드로 가면 멈춘다.
@@ -35,12 +37,18 @@ enum class BgmTrack(val resId: Int, val volume: Float) {
 class BgmPlayer(context: Context) {
 
     private val appContext = context.applicationContext
+
+    /** 트랙 전환 판정(순수 Kotlin, BgmPlayerTest 로 검증). */
+    private val tracks = BgmTrackState()
+
     private var player: MediaPlayer? = null
-    private var current: BgmTrack? = null
-    private var preparingTrack: BgmTrack? = null
     private var baseVolume = 0.55f
     private var ducked = false
     private var pausedByLifecycle = false
+
+    /** 지금 재생(또는 준비) 중인 트랙. 테스트·디버그 확인용. */
+    internal val playingTrack: BgmTrack?
+        get() = tracks.loaded
 
     /** 사용자 배경음악 볼륨 배율(0f~1f, 설정 시트, Phase 4). 트랙 기본 음량에 곱해진다. */
     var volumeScale: Float = 1f
@@ -51,7 +59,7 @@ class BgmPlayer(context: Context) {
             val p = player ?: return
             try {
                 if (p.isPlaying) {
-                    val vol = volumeFor(current)
+                    val vol = volumeFor(tracks.requested)
                     p.setVolume(vol, vol)
                     baseVolume = vol
                 }
@@ -66,25 +74,33 @@ class BgmPlayer(context: Context) {
             field = value
             if (!changed) return
             if (value) {
-                if (!pausedByLifecycle) current?.let { startTrack(it) }
+                if (!pausedByLifecycle) tracks.requested?.let { startTrack(it) }
             } else {
                 releasePlayer()
-                preparingTrack = null
             }
         }
 
-    /** 지금 트랙을 재생한다. 같은 트랙이면 유지. */
+    /**
+     * 지금 트랙을 재생한다. 같은 트랙이 이미 재생 중이면 유지하고,
+     * 다른 트랙이면 기존 플레이어를 내리고 새 곡으로 교체한다.
+     */
     fun play(track: BgmTrack) {
-        current = track
-        if (!enabled || pausedByLifecycle) return
+        val shouldStart = tracks.onPlayRequested(track, isPlaying = isPlayerPlaying())
+        if (!enabled || pausedByLifecycle || !shouldStart) return
         startTrack(track)
+    }
+
+    private fun isPlayerPlaying(): Boolean = try {
+        player?.isPlaying == true
+    } catch (_: Exception) {
+        false
     }
 
     private fun startTrack(track: BgmTrack) {
         val p = player
-        if (p != null && current == track && (p.isPlaying || preparingTrack == track)) return
+        if (tracks.loaded == track && p != null && (isPlayerPlaying() || tracks.preparing == track)) return
         releasePlayer()
-        preparingTrack = track
+        tracks.onStart(track)
         val attrs = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_GAME)
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
@@ -100,7 +116,7 @@ class BgmPlayer(context: Context) {
             mp.setVolume(0f, 0f)
             mp.setOnPreparedListener { prepared ->
                 if (prepared === player) {
-                    if (preparingTrack == track) preparingTrack = null
+                    tracks.onPrepared(track)
                     prepared.start()
                     fadeTo(volumeFor(track))
                 }
@@ -110,6 +126,7 @@ class BgmPlayer(context: Context) {
         } catch (_: Exception) {
             // BGM 을 못 틀어도 게임은 정상 진행한다.
             player = null
+            tracks.onReleased()
         }
     }
 
@@ -134,7 +151,7 @@ class BgmPlayer(context: Context) {
         val p = player ?: return
         try {
             if (p.isPlaying) {
-                val v = volumeFor(current) * 0.35f
+                val v = volumeFor(tracks.requested) * 0.35f
                 p.setVolume(v, v)
             }
         } catch (_: Exception) {
@@ -148,7 +165,7 @@ class BgmPlayer(context: Context) {
         val p = player ?: return
         try {
             if (p.isPlaying) {
-                val v = volumeFor(current)
+                val v = volumeFor(tracks.requested)
                 p.setVolume(v, v)
                 baseVolume = v
             }
@@ -167,20 +184,23 @@ class BgmPlayer(context: Context) {
     fun resumeFromBackground() {
         pausedByLifecycle = false
         if (!enabled) return
-        val p = player
-        if (p != null) {
+        val wanted = tracks.trackToRestore(playerAlive = player != null)
+        if (wanted == null) {
+            // 같은 곡의 플레이어가 살아 있으면 그대로 재개한다.
+            val p = player ?: return
             try {
                 if (!p.isPlaying) p.start()
             } catch (_: Exception) {
-                current?.let { startTrack(it) }
+                tracks.requested?.let { startTrack(it) }
             }
-        } else {
-            current?.let { startTrack(it) }
+            return
         }
+        // 백그라운드에 있는 동안 곡이 바뀌었거나 플레이어가 없다 → 새 곡(또는 같은 곡)을 시작한다.
+        startTrack(wanted)
     }
 
     private fun releasePlayer() {
-        preparingTrack = null
+        tracks.onReleased()
         try {
             player?.stop()
         } catch (_: Exception) {
@@ -194,7 +214,7 @@ class BgmPlayer(context: Context) {
 
     fun release() {
         releasePlayer()
-        current = null
+        tracks.clear()
     }
 
     companion object {

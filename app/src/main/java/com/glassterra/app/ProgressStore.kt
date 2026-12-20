@@ -12,6 +12,7 @@ import com.glassterra.app.meta.DailyClearOutcome
 import com.glassterra.app.meta.DailyProgress
 import com.glassterra.app.meta.DailyState
 import com.glassterra.app.meta.Garden
+import com.glassterra.app.meta.TutorialGuide
 import com.glassterra.core.BoosterKind
 import com.glassterra.core.StageCatalog
 
@@ -106,6 +107,19 @@ class ProgressStore(context: Context) {
         get() = prefs.getBoolean("haptics_enabled", true)
         set(value) {
             prefs.edit().putBoolean("haptics_enabled", value).apply()
+            bump()
+        }
+
+    // ---- 게임 설명(튜토리얼) 자동 노출 (v0.8.0-guide) ----
+
+    /**
+     * 첫 실행 스테이지 1 진입에서 게임 설명 시트를 한 번 자동으로 띄웠는가.
+     * SharedPreferences 키는 `tutorial_seen`([TutorialGuide.PREFS_KEY]).
+     */
+    var tutorialSeen: Boolean
+        get() = prefs.getBoolean(TutorialGuide.PREFS_KEY, false)
+        set(value) {
+            prefs.edit().putBoolean(TutorialGuide.PREFS_KEY, value).apply()
             bump()
         }
 

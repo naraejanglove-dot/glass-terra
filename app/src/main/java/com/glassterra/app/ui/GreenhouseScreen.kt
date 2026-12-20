@@ -114,6 +114,7 @@ fun GreenhouseScreen(
     onToggleSfx: () -> Unit,
     onToggleHaptics: () -> Unit,
     onOpenSettings: (() -> Unit)? = null,
+    onOpenHelp: () -> Unit = {},
     selectedGhId: String = Garden.GREENHOUSE_SUNLIT,
     onSelectGreenhouse: (String) -> Unit = {},
     decoSheetOpen: Boolean = false,
@@ -194,6 +195,16 @@ fun GreenhouseScreen(
                 Text(gh.name, color = GT.Text, fontSize = 24.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                 Text(gh.englishSubtitle, color = GT.TextDim, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            GlassIconButton(
+                icon = IconKind.HELP,
+                size = 32.dp,
+                contentDescription = "게임 설명",
+                onClick = {
+                    sfx.play(Sfx.SELECT, volume = 0.7f)
+                    onOpenHelp()
+                },
+            )
+            Spacer(Modifier.width(5.dp))
             SoundToggles(
                 bgmOn = bgmOn, sfxOn = sfxOn, hapticsOn = hapticsOn,
                 onToggleBgm = onToggleBgm, onToggleSfx = onToggleSfx, onToggleHaptics = onToggleHaptics,

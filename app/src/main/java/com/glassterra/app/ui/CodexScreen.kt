@@ -53,6 +53,7 @@ fun CodexScreen(
     onToggleSfx: () -> Unit,
     onToggleHaptics: () -> Unit,
     onOpenSettings: (() -> Unit)? = null,
+    onOpenHelp: () -> Unit = {},
 ) {
     val version = store.version
     val unlocked = remember(version) { Garden.PLANTS.associate { it.id to store.isPlantUnlocked(it.id) } }
@@ -75,6 +76,16 @@ fun CodexScreen(
                 Text("식물 도감", color = GT.Text, fontSize = 24.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                 Text("햇살·가을·달빛·겨울 온실에서 만나는 식물 기록", color = GT.TextDim, fontSize = 10.5.sp)
             }
+            GlassIconButton(
+                icon = IconKind.HELP,
+                size = 32.dp,
+                contentDescription = "게임 설명",
+                onClick = {
+                    sfx.play(Sfx.SELECT, volume = 0.7f)
+                    onOpenHelp()
+                },
+            )
+            Spacer(Modifier.width(5.dp))
             SoundToggles(
                 bgmOn = bgmOn, sfxOn = sfxOn, hapticsOn = hapticsOn,
                 onToggleBgm = onToggleBgm, onToggleSfx = onToggleSfx, onToggleHaptics = onToggleHaptics,

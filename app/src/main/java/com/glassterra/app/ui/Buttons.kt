@@ -26,13 +26,15 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-enum class IconKind { BACK, SOUND_ON, SOUND_OFF, MUSIC_ON, MUSIC_OFF, VIBE_ON, VIBE_OFF, RESTART, SETTINGS, TROPHY }
+enum class IconKind { BACK, SOUND_ON, SOUND_OFF, MUSIC_ON, MUSIC_OFF, VIBE_ON, VIBE_OFF, RESTART, SETTINGS, TROPHY, HELP }
 
 /** 상단 바·팝업에 쓰는 작은 유리 버튼(아이콘은 직접 그린다). */
 @Composable
@@ -42,11 +44,17 @@ fun GlassIconButton(
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
     highlighted: Boolean = true,
+    contentDescription: String? = null,
 ) {
     val shape = RoundedCornerShape(12.dp)
     Box(
         modifier = modifier
             .size(size)
+            .then(
+                if (contentDescription != null) {
+                    Modifier.semantics { this.contentDescription = contentDescription }
+                } else Modifier,
+            )
             .glassChip(
                 corner = 12.dp,
                 accent = if (highlighted) GT.Accent else GT.Line,
@@ -235,6 +243,22 @@ fun GlassIconButton(
                     drawLine(tint, p(0.50f, 0.55f), p(0.50f, 0.74f), strokeWidth = w * 0.12f, cap = StrokeCap.Round)
                     drawLine(tint, p(0.30f, 0.84f), p(0.70f, 0.84f), strokeWidth = w * 0.12f, cap = StrokeCap.Round)
                     drawLine(tint, p(0.38f, 0.74f), p(0.62f, 0.74f), strokeWidth = w * 0.10f, cap = StrokeCap.Round)
+                }
+
+                IconKind.HELP -> {
+                    // 물음표: 위쪽 갈고리 호 + 짧은 줄기 + 아래 점
+                    val sw = w * 0.13f
+                    drawArc(
+                        color = tint,
+                        startAngle = 190f,
+                        sweepAngle = 250f,
+                        useCenter = false,
+                        topLeft = p(0.26f, 0.08f),
+                        size = Size(0.48f * w, 0.48f * h),
+                        style = Stroke(width = sw, cap = StrokeCap.Round),
+                    )
+                    drawLine(tint, p(0.50f, 0.56f), p(0.50f, 0.67f), strokeWidth = sw, cap = StrokeCap.Round)
+                    drawCircle(tint, radius = w * 0.075f, center = p(0.50f, 0.85f))
                 }
             }
         }

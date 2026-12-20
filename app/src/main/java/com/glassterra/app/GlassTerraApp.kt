@@ -29,6 +29,7 @@ import com.glassterra.app.game.FrameClock
 import com.glassterra.app.game.GameSession
 import com.glassterra.app.meta.AchievementDef
 import com.glassterra.app.meta.Garden
+import com.glassterra.app.meta.TutorialGuide
 import com.glassterra.app.ui.AchievementToast
 import com.glassterra.app.ui.AchievementsSheet
 import com.glassterra.app.ui.CodexScreen
@@ -39,6 +40,7 @@ import com.glassterra.app.ui.GreenhouseDecoSheet
 import com.glassterra.app.ui.GreenhouseScreen
 import com.glassterra.app.ui.HomeScreen
 import com.glassterra.app.ui.HomeTab
+import com.glassterra.app.ui.HowToPlaySheet
 import com.glassterra.app.ui.SettingsSheet
 import com.glassterra.app.ui.StageSelectScreen
 
@@ -90,6 +92,8 @@ fun GlassTerraApp() {
     var playing by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showAchievements by remember { mutableStateOf(false) }
+    // v0.8.0-guide: 게임 설명 시트 (상단 `?` 버튼 · 첫 실행 스테이지 1 진입 시 1회 자동)
+    var showHowTo by remember { mutableStateOf(false) }
     // Phase 7(v2.10): 선택한 온실(온실별 BGM 전환) · 온실 꾸미기 시트 · 장식 반짝임
     var greenhouseId by remember { mutableStateOf(Garden.GREENHOUSE_SUNLIT) }
     var showDeco by remember { mutableStateOf(false) }
@@ -124,11 +128,14 @@ fun GlassTerraApp() {
         if (bgmOn) bgm.play(bgmTrack)
     }
 
-    BackHandler(enabled = showDeco) { showDeco = false }
-    BackHandler(enabled = !showDeco && showSettings) { showSettings = false }
-    BackHandler(enabled = !showDeco && !showSettings && showAchievements) { showAchievements = false }
-    BackHandler(enabled = !showDeco && playing && !showSettings && !showAchievements) { playing = false }
-    BackHandler(enabled = !showDeco && !playing && !showSettings && !showAchievements && tab != HomeTab.PUZZLE) { tab = HomeTab.PUZZLE }
+    BackHandler(enabled = showHowTo) { showHowTo = false }
+    BackHandler(enabled = !showHowTo && showDeco) { showDeco = false }
+    BackHandler(enabled = !showHowTo && !showDeco && showSettings) { showSettings = false }
+    BackHandler(enabled = !showHowTo && !showDeco && !showSettings && showAchievements) { showAchievements = false }
+    BackHandler(enabled = !showHowTo && !showDeco && !showSettings && !showAchievements && playing) { playing = false }
+    BackHandler(enabled = !showHowTo && !showDeco && !playing && !showSettings && !showAchievements && tab != HomeTab.PUZZLE) { tab = HomeTab.PUZZLE }
+
+    val openHowTo = { showHowTo = true }
 
     val toggleSfx = {
         val next = !sfxOn
@@ -172,6 +179,7 @@ fun GlassTerraApp() {
                     onToggleBgm = toggleBgm,
                     onToggleHaptics = toggleHaptics,
                     onExit = { playing = false },
+                    onOpenHelp = openHowTo,
                 )
             } else {
                 HomeScreen(tab = tab, onTabChange = { tab = it }) {
@@ -190,9 +198,15 @@ fun GlassTerraApp() {
                                 showSettings = false
                                 showAchievements = true
                             },
+                            onOpenHelp = openHowTo,
                             onStartStage = { index ->
                                 session.startStage(index)
                                 playing = true
+                                // 첫 실행에서 스테이지 1에 처음 들어갈 때만 게임 설명을 자동으로 한 번 띄운다.
+                                if (TutorialGuide.shouldAutoShow(stageIndex = index, daily = false, tutorialSeen = store.tutorialSeen)) {
+                                    store.tutorialSeen = true
+                                    showHowTo = true
+                                }
                             },
                             onStartDaily = { date ->
                                 session.startDaily(date)
@@ -212,6 +226,7 @@ fun GlassTerraApp() {
                             onToggleSfx = toggleSfx,
                             onToggleHaptics = toggleHaptics,
                             onOpenSettings = openSettings,
+                            onOpenHelp = openHowTo,
                             selectedGhId = greenhouseId,
                             onSelectGreenhouse = { greenhouseId = it },
                             decoSheetOpen = showDeco,
@@ -231,6 +246,7 @@ fun GlassTerraApp() {
                             onToggleSfx = toggleSfx,
                             onToggleHaptics = toggleHaptics,
                             onOpenSettings = openSettings,
+                            onOpenHelp = openHowTo,
                         )
                     }
                 }
@@ -297,6 +313,10 @@ fun GlassTerraApp() {
         }
         if (showAchievements) {
             AchievementsSheet(store = store, onClose = { showAchievements = false })
+        }
+        // ---- v0.8.0-guide 오버레이: 게임 설명 시트 (밝은 유리 카드) ----
+        if (showHowTo) {
+            HowToPlaySheet(onClose = { showHowTo = false })
         }
         if (achievementToast.isNotEmpty()) {
             AchievementToast(

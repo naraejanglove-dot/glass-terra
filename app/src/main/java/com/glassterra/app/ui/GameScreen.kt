@@ -73,6 +73,7 @@ fun GameScreen(
     onToggleBgm: () -> Unit,
     onToggleHaptics: () -> Unit,
     onExit: () -> Unit,
+    onOpenHelp: () -> Unit = {},
 ) {
     val config = session.config ?: return
 
@@ -234,10 +235,21 @@ fun GameScreen(
 
             Spacer(Modifier.height(6.dp))
 
-            // ---- HUD: 목표 진행도 + 남은 이동 + 점수 (유리 HUD 카드) ----
+            // ---- HUD: 목표 진행도 + 게임 설명(?) + 남은 이동 + 점수 (유리 HUD 카드) ----
             Row(verticalAlignment = Alignment.CenterVertically) {
                 GoalChips(session = session, modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(6.dp))
+                GlassIconButton(
+                    icon = IconKind.HELP,
+                    size = 30.dp,
+                    highlighted = true,
+                    contentDescription = "게임 설명",
+                    onClick = {
+                        session.clickSound()
+                        onOpenHelp()
+                    },
+                )
+                Spacer(Modifier.width(6.dp))
                 Column(
                     modifier = Modifier
                         .glassPanel(

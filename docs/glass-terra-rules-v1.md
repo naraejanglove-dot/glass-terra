@@ -1085,3 +1085,72 @@ v2.10 기획서(4쪽, `Glass_Terra_v2.10_Visual_Design_Spec`)와 사용자 피�
 - APK: `downloads/glass-terra-v7-debug.apk` (`versionCode 7`, `versionName 0.7.0-v210`).
 - 실제 기기(에뮬레이터 포함) 실행·청음·시각 확인은 이 작업 환경에 기기가 없어 **미확인**이다(§보고 참고).
 
+
+---
+
+## 39. v0.8.0-guide — BGM 전환 버그 수정 · 인게임 게임 설명
+
+실기기 테스트에서 발견된 두 가지(트랙 전환 불가 · 게임 방법 안내 부재)를 수정·추가했다. 규칙·스테이지·점수 밸런스(`core`)는 변경하지 않는다.
+
+### 39.1 BGM 트랙 전환 버그와 수정 (`audio/BgmPlayer.kt` · `audio/BgmTrackState.kt`)
+
+- **증상**: 첫 곡(`GREENHOUSE`)이 재생된 뒤 스테이지에 들어가 `PUZZLE` 을 요청해도, 가을/달빛 온실로 가 `AUTUMN`/`MOONLIT` 을 요청해도 BGM 이 바뀌지 않았다.
+- **원인**: `play(track)` 이 먼저 `current = track` 을 대입한 뒤 `startTrack(track)` 을 호출하고, `startTrack()` 안에서
+  `if (p != null && current == track && (p.isPlaying || preparingTrack == track)) return` 으로 비교했다.
+  `current` 는 이미 새 트랙이고 첫 곡 플레이어는 재생 중이므로 조건이 항상 참 → 새 트랙을 시작하지 않고 돌아갔다.
+- **수정**: 트랙 전환 판단을 순수 Kotlin 상태 기계 **`BgmTrackState`** 로 분리했다.
+  - `requested` = 마지막으로 `play()` 요청이 들어온 곡(일시정지·음소거 뒤 복귀할 곡), `loaded` = 지금 MediaPlayer 에 올라가 있는 곡,
+    `preparing` = `prepareAsync()` 가 끝나기를 기다리는 곡.
+  - `onPlayRequested(track, isPlaying)`: 직전 `requested` 와 비교한다. 같은 곡이 이미 재생·준비 중이면 `false`(유지),
+    다른 곡이면 `true` → `BgmPlayer` 가 기존 플레이어를 release 하고 새 곡을 반복 재생한다.
+  - `onPrepared(track)`: 지금 `loaded` 인 곡의 콜백일 때만 `preparing` 을 비운다(교체 직후 늦게 도착한 이전 곡 콜백은 무시).
+  - `trackToRestore(playerAlive)`: 백그라운드에서 돌아올 때 요청 곡이 아직 플레이어에 살아 있으면 그 플레이어를 그대로 재개하고,
+    그 사이 곡이 바뀌었거나 플레이어가 없으면 새로 시작한다.
+- **검증**: `app/src/test/java/com/glassterra/app/audio/BgmPlayerTest.kt` (JUnit 8개) — `BgmTrackState` 를 `BgmPlayer` 와 같은 순서의
+  가짜 플레이어로 구동해 `GREENHOUSE → PUZZLE → AUTUMN → MOONLIT` 전환마다 실제로 교체(시작 4회·해제 3회)되는지, 같은 곡 재요청 유지,
+  준비 중 교체, 음소거 후 재개, 백그라운드 복귀, `release()` 후 재시작을 확인한다.
+
+### 39.2 인게임 게임 설명 시트 · 자동 튜토리얼 (`ui/HowToPlaySheet.kt` · `meta/TutorialGuide.kt` · `ProgressStore.kt`)
+
+- **진입점**: 상단 영역의 **`?` 유리 버튼**(`IconKind.HELP`, contentDescription "게임 설명").
+  - `StageSelectScreen`: 능력치 줄(물방울·씨앗·별) 오른쪽 끝(28dp).
+  - `GameScreen`: HUD 줄 — 목표 칩과 점수 카드 사이(30dp). 헤더의 제목 폭을 줄이지 않으려고 이 자리에 두었다.
+  - `GreenhouseScreen` · `CodexScreen`: 헤더의 사운드 토글 왼쪽(32dp).
+- **시트**: `HowToPlaySheet` — 밝은 유리의 중앙 카드(흰색→민트 유리 그라데이션 + 골드 액센트, 꾸미기 시트와 같은 맑은 팔레트).
+  스크롤 가능, 헤더에 `?` 배지·"게임 방법", 닫기 `✕`, 하단 **"알겠어요!"** 민트 버튼. 백 버튼으로도 닫힌다.
+  - 카드 1 **기본 배치 & 10개 폭발**: 아래 3칸 트레이의 타일을 같은 색 칸(또는 빈 칸)에 놓아 10개 이상이 되면 유리 타일 폭발.
+    그림: 트레이 타일 3개 → 10개가 되어 폭발하는 골드 타일.
+  - 카드 2 **도미노 연쇄 폭발 팁**: 칸이 터지면 주변 6칸이 +1씩 → 9개짜리 칸 옆에서 터뜨리면 연달아 폭발(고득점·별 3개의 핵심).
+    그림: 9개 타일 +1 → 10개 폭발.
+  - 카드 3 **특수 타일 & 부스터**: 프리즘(원하는 색으로 변신) · 태양꽃(주변 파문 +1) · 봉인 유리(옆 폭발로 깨짐) ·
+    가지치기 가위(스택 하나 정리) · 트레이 새로고침(트레이 3칸 새로 뽑기) 칩 5개.
+- **첫 실행 자동 노출**: `TutorialGuide.shouldAutoShow(stageIndex, daily, tutorialSeen)` =
+  `!daily && stageIndex == 0 && !tutorialSeen`. `GlassTerraApp` 의 `onStartStage` 에서 스테이지 1(index 0)에 들어갈 때
+  `tutorial_seen` 이 없으면 시트를 자동으로 띄우고 `store.tutorialSeen = true` 를 기록한다.
+  저장 키는 `glass_terra_p1` SharedPreferences 의 **`tutorial_seen`**(`ProgressStore.tutorialSeen`). 일일 도전·다른 스테이지에서는 자동으로 뜨지 않는다.
+- **검증**: `app/src/test/java/com/glassterra/app/meta/TutorialGuideTest.kt` (JUnit 5개).
+
+### 39.3 구현 모듈·검증
+
+| 파일 | 변경·추가 |
+|---|---|
+| `app/.../audio/BgmTrackState.kt` | **신규** — 요청/올라간/준비중 트랙 분리 상태 기계(순수 Kotlin) |
+| `app/.../audio/BgmPlayer.kt` | `BgmTrackState` 사용으로 트랙 전환 수정 · `resumeFromBackground` 교체 처리 · `playingTrack` 노출 |
+| `app/.../meta/TutorialGuide.kt` | **신규** — 게임 설명 자동 노출 규칙(`PREFS_KEY = "tutorial_seen"`) |
+| `app/.../ProgressStore.kt` | `tutorialSeen` 프로퍼티 추가 |
+| `app/.../ui/HowToPlaySheet.kt` | **신규** — 밝은 유리 카드형 게임 설명 시트(카드 3장 + 미니 그림 2종 + "알겠어요!") |
+| `app/.../ui/Buttons.kt` | `IconKind.HELP`(물음표) 아이콘 · `GlassIconButton` 에 선택적 `contentDescription` |
+| `app/.../ui/StageSelectScreen.kt` · `GameScreen.kt` · `GreenhouseScreen.kt` · `CodexScreen.kt` | `?` 게임 설명 버튼 · `onOpenHelp` 파라미터 · 버전 문구 `v0.8.0-guide` |
+| `app/.../GlassTerraApp.kt` | `showHowTo` 오버레이 · 백핸들러 우선순위 · 스테이지 1 첫 진입 자동 노출 |
+| `app/build.gradle.kts` | `versionCode 8`, `versionName "0.8.0-guide"` |
+| `app/src/test/java/.../audio/BgmPlayerTest.kt` | **신규** JUnit 8개 (트랙 전환·유지·준비중 교체·음소거·백그라운드·release) |
+| `app/src/test/java/.../meta/TutorialGuideTest.kt` | **신규** JUnit 5개 (자동 노출 규칙) |
+
+검증 명령:
+```bash
+./gradlew :core:test                 # 102개 통과 (core 변경 없음 · 결과 유지)
+./gradlew :app:testDebugUnitTest     # 47개 통과 (타임라인 12 · 가든 11 · 일일/부스터 6 · 업적 5 · BGM 전환 8 · 튜토리얼 5)
+./gradlew :app:assembleDebug -Duser.home=$HOME   # → app/build/outputs/apk/debug/app-debug.apk (0.8.0-guide)
+```
+- APK: `downloads/glass-terra-v8-debug.apk` (`versionCode 8`, `versionName 0.8.0-guide`).
+- 실제 기기(에뮬레이터 포함) 실행·청음·시각 확인은 이 작업 환경에 기기가 없어 **미확인**이다.

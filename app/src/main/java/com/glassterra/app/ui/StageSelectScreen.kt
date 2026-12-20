@@ -58,6 +58,7 @@ fun StageSelectScreen(
     onToggleHaptics: () -> Unit,
     onOpenSettings: (() -> Unit)? = null,
     onOpenAchievements: () -> Unit = {},
+    onOpenHelp: () -> Unit = {},
     onStartStage: (Int) -> Unit,
     onStartDaily: (String) -> Unit = {},
 ) {
@@ -129,6 +130,17 @@ fun StageSelectScreen(
             StatPill("물방울 $droplets", GT.Droplet)
             StatPill("씨앗 $seeds", GT.Seed)
             StatPill("별 $totalStars / ${store.maxTotalStars()}", GT.Gold)
+            Spacer(Modifier.weight(1f))
+            GlassIconButton(
+                icon = IconKind.HELP,
+                size = 28.dp,
+                highlighted = true,
+                contentDescription = "게임 설명",
+                onClick = {
+                    sfx.play(Sfx.SELECT, volume = 0.7f)
+                    onOpenHelp()
+                },
+            )
         }
         Spacer(Modifier.height(8.dp))
 
@@ -242,7 +254,7 @@ fun StageSelectScreen(
                 Spacer(Modifier.width(6.dp))
             }
             Text(
-                text = "v0.6.0-polish 빌드 · 기록은 이 기기에 저장",
+                text = "v0.8.0-guide 빌드 · 기록은 이 기기에 저장",
                 color = GT.TextDim.copy(alpha = 0.65f),
                 fontSize = 10.sp,
                 modifier = Modifier.weight(1f),
