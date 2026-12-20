@@ -31,10 +31,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** 홈 하단 탭: 퍼즐 · 햇살 온실 · 도감. */
+/** 홈 하단 탭: 퍼즐 · 온실(햇살·달빛) · 도감. */
 enum class HomeTab(val label: String) {
     PUZZLE("퍼즐"),
-    GREENHOUSE("햇살 온실"),
+    GREENHOUSE("온실"),
     CODEX("도감"),
 }
 

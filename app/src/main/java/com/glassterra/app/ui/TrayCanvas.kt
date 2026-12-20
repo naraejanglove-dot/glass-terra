@@ -136,6 +136,24 @@ fun TrayCanvas(
             strokeWidth = 1.5.dp.toPx(),
         )
 
+        // ---- 트레이 새로고침 연출: 패널 위로 스쳐 가는 은빛 쓸기 빛 (Phase 3) ----
+        session.refreshFlash?.let { rf ->
+            val p = ((tick - rf.startMs) / rf.durationMs.toFloat()).coerceIn(0f, 1f)
+            if (p in 0f..1f) {
+                val bandX = -w * 0.35f + (w * 1.45f) * easeOutCubic(p)
+                val a = (1f - p).coerceIn(0f, 1f)
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(Color.Transparent, Color(0xFFD8F4FF).copy(alpha = 0.42f * a), Color(0xFFFFF3C8).copy(alpha = 0.20f * a), Color.Transparent),
+                        start = Offset(bandX, 0f),
+                        end = Offset(bandX + w * 0.28f, h),
+                    ),
+                    topLeft = Offset(pad, pad),
+                    size = Size(w - pad * 2, h - pad * 2),
+                )
+            }
+        }
+
         val slotW = w / 3f
         val r = min(slotW * 0.275f, h * 0.33f)
         val selected = session.selectedSlot

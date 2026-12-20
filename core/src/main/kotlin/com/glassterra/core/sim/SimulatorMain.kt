@@ -33,6 +33,9 @@ fun main(args: Array<String>) {
     println("## Phase 2 기믹 지표 (스테이지 11~15)")
     println()
     println(Simulator.phase2Table(stats))
+    println("## Phase 3 기믹 지표 (스테이지 16~20)")
+    println()
+    println(Simulator.phase3Table(stats))
     println("## 목표 커브 대비")
     println()
     for (s in stats) {

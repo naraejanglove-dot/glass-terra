@@ -4,15 +4,21 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import com.glassterra.app.meta.Boosters
+import com.glassterra.app.meta.DailyClearOutcome
+import com.glassterra.app.meta.DailyProgress
+import com.glassterra.app.meta.DailyState
 import com.glassterra.app.meta.Garden
+import com.glassterra.core.BoosterKind
 import com.glassterra.core.StageCatalog
 
 /**
- * 스테이지 1~15 진행 상황(별·최고 점수·누적 물방울/씨앗), 햇살 온실(식물 성장·복원 진행도),
- * 설정(효과음·배경음악·진동 토글)을 SharedPreferences 에 저장한다.
+ * 스테이지 1~20 진행 상황(별·최고 점수·누적 물방울/씨앗), 온실 2곳(햇살·달빛) 복원 진행도,
+ * 식물 6종 성장, 부스터 재고, 일일 도전 기록(연속 클리어), 설정(효과음·배경음악·진동 토글)을
+ * SharedPreferences 에 저장한다.
  *
- * 기존 Phase 1 저장 키(`glass_terra_p1` 저장소의 `stars_*`, `best_*`, `droplets`, `seeds`,
- * `sfx_enabled`, `haptics_enabled`, `unlock_all`)를 그대로 이어 쓰므로 Phase 1 기록이 유지된다.
+ * 기존 Phase 1·2 저장 키(`glass_terra_p1` 저장소의 `stars_*`, `best_*`, `droplets`, `seeds`,
+ * `restore_points`, `plant_*`, `sfx_enabled`, `haptics_enabled`, `unlock_all`)를 그대로 이어 쓴다.
  *
  * [version] 은 Compose 상태로, 값을 바꿀 때마다 올라 화면이 즉시 새 값을 읽게 한다.
  */
@@ -21,6 +27,9 @@ class ProgressStore(context: Context) {
     companion object {
         const val STAGE_COUNT = StageCatalog.STAGE_COUNT
         private const val MAX_STARS_TOTAL = STAGE_COUNT * 3
+
+        /** 달빛 온실 복원 포인트가 쌓이는 스테이지 번호 범위(16~20). */
+        const val MOONLIT_STAGE_FROM = 16
     }
 
     private val prefs = context.applicationContext
@@ -54,7 +63,7 @@ class ProgressStore(context: Context) {
     /** 클리어한 가장 높은 스테이지(없으면 0). */
     fun maxClearedStage(): Int = (1..STAGE_COUNT).lastOrNull { isCleared(it) } ?: 0
 
-    /** 이어하기가 가리킬 스테이지(1~15). 모두 클리어했으면 마지막 스테이지. */
+    /** 이어하기가 가리킬 스테이지(1~20). 모두 클리어했으면 마지막 스테이지. */
     fun nextStageToPlay(): Int = (maxClearedStage() + 1).coerceIn(1, STAGE_COUNT)
 
     var unlockAll: Boolean
@@ -90,28 +99,42 @@ class ProgressStore(context: Context) {
         }
 
     /**
-     * 클리어 기록: 별은 최고값, 점수는 최고 기록, 물방울·씨앗은 누적한다.
-     * 온실 복원 포인트도 함께 쌓고(첫 클리어 2점·재클리어 1점), 새 복원 단계에 도달하면
-     * 보너스 물방울([Garden.RESTORE_REWARD_DROPLETS])을 준다.
+     * 클리어 기록: 별은 최고값, 점수는 최고 기록, 물방울·씨앗·부스터 보상은 누적한다.
      *
-     * @return 이 클리어로 온실 복원 단계가 올라갔으면 새 단계, 아니면 -1
+     * - 스테이지 1~15 클리어는 햇살 온실 복원 포인트, 16~20 클리어는 달빛 온실 복원 포인트가 쌓인다
+     *   (첫 클리어 2점·재클리어 1점, 8점마다 1단계). 새 복원 단계에 도달하면 보너스 물방울([Garden.RESTORE_REWARD_DROPLETS]).
+     * - [bonusScissors]·[bonusRefreshes] 는 스테이지 최초 클리어 부스터 보상이다.
+     *
+     * @return 이 클리어로 해당 온실의 복원 단계가 올라갔으면 새 단계, 아니면 -1
      */
-    fun recordClear(stage: Int, stars: Int, finalScore: Int, droplets: Int, seeds: Int): Int {
+    fun recordClear(
+        stage: Int,
+        stars: Int,
+        finalScore: Int,
+        droplets: Int,
+        seeds: Int,
+        bonusScissors: Int = 0,
+        bonusRefreshes: Int = 0,
+    ): Int {
         val oldStars = stars(stage)
         val oldBest = bestScore(stage)
         val firstClear = oldStars <= 0
-        val oldPoints = restorePoints()
+        val moonlit = stage >= MOONLIT_STAGE_FROM
+        val gain = Garden.restorePointsForClear(firstClear)
+        val oldPoints = if (moonlit) moonRestorePoints() else restorePoints()
         val oldStep = Garden.restoreStep(oldPoints)
-        val newPoints = oldPoints + Garden.restorePointsForClear(firstClear)
+        val newPoints = oldPoints + gain
         val newStep = Garden.restoreStep(newPoints)
         val bonus = if (newStep > oldStep) (newStep - oldStep) * Garden.RESTORE_REWARD_DROPLETS else 0
-        prefs.edit()
+        val edit = prefs.edit()
             .putInt("stars_$stage", maxOf(oldStars, stars))
             .putInt("best_$stage", maxOf(oldBest, finalScore))
             .putInt("droplets", droplets() + droplets + bonus)
             .putInt("seeds", seeds() + seeds)
-            .putInt("restore_points", newPoints)
-            .apply()
+        if (moonlit) edit.putInt("moon_restore_points", newPoints) else edit.putInt("restore_points", newPoints)
+        if (bonusScissors > 0) edit.putInt("boosters_scissors", scissors() + bonusScissors)
+        if (bonusRefreshes > 0) edit.putInt("boosters_refreshes", refreshes() + bonusRefreshes)
+        edit.apply()
         bump()
         return if (newStep > oldStep) newStep else -1
     }
@@ -141,11 +164,97 @@ class ProgressStore(context: Context) {
     }
 
     // ------------------------------------------------------------------
-    // 햇살 온실 — 식물 성장·도감
+    // 부스터 재고 (Phase 3)
+    // ------------------------------------------------------------------
+
+    /** 들고 있는 가위 개수. */
+    fun scissors(): Int = prefs.getInt("boosters_scissors", 0)
+
+    /** 들고 있는 트레이 새로고침 개수. */
+    fun refreshes(): Int = prefs.getInt("boosters_refreshes", 0)
+
+    fun boosterStock(kind: BoosterKind): Int = when (kind) {
+        BoosterKind.SCISSORS -> scissors()
+        BoosterKind.REFRESH -> refreshes()
+    }
+
+    /** 가위를 [n]개 더한다(최초 클리어 보상 등). */
+    fun addScissors(n: Int) {
+        if (n <= 0) return
+        prefs.edit().putInt("boosters_scissors", scissors() + n).apply()
+        bump()
+    }
+
+    /** 트레이 새로고침을 [n]개 더한다. */
+    fun addRefreshes(n: Int) {
+        if (n <= 0) return
+        prefs.edit().putInt("boosters_refreshes", refreshes() + n).apply()
+        bump()
+    }
+
+    /** 가위 1개를 소모한다. 없으면 false. */
+    fun spendScissor(): Boolean {
+        val have = scissors()
+        if (have <= 0) return false
+        prefs.edit().putInt("boosters_scissors", have - 1).apply()
+        bump()
+        return true
+    }
+
+    /** 트레이 새로고침 1개를 소모한다. 없으면 false. */
+    fun spendRefresh(): Boolean {
+        val have = refreshes()
+        if (have <= 0) return false
+        prefs.edit().putInt("boosters_refreshes", have - 1).apply()
+        bump()
+        return true
+    }
+
+    /** 물방울 [Boosters.DROPLET_COST] 개로 부스터 1개를 충전한다. 재고 상한·물방울 부족이면 false. */
+    fun buyBooster(kind: BoosterKind): Boolean {
+        if (!Boosters.canRecharge(boosterStock(kind))) return false
+        if (!spendDroplets(Boosters.DROPLET_COST)) return false
+        when (kind) {
+            BoosterKind.SCISSORS -> addScissors(1)
+            BoosterKind.REFRESH -> addRefreshes(1)
+        }
+        return true
+    }
+
+    // ------------------------------------------------------------------
+    // 온실 2곳 — 복원 진행도·해금
+    // ------------------------------------------------------------------
+
+    /** 햇살 온실 복원 포인트. */
+    fun restorePoints(): Int = prefs.getInt("restore_points", 0)
+
+    /** 햇살 온실 복원 단계(0~4). */
+    fun restoreStep(): Int = Garden.restoreStep(restorePoints())
+
+    /** 달빛 온실 복원 포인트. */
+    fun moonRestorePoints(): Int = prefs.getInt("moon_restore_points", 0)
+
+    /** 달빛 온실 복원 단계(0~4). */
+    fun moonRestoreStep(): Int = Garden.restoreStep(moonRestorePoints())
+
+    fun restorePointsOf(greenhouseId: String): Int =
+        if (greenhouseId == Garden.GREENHOUSE_MOONLIT) moonRestorePoints() else restorePoints()
+
+    fun restoreStepOf(greenhouseId: String): Int = Garden.restoreStep(restorePointsOf(greenhouseId))
+
+    /**
+     * 온실이 열려 있는가. 달빛 온실은 햇살 온실 복원 4단계(완전 복원) 또는 전체 열기로 열린다.
+     */
+    fun isGreenhouseUnlocked(greenhouseId: String): Boolean =
+        Garden.isGreenhouseUnlocked(greenhouseId, restoreStep(), unlockAll)
+
+    // ------------------------------------------------------------------
+    // 식물 성장·도감 (온실 2곳 · 식물 6종)
     // ------------------------------------------------------------------
 
     fun isPlantUnlocked(id: String): Boolean {
         val def = Garden.plant(id)
+        if (!isGreenhouseUnlocked(def.greenhouseId)) return false
         return prefs.getBoolean("plant_unlocked_$id", def.startsUnlocked)
     }
 
@@ -154,8 +263,10 @@ class ProgressStore(context: Context) {
 
     fun plantStages(): Map<String, Int> = Garden.PLANTS.associate { it.id to plantStage(it.id) }
 
-    /** 씨앗을 써서 잠긴 식물을 깨운다. */
+    /** 씨앗을 써서 잠긴 식물을 깨운다. 그 식물의 온실이 잠겨 있으면 깨울 수 없다. */
     fun unlockPlant(id: String): Boolean {
+        val def = Garden.plant(id)
+        if (!isGreenhouseUnlocked(def.greenhouseId)) return false
         if (isPlantUnlocked(id)) return true
         if (!spendSeeds(Garden.UNLOCK_SEED_COST)) return false
         prefs.edit().putBoolean("plant_unlocked_$id", true).apply()
@@ -180,12 +291,47 @@ class ProgressStore(context: Context) {
     }
 
     // ------------------------------------------------------------------
-    // 햇살 온실 복원 진행도
+    // 일일 도전 (Phase 3)
     // ------------------------------------------------------------------
 
-    fun restorePoints(): Int = prefs.getInt("restore_points", 0)
+    fun dailyState(): DailyState = DailyProgress.state(
+        lastClearedDate = prefs.getString("daily_last_date", null),
+        streak = prefs.getInt("daily_streak", 0),
+        bestStreak = prefs.getInt("daily_best_streak", 0),
+    )
 
-    fun restoreStep(): Int = Garden.restoreStep(restorePoints())
+    /** [date] 의 일일 도전을 이미 클리어했는가. */
+    fun isDailyCleared(date: String): Boolean = dailyState().lastClearedDate == date
+
+    fun dailyStreak(): Int = dailyState().streak
+
+    fun dailyBestStreak(): Int = dailyState().bestStreak
+
+    fun dailyBestScore(date: String): Int = prefs.getInt("daily_best_score_$date", 0)
+
+    fun dailyBestStars(date: String): Int = prefs.getInt("daily_best_stars_$date", 0)
+
+    /**
+     * 일일 도전 클리어 기록. 하루 첫 클리어에만 물방울·씨앗(연속 보너스 포함)을 지급한다.
+     * 같은 날 재도전은 최고 점수·별만 갱신한다.
+     */
+    fun recordDailyClear(date: String, stars: Int, finalScore: Int): DailyClearOutcome {
+        val state = dailyState()
+        val outcome = DailyProgress.applyClear(state, date, stars)
+        val edit = prefs.edit()
+            .putInt("daily_best_score_$date", maxOf(dailyBestScore(date), finalScore))
+            .putInt("daily_best_stars_$date", maxOf(dailyBestStars(date), stars))
+        if (outcome.firstToday) {
+            edit.putString("daily_last_date", outcome.date)
+            edit.putInt("daily_streak", outcome.streak)
+            edit.putInt("daily_best_streak", outcome.bestStreak)
+            edit.putInt("droplets", droplets() + outcome.droplets)
+            edit.putInt("seeds", seeds() + outcome.seeds)
+        }
+        edit.apply()
+        bump()
+        return outcome
+    }
 
     fun clearProgressForTests() {
         prefs.edit().clear().apply()

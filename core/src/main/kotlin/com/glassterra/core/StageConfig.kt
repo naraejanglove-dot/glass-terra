@@ -66,6 +66,11 @@ data class Goal(val type: GoalType, val target: Int, val color: TileColor? = nul
  * @param sunflowerEnabled 태양꽃 에너지·타일 사용 가능 여부(v2.7 §2.2)
  * @param sunflowerStart 스테이지 시작 시 들고 시작하는 태양꽃 타일 개수(튜토리얼용)
  * @param sealed 봉인된 유리 칸 목록(v2.7 §4.1)
+ * @param scissorStart 스테이지 시작 시 무료로 들고 시작하는 가위 개수(Phase 3, v2.7 §3.1)
+ * @param refreshStart 스테이지 시작 시 무료로 들고 시작하는 트레이 새로고침 개수(Phase 3, v2.7 §3.2)
+ * @param scissorReward 최초 클리어 보상 가위 개수
+ * @param refreshReward 최초 클리어 보상 트레이 새로고침 개수
+ * @param dailyDate 일일 도전이면 그 날짜(YYYY-MM-DD), 일반 스테이지면 null(Phase 3)
  */
 data class StageConfig(
     val stage: Int,
@@ -84,6 +89,11 @@ data class StageConfig(
     val sunflowerEnabled: Boolean = false,
     val sunflowerStart: Int = 0,
     val sealed: List<SealedCell> = emptyList(),
+    val scissorStart: Int = 0,
+    val refreshStart: Int = 0,
+    val scissorReward: Int = 0,
+    val refreshReward: Int = 0,
+    val dailyDate: String? = null,
 ) {
     init {
         require(moves > 0) { "moves 는 1 이상이어야 합니다." }
@@ -94,10 +104,20 @@ data class StageConfig(
         require(sunflowerStart in 0..Rules.SUNFLOWER_MAX_CHARGES) {
             "sunflowerStart 는 0~${Rules.SUNFLOWER_MAX_CHARGES} 이어야 합니다: $sunflowerStart"
         }
+        require(scissorStart >= 0) { "scissorStart 는 0 이상이어야 합니다: $scissorStart" }
+        require(refreshStart >= 0) { "refreshStart 는 0 이상이어야 합니다: $refreshStart" }
+        require(scissorReward >= 0) { "scissorReward 는 0 이상이어야 합니다: $scissorReward" }
+        require(refreshReward >= 0) { "refreshReward 는 0 이상이어야 합니다: $refreshReward" }
+        if (dailyDate != null) {
+            require(Regex("\\d{4}-\\d{2}-\\d{2}").matches(dailyDate)) { "dailyDate 형식은 YYYY-MM-DD 입니다: $dailyDate" }
+        }
     }
 
     /** 프리즘 타일이 등장하는 스테이지인가. */
     val hasPrism: Boolean get() = prismRate > 0.0
+
+    /** 일일 도전 설정인가. */
+    val isDaily: Boolean get() = dailyDate != null
 
     /** 이 스테이지의 초기 보드(초기 타일 + 봉인된 유리). */
     fun createBoard(): Board = Board.of(initialTiles, sealed.map { it.coord to it.hp })

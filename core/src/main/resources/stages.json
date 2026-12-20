@@ -7,14 +7,43 @@
       "subtitle": "기본 배치와 첫 폭발",
       "hint": "빈 칸에는 아무 색, 같은 색 칸에는 같은 색만 놓을 수 있어요.",
       "moves": 8,
-      "initialTray": ["coral", "mint", "blue"],
-      "initialTiles": [
-        {"q": 0, "r": 0, "color": "coral", "count": 8},
-        {"q": -1, "r": 0, "color": "mint", "count": 4},
-        {"q": 1, "r": 0, "color": "blue", "count": 4},
-        {"q": 0, "r": 1, "color": "gold", "count": 3}
+      "initialTray": [
+        "coral",
+        "mint",
+        "blue"
       ],
-      "goals": [{"type": "TOTAL_EXPLOSIONS", "target": 1}],
+      "initialTiles": [
+        {
+          "q": 0,
+          "r": 0,
+          "color": "coral",
+          "count": 8
+        },
+        {
+          "q": -1,
+          "r": 0,
+          "color": "mint",
+          "count": 4
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "color": "blue",
+          "count": 4
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "color": "gold",
+          "count": 3
+        }
+      ],
+      "goals": [
+        {
+          "type": "TOTAL_EXPLOSIONS",
+          "target": 1
+        }
+      ],
       "star2Score": 480,
       "star3Score": 520,
       "dropletsClear": 10,
@@ -26,14 +55,43 @@
       "subtitle": "같은 색 10개를 모아 폭발",
       "hint": "같은 색이 10개가 되면 저절로 폭발해요.",
       "moves": 14,
-      "initialTray": ["coral", "mint", "blue"],
-      "initialTiles": [
-        {"q": 0, "r": 0, "color": "coral", "count": 7},
-        {"q": 1, "r": 0, "color": "mint", "count": 7},
-        {"q": -1, "r": 0, "color": "blue", "count": 3},
-        {"q": 0, "r": 1, "color": "gold", "count": 3}
+      "initialTray": [
+        "coral",
+        "mint",
+        "blue"
       ],
-      "goals": [{"type": "TOTAL_EXPLOSIONS", "target": 2}],
+      "initialTiles": [
+        {
+          "q": 0,
+          "r": 0,
+          "color": "coral",
+          "count": 7
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "color": "mint",
+          "count": 7
+        },
+        {
+          "q": -1,
+          "r": 0,
+          "color": "blue",
+          "count": 3
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "color": "gold",
+          "count": 3
+        }
+      ],
+      "goals": [
+        {
+          "type": "TOTAL_EXPLOSIONS",
+          "target": 2
+        }
+      ],
       "star2Score": 620,
       "star3Score": 640,
       "dropletsClear": 10,
@@ -45,14 +103,43 @@
       "subtitle": "트레이 3개를 원하는 순서로",
       "hint": "트레이 세 타일은 원하는 순서로 골라 쓸 수 있어요.",
       "moves": 18,
-      "initialTray": ["coral", "mint", "blue"],
-      "initialTiles": [
-        {"q": -1, "r": 0, "color": "coral", "count": 6},
-        {"q": 0, "r": 0, "color": "mint", "count": 6},
-        {"q": 1, "r": 0, "color": "blue", "count": 6},
-        {"q": 0, "r": 1, "color": "gold", "count": 4}
+      "initialTray": [
+        "coral",
+        "mint",
+        "blue"
       ],
-      "goals": [{"type": "TOTAL_EXPLOSIONS", "target": 3}],
+      "initialTiles": [
+        {
+          "q": -1,
+          "r": 0,
+          "color": "coral",
+          "count": 6
+        },
+        {
+          "q": 0,
+          "r": 0,
+          "color": "mint",
+          "count": 6
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "color": "blue",
+          "count": 6
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "color": "gold",
+          "count": 4
+        }
+      ],
+      "goals": [
+        {
+          "type": "TOTAL_EXPLOSIONS",
+          "target": 3
+        }
+      ],
       "star2Score": 700,
       "star3Score": 720,
       "dropletsClear": 10,
@@ -64,16 +151,55 @@
       "subtitle": "보드 빈 칸 관리하기",
       "hint": "빈 칸이 줄면 놓을 곳이 막혀요. 같은 색 스택에 합쳐 보세요.",
       "moves": 20,
-      "initialTray": ["coral", "mint", "gold"],
-      "initialTiles": [
-        {"q": 0, "r": -1, "color": "coral", "count": 6},
-        {"q": -1, "r": 0, "color": "coral", "count": 5},
-        {"q": 0, "r": 0, "color": "mint", "count": 6},
-        {"q": 1, "r": 0, "color": "blue", "count": 6},
-        {"q": 0, "r": 1, "color": "gold", "count": 5},
-        {"q": 1, "r": -1, "color": "gold", "count": 3}
+      "initialTray": [
+        "coral",
+        "mint",
+        "gold"
       ],
-      "goals": [{"type": "TOTAL_EXPLOSIONS", "target": 3}],
+      "initialTiles": [
+        {
+          "q": 0,
+          "r": -1,
+          "color": "coral",
+          "count": 6
+        },
+        {
+          "q": -1,
+          "r": 0,
+          "color": "coral",
+          "count": 5
+        },
+        {
+          "q": 0,
+          "r": 0,
+          "color": "mint",
+          "count": 6
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "color": "blue",
+          "count": 6
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "color": "gold",
+          "count": 5
+        },
+        {
+          "q": 1,
+          "r": -1,
+          "color": "gold",
+          "count": 3
+        }
+      ],
+      "goals": [
+        {
+          "type": "TOTAL_EXPLOSIONS",
+          "target": 3
+        }
+      ],
       "star2Score": 700,
       "star3Score": 720,
       "dropletsClear": 10,
@@ -85,18 +211,71 @@
       "subtitle": "폭발의 파문으로 연쇄 폭발",
       "hint": "폭발 옆의 같은 색 스택은 1개 늘어나요. 9개 옆에서 터뜨려 보세요!",
       "moves": 15,
-      "initialTray": ["coral", "mint", "blue"],
-      "initialTiles": [
-        {"q": -1, "r": 0, "color": "coral", "count": 9},
-        {"q": 0, "r": 0, "color": "coral", "count": 9},
-        {"q": 1, "r": 0, "color": "coral", "count": 9},
-        {"q": 1, "r": -1, "color": "mint", "count": 7},
-        {"q": 0, "r": -1, "color": "mint", "count": 7},
-        {"q": -1, "r": 1, "color": "blue", "count": 7},
-        {"q": 0, "r": 1, "color": "blue", "count": 7},
-        {"q": 1, "r": 1, "color": "gold", "count": 7}
+      "initialTray": [
+        "coral",
+        "mint",
+        "blue"
       ],
-      "goals": [{"type": "TOTAL_EXPLOSIONS", "target": 7}, {"type": "CHAIN_BURSTS", "target": 1}],
+      "initialTiles": [
+        {
+          "q": -1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 0,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 1,
+          "r": -1,
+          "color": "mint",
+          "count": 7
+        },
+        {
+          "q": 0,
+          "r": -1,
+          "color": "mint",
+          "count": 7
+        },
+        {
+          "q": -1,
+          "r": 1,
+          "color": "blue",
+          "count": 7
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "color": "blue",
+          "count": 7
+        },
+        {
+          "q": 1,
+          "r": 1,
+          "color": "gold",
+          "count": 7
+        }
+      ],
+      "goals": [
+        {
+          "type": "TOTAL_EXPLOSIONS",
+          "target": 7
+        },
+        {
+          "type": "CHAIN_BURSTS",
+          "target": 1
+        }
+      ],
       "star2Score": 1300,
       "star3Score": 1320,
       "dropletsClear": 10,
@@ -108,15 +287,54 @@
       "subtitle": "블루 타일 2번 폭발시키기",
       "hint": "이번엔 블루 타일 폭발이 목표예요.",
       "moves": 15,
-      "initialTray": ["blue", "coral", "mint"],
-      "initialTiles": [
-        {"q": 0, "r": 0, "color": "blue", "count": 8},
-        {"q": 1, "r": 0, "color": "blue", "count": 8},
-        {"q": -1, "r": 0, "color": "mint", "count": 5},
-        {"q": 0, "r": 1, "color": "gold", "count": 6},
-        {"q": 1, "r": -1, "color": "coral", "count": 3}
+      "initialTray": [
+        "blue",
+        "coral",
+        "mint"
       ],
-      "goals": [{"type": "COLOR_EXPLOSIONS", "target": 2, "color": "blue"}, {"type": "TOTAL_EXPLOSIONS", "target": 3}],
+      "initialTiles": [
+        {
+          "q": 0,
+          "r": 0,
+          "color": "blue",
+          "count": 8
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "color": "blue",
+          "count": 8
+        },
+        {
+          "q": -1,
+          "r": 0,
+          "color": "mint",
+          "count": 5
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "color": "gold",
+          "count": 6
+        },
+        {
+          "q": 1,
+          "r": -1,
+          "color": "coral",
+          "count": 3
+        }
+      ],
+      "goals": [
+        {
+          "type": "COLOR_EXPLOSIONS",
+          "target": 2,
+          "color": "blue"
+        },
+        {
+          "type": "TOTAL_EXPLOSIONS",
+          "target": 3
+        }
+      ],
       "star2Score": 600,
       "star3Score": 620,
       "dropletsClear": 10,
@@ -128,16 +346,65 @@
       "subtitle": "산호·민트를 각각 2번 폭발",
       "hint": "어느 색부터 채울지 계획해 보세요.",
       "moves": 15,
-      "initialTray": ["coral", "mint", "blue"],
-      "initialTiles": [
-        {"q": -1, "r": 0, "color": "coral", "count": 8},
-        {"q": 0, "r": -1, "color": "coral", "count": 8},
-        {"q": 0, "r": 0, "color": "mint", "count": 8},
-        {"q": 1, "r": 0, "color": "mint", "count": 8},
-        {"q": 0, "r": 1, "color": "blue", "count": 5},
-        {"q": 1, "r": -1, "color": "gold", "count": 6}
+      "initialTray": [
+        "coral",
+        "mint",
+        "blue"
       ],
-      "goals": [{"type": "COLOR_EXPLOSIONS", "target": 2, "color": "coral"}, {"type": "COLOR_EXPLOSIONS", "target": 2, "color": "mint"}, {"type": "TOTAL_EXPLOSIONS", "target": 5}],
+      "initialTiles": [
+        {
+          "q": -1,
+          "r": 0,
+          "color": "coral",
+          "count": 8
+        },
+        {
+          "q": 0,
+          "r": -1,
+          "color": "coral",
+          "count": 8
+        },
+        {
+          "q": 0,
+          "r": 0,
+          "color": "mint",
+          "count": 8
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "color": "mint",
+          "count": 8
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "color": "blue",
+          "count": 5
+        },
+        {
+          "q": 1,
+          "r": -1,
+          "color": "gold",
+          "count": 6
+        }
+      ],
+      "goals": [
+        {
+          "type": "COLOR_EXPLOSIONS",
+          "target": 2,
+          "color": "coral"
+        },
+        {
+          "type": "COLOR_EXPLOSIONS",
+          "target": 2,
+          "color": "mint"
+        },
+        {
+          "type": "TOTAL_EXPLOSIONS",
+          "target": 5
+        }
+      ],
       "star2Score": 800,
       "star3Score": 820,
       "dropletsClear": 10,
@@ -149,18 +416,71 @@
       "subtitle": "한 번에 3연쇄 폭발",
       "hint": "9개 사이의 8개를 채우면 3연쇄가 준비돼요.",
       "moves": 15,
-      "initialTray": ["coral", "mint", "blue"],
-      "initialTiles": [
-        {"q": -1, "r": 0, "color": "coral", "count": 9},
-        {"q": 0, "r": 0, "color": "coral", "count": 8},
-        {"q": 1, "r": 0, "color": "coral", "count": 9},
-        {"q": -1, "r": 1, "color": "mint", "count": 9},
-        {"q": 0, "r": 1, "color": "mint", "count": 8},
-        {"q": 1, "r": 1, "color": "mint", "count": 9},
-        {"q": 0, "r": -1, "color": "blue", "count": 5},
-        {"q": 1, "r": -1, "color": "gold", "count": 6}
+      "initialTray": [
+        "coral",
+        "mint",
+        "blue"
       ],
-      "goals": [{"type": "MAX_CHAIN", "target": 3}, {"type": "TOTAL_EXPLOSIONS", "target": 7}],
+      "initialTiles": [
+        {
+          "q": -1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 0,
+          "r": 0,
+          "color": "coral",
+          "count": 8
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": -1,
+          "r": 1,
+          "color": "mint",
+          "count": 9
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "color": "mint",
+          "count": 8
+        },
+        {
+          "q": 1,
+          "r": 1,
+          "color": "mint",
+          "count": 9
+        },
+        {
+          "q": 0,
+          "r": -1,
+          "color": "blue",
+          "count": 5
+        },
+        {
+          "q": 1,
+          "r": -1,
+          "color": "gold",
+          "count": 6
+        }
+      ],
+      "goals": [
+        {
+          "type": "MAX_CHAIN",
+          "target": 3
+        },
+        {
+          "type": "TOTAL_EXPLOSIONS",
+          "target": 7
+        }
+      ],
       "star2Score": 1600,
       "star3Score": 1620,
       "dropletsClear": 10,
@@ -172,17 +492,70 @@
       "subtitle": "배운 규칙을 모두 활용",
       "hint": "블루 2번, 연쇄 1번, 그리고 총 7번의 폭발!",
       "moves": 16,
-      "initialTray": ["blue", "coral", "mint"],
-      "initialTiles": [
-        {"q": 0, "r": 0, "color": "blue", "count": 8},
-        {"q": 1, "r": 0, "color": "blue", "count": 8},
-        {"q": -1, "r": 1, "color": "coral", "count": 9},
-        {"q": 0, "r": 1, "color": "coral", "count": 8},
-        {"q": 1, "r": 1, "color": "coral", "count": 9},
-        {"q": -1, "r": 0, "color": "mint", "count": 7},
-        {"q": 0, "r": -1, "color": "mint", "count": 7}
+      "initialTray": [
+        "blue",
+        "coral",
+        "mint"
       ],
-      "goals": [{"type": "COLOR_EXPLOSIONS", "target": 2, "color": "blue"}, {"type": "CHAIN_BURSTS", "target": 1}, {"type": "TOTAL_EXPLOSIONS", "target": 7}],
+      "initialTiles": [
+        {
+          "q": 0,
+          "r": 0,
+          "color": "blue",
+          "count": 8
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "color": "blue",
+          "count": 8
+        },
+        {
+          "q": -1,
+          "r": 1,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "color": "coral",
+          "count": 8
+        },
+        {
+          "q": 1,
+          "r": 1,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": -1,
+          "r": 0,
+          "color": "mint",
+          "count": 7
+        },
+        {
+          "q": 0,
+          "r": -1,
+          "color": "mint",
+          "count": 7
+        }
+      ],
+      "goals": [
+        {
+          "type": "COLOR_EXPLOSIONS",
+          "target": 2,
+          "color": "blue"
+        },
+        {
+          "type": "CHAIN_BURSTS",
+          "target": 1
+        },
+        {
+          "type": "TOTAL_EXPLOSIONS",
+          "target": 7
+        }
+      ],
       "star2Score": 1120,
       "star3Score": 1140,
       "dropletsClear": 10,
@@ -194,18 +567,76 @@
       "subtitle": "챕터의 마지막 시험",
       "hint": "골드 2번, 3연쇄, 그리고 총 8번의 폭발까지!",
       "moves": 16,
-      "initialTray": ["gold", "coral", "mint"],
-      "initialTiles": [
-        {"q": -1, "r": 0, "color": "gold", "count": 7},
-        {"q": 0, "r": -1, "color": "gold", "count": 7},
-        {"q": -1, "r": 1, "color": "coral", "count": 9},
-        {"q": 0, "r": 1, "color": "coral", "count": 8},
-        {"q": 1, "r": 1, "color": "coral", "count": 9},
-        {"q": 1, "r": 0, "color": "mint", "count": 8},
-        {"q": 1, "r": -1, "color": "mint", "count": 8},
-        {"q": 0, "r": 0, "color": "blue", "count": 8}
+      "initialTray": [
+        "gold",
+        "coral",
+        "mint"
       ],
-      "goals": [{"type": "COLOR_EXPLOSIONS", "target": 2, "color": "gold"}, {"type": "MAX_CHAIN", "target": 3}, {"type": "TOTAL_EXPLOSIONS", "target": 8}],
+      "initialTiles": [
+        {
+          "q": -1,
+          "r": 0,
+          "color": "gold",
+          "count": 7
+        },
+        {
+          "q": 0,
+          "r": -1,
+          "color": "gold",
+          "count": 7
+        },
+        {
+          "q": -1,
+          "r": 1,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "color": "coral",
+          "count": 8
+        },
+        {
+          "q": 1,
+          "r": 1,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "color": "mint",
+          "count": 8
+        },
+        {
+          "q": 1,
+          "r": -1,
+          "color": "mint",
+          "count": 8
+        },
+        {
+          "q": 0,
+          "r": 0,
+          "color": "blue",
+          "count": 8
+        }
+      ],
+      "goals": [
+        {
+          "type": "COLOR_EXPLOSIONS",
+          "target": 2,
+          "color": "gold"
+        },
+        {
+          "type": "MAX_CHAIN",
+          "target": 3
+        },
+        {
+          "type": "TOTAL_EXPLOSIONS",
+          "target": 8
+        }
+      ],
       "star2Score": 1420,
       "star3Score": 1440,
       "dropletsClear": 10,
@@ -217,15 +648,44 @@
       "subtitle": "어떤 색으로도 변하는 프리즘 타일",
       "hint": "프리즘 타일은 빈 칸에 놓을 때 원하는 색을 고를 수 있어요.",
       "moves": 15,
-      "initialTray": ["coral", "mint", "prism"],
+      "initialTray": [
+        "coral",
+        "mint",
+        "prism"
+      ],
       "prismRate": 0.1,
       "initialTiles": [
-        {"q": 0, "r": 0, "color": "coral", "count": 7},
-        {"q": 1, "r": 0, "color": "mint", "count": 7},
-        {"q": -1, "r": 0, "color": "blue", "count": 7},
-        {"q": 0, "r": 1, "color": "gold", "count": 7}
+        {
+          "q": 0,
+          "r": 0,
+          "color": "coral",
+          "count": 7
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "color": "mint",
+          "count": 7
+        },
+        {
+          "q": -1,
+          "r": 0,
+          "color": "blue",
+          "count": 7
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "color": "gold",
+          "count": 7
+        }
       ],
-      "goals": [{"type": "TOTAL_EXPLOSIONS", "target": 4}],
+      "goals": [
+        {
+          "type": "TOTAL_EXPLOSIONS",
+          "target": 4
+        }
+      ],
       "star2Score": 740,
       "star3Score": 760,
       "dropletsClear": 10,
@@ -237,20 +697,73 @@
       "subtitle": "연쇄 폭발로 태양꽃을 피워요",
       "hint": "2연쇄 이상 터지면 태양꽃 에너지가 차요. 3칸이 차면 태양꽃으로 한 칸을 터뜨려요!",
       "moves": 8,
-      "initialTray": ["coral", "mint", "blue"],
+      "initialTray": [
+        "coral",
+        "mint",
+        "blue"
+      ],
       "sunflowerEnabled": true,
       "sunflowerStart": 1,
       "initialTiles": [
-        {"q": -1, "r": 0, "color": "coral", "count": 9},
-        {"q": 0, "r": 0, "color": "coral", "count": 9},
-        {"q": 1, "r": 0, "color": "coral", "count": 9},
-        {"q": -1, "r": 1, "color": "mint", "count": 9},
-        {"q": 0, "r": 1, "color": "mint", "count": 8},
-        {"q": 1, "r": 1, "color": "mint", "count": 9},
-        {"q": 0, "r": -1, "color": "blue", "count": 7},
-        {"q": 1, "r": -1, "color": "gold", "count": 6}
+        {
+          "q": -1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 0,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": -1,
+          "r": 1,
+          "color": "mint",
+          "count": 9
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "color": "mint",
+          "count": 8
+        },
+        {
+          "q": 1,
+          "r": 1,
+          "color": "mint",
+          "count": 9
+        },
+        {
+          "q": 0,
+          "r": -1,
+          "color": "blue",
+          "count": 7
+        },
+        {
+          "q": 1,
+          "r": -1,
+          "color": "gold",
+          "count": 6
+        }
       ],
-      "goals": [{"type": "TOTAL_EXPLOSIONS", "target": 7}, {"type": "CHAIN_BURSTS", "target": 2}],
+      "goals": [
+        {
+          "type": "TOTAL_EXPLOSIONS",
+          "target": 7
+        },
+        {
+          "type": "CHAIN_BURSTS",
+          "target": 2
+        }
+      ],
       "star2Score": 1620,
       "star3Score": 1640,
       "dropletsClear": 10,
@@ -262,19 +775,65 @@
       "subtitle": "봉인 칸에서 폭발시켜 봉인을 깨요",
       "hint": "봉인된 유리 칸에서 폭발하면 봉인이 깨져요. 봉인 칸에도 같은 색을 쌓을 수 있어요.",
       "moves": 8,
-      "initialTray": ["coral", "mint", "blue"],
+      "initialTray": [
+        "coral",
+        "mint",
+        "blue"
+      ],
       "sealed": [
-        {"q": 0, "r": 0, "hp": 1},
-        {"q": 0, "r": 1, "hp": 1}
+        {
+          "q": 0,
+          "r": 0,
+          "hp": 1
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "hp": 1
+        }
       ],
       "initialTiles": [
-        {"q": 0, "r": 0, "color": "coral", "count": 8},
-        {"q": -1, "r": 0, "color": "coral", "count": 9},
-        {"q": 0, "r": 1, "color": "mint", "count": 8},
-        {"q": 1, "r": 0, "color": "blue", "count": 8},
-        {"q": 0, "r": -1, "color": "gold", "count": 8}
+        {
+          "q": 0,
+          "r": 0,
+          "color": "coral",
+          "count": 8
+        },
+        {
+          "q": -1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "color": "mint",
+          "count": 8
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "color": "blue",
+          "count": 8
+        },
+        {
+          "q": 0,
+          "r": -1,
+          "color": "gold",
+          "count": 8
+        }
       ],
-      "goals": [{"type": "TOTAL_EXPLOSIONS", "target": 5}, {"type": "SEAL_BREAKS", "target": 2}],
+      "goals": [
+        {
+          "type": "TOTAL_EXPLOSIONS",
+          "target": 5
+        },
+        {
+          "type": "SEAL_BREAKS",
+          "target": 2
+        }
+      ],
       "star2Score": 800,
       "star3Score": 820,
       "dropletsClear": 10,
@@ -286,24 +845,84 @@
       "subtitle": "프리즘·태양꽃·봉인을 함께",
       "hint": "봉인된 산호 스택 옆의 9개 두 칸을 이용하면 연쇄로 봉인을 깰 수 있어요.",
       "moves": 7,
-      "initialTray": ["coral", "mint", "blue"],
+      "initialTray": [
+        "coral",
+        "mint",
+        "blue"
+      ],
       "prismRate": 0.08,
       "sunflowerEnabled": true,
       "sunflowerStart": 1,
       "sealed": [
-        {"q": 0, "r": 0, "hp": 1},
-        {"q": 0, "r": 1, "hp": 1}
+        {
+          "q": 0,
+          "r": 0,
+          "hp": 1
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "hp": 1
+        }
       ],
       "initialTiles": [
-        {"q": 0, "r": 0, "color": "coral", "count": 8},
-        {"q": -1, "r": 0, "color": "coral", "count": 9},
-        {"q": 1, "r": 0, "color": "coral", "count": 9},
-        {"q": 0, "r": 1, "color": "mint", "count": 8},
-        {"q": 1, "r": 1, "color": "mint", "count": 8},
-        {"q": 0, "r": -1, "color": "blue", "count": 8},
-        {"q": 1, "r": -1, "color": "gold", "count": 8}
+        {
+          "q": 0,
+          "r": 0,
+          "color": "coral",
+          "count": 8
+        },
+        {
+          "q": -1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "color": "mint",
+          "count": 8
+        },
+        {
+          "q": 1,
+          "r": 1,
+          "color": "mint",
+          "count": 8
+        },
+        {
+          "q": 0,
+          "r": -1,
+          "color": "blue",
+          "count": 8
+        },
+        {
+          "q": 1,
+          "r": -1,
+          "color": "gold",
+          "count": 8
+        }
       ],
-      "goals": [{"type": "TOTAL_EXPLOSIONS", "target": 6}, {"type": "CHAIN_BURSTS", "target": 1}, {"type": "SEAL_BREAKS", "target": 1}],
+      "goals": [
+        {
+          "type": "TOTAL_EXPLOSIONS",
+          "target": 6
+        },
+        {
+          "type": "CHAIN_BURSTS",
+          "target": 1
+        },
+        {
+          "type": "SEAL_BREAKS",
+          "target": 1
+        }
+      ],
       "star2Score": 1000,
       "star3Score": 1020,
       "dropletsClear": 10,
@@ -315,26 +934,636 @@
       "subtitle": "모든 규칙을 활용하는 마지막 시험",
       "hint": "프리즘·태양꽃·봉인 유리를 모두 활용해 3연쇄와 봉인 해제에 도전해요!",
       "moves": 11,
-      "initialTray": ["coral", "mint", "blue"],
+      "initialTray": [
+        "coral",
+        "mint",
+        "blue"
+      ],
       "prismRate": 0.08,
       "sunflowerEnabled": true,
       "sunflowerStart": 1,
       "sealed": [
-        {"q": 0, "r": 0, "hp": 1},
-        {"q": 0, "r": 1, "hp": 1}
+        {
+          "q": 0,
+          "r": 0,
+          "hp": 1
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "hp": 1
+        }
       ],
       "initialTiles": [
-        {"q": 0, "r": 0, "color": "coral", "count": 9},
-        {"q": -1, "r": 0, "color": "coral", "count": 9},
-        {"q": 1, "r": 0, "color": "coral", "count": 9},
-        {"q": 0, "r": 1, "color": "mint", "count": 9},
-        {"q": -1, "r": 1, "color": "mint", "count": 9},
-        {"q": 0, "r": -1, "color": "blue", "count": 7},
-        {"q": 1, "r": -1, "color": "gold", "count": 7}
+        {
+          "q": 0,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": -1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "color": "mint",
+          "count": 9
+        },
+        {
+          "q": -1,
+          "r": 1,
+          "color": "mint",
+          "count": 9
+        },
+        {
+          "q": 0,
+          "r": -1,
+          "color": "blue",
+          "count": 7
+        },
+        {
+          "q": 1,
+          "r": -1,
+          "color": "gold",
+          "count": 7
+        }
       ],
-      "goals": [{"type": "TOTAL_EXPLOSIONS", "target": 7}, {"type": "MAX_CHAIN", "target": 3}, {"type": "SEAL_BREAKS", "target": 2}],
+      "goals": [
+        {
+          "type": "TOTAL_EXPLOSIONS",
+          "target": 7
+        },
+        {
+          "type": "MAX_CHAIN",
+          "target": 3
+        },
+        {
+          "type": "SEAL_BREAKS",
+          "target": 2
+        }
+      ],
       "star2Score": 1440,
       "star3Score": 1480,
+      "dropletsClear": 12,
+      "seedFirstClear": 1
+    },
+    {
+      "stage": 16,
+      "title": "가위의 등장",
+      "subtitle": "가위로 막힌 스택을 정리해 공간을 확보",
+      "hint": "가위 버튼을 누르고 정리할 스택을 고르면 통째로 비워져요. 빈 칸이 줄면 가위로 공간을 확보해요!",
+      "moves": 8,
+      "initialTray": [
+        "coral",
+        "mint",
+        "blue"
+      ],
+      "scissorStart": 1,
+      "scissorReward": 1,
+      "initialTiles": [
+        {
+          "q": -1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 0,
+          "r": 0,
+          "color": "coral",
+          "count": 8
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 0,
+          "r": -1,
+          "color": "blue",
+          "count": 8
+        },
+        {
+          "q": 1,
+          "r": -1,
+          "color": "gold",
+          "count": 8
+        },
+        {
+          "q": 2,
+          "r": -1,
+          "color": "gold",
+          "count": 8
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "color": "mint",
+          "count": 8
+        },
+        {
+          "q": -3,
+          "r": 0,
+          "color": "gold",
+          "count": 1
+        },
+        {
+          "q": -2,
+          "r": 0,
+          "color": "blue",
+          "count": 2
+        },
+        {
+          "q": -2,
+          "r": 1,
+          "color": "coral",
+          "count": 1
+        },
+        {
+          "q": -1,
+          "r": 1,
+          "color": "gold",
+          "count": 2
+        },
+        {
+          "q": 1,
+          "r": 1,
+          "color": "mint",
+          "count": 1
+        },
+        {
+          "q": 0,
+          "r": -2,
+          "color": "blue",
+          "count": 1
+        },
+        {
+          "q": 1,
+          "r": -2,
+          "color": "mint",
+          "count": 1
+        },
+        {
+          "q": 2,
+          "r": -2,
+          "color": "coral",
+          "count": 2
+        },
+        {
+          "q": -2,
+          "r": 2,
+          "color": "gold",
+          "count": 1
+        },
+        {
+          "q": 0,
+          "r": 2,
+          "color": "blue",
+          "count": 2
+        },
+        {
+          "q": -3,
+          "r": 1,
+          "color": "mint",
+          "count": 2
+        },
+        {
+          "q": 2,
+          "r": 0,
+          "color": "mint",
+          "count": 1
+        },
+        {
+          "q": -3,
+          "r": 2,
+          "color": "gold",
+          "count": 1
+        },
+        {
+          "q": -1,
+          "r": 2,
+          "color": "coral",
+          "count": 2
+        },
+        {
+          "q": -2,
+          "r": -1,
+          "color": "blue",
+          "count": 2
+        }
+      ],
+      "goals": [
+        {
+          "type": "TOTAL_EXPLOSIONS",
+          "target": 6
+        },
+        {
+          "type": "CHAIN_BURSTS",
+          "target": 1
+        }
+      ],
+      "star2Score": 1000,
+      "star3Score": 1020,
+      "dropletsClear": 10,
+      "seedFirstClear": 0
+    },
+    {
+      "stage": 17,
+      "title": "새로고침의 바람",
+      "subtitle": "트레이 새로고침으로 새 기회 만들기",
+      "hint": "새로고침 버튼을 누르면 트레이 3장이 모두 새 타일로 바뀌어요. 연달아 쓰지는 못해요.",
+      "moves": 7,
+      "initialTray": [
+        "coral",
+        "mint",
+        "blue"
+      ],
+      "prismRate": 0.08,
+      "refreshStart": 1,
+      "refreshReward": 1,
+      "initialTiles": [
+        {
+          "q": -1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 0,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": -1,
+          "r": 1,
+          "color": "mint",
+          "count": 9
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "color": "mint",
+          "count": 8
+        },
+        {
+          "q": 1,
+          "r": 1,
+          "color": "mint",
+          "count": 9
+        },
+        {
+          "q": 0,
+          "r": -1,
+          "color": "blue",
+          "count": 7
+        },
+        {
+          "q": 1,
+          "r": -1,
+          "color": "gold",
+          "count": 6
+        }
+      ],
+      "goals": [
+        {
+          "type": "TOTAL_EXPLOSIONS",
+          "target": 7
+        },
+        {
+          "type": "CHAIN_BURSTS",
+          "target": 2
+        }
+      ],
+      "star2Score": 1620,
+      "star3Score": 1640,
+      "dropletsClear": 10,
+      "seedFirstClear": 0,
+      "sunflowerEnabled": true,
+      "sunflowerStart": 1
+    },
+    {
+      "stage": 18,
+      "title": "봉인의 정원",
+      "subtitle": "봉인 유리와 부스터를 함께",
+      "hint": "봉인된 두 칸에서 폭발을 일으키고, 막히면 가위와 새로고침으로 판을 이어 가요.",
+      "moves": 6,
+      "initialTray": [
+        "coral",
+        "mint",
+        "blue"
+      ],
+      "prismRate": 0.08,
+      "scissorStart": 1,
+      "refreshStart": 1,
+      "sealed": [
+        {
+          "q": 0,
+          "r": 0,
+          "hp": 1
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "hp": 1
+        }
+      ],
+      "initialTiles": [
+        {
+          "q": 0,
+          "r": 0,
+          "color": "coral",
+          "count": 8
+        },
+        {
+          "q": -1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "color": "mint",
+          "count": 8
+        },
+        {
+          "q": -1,
+          "r": 1,
+          "color": "mint",
+          "count": 9
+        },
+        {
+          "q": 1,
+          "r": 1,
+          "color": "mint",
+          "count": 8
+        },
+        {
+          "q": 0,
+          "r": -1,
+          "color": "blue",
+          "count": 8
+        },
+        {
+          "q": 1,
+          "r": -1,
+          "color": "gold",
+          "count": 8
+        }
+      ],
+      "goals": [
+        {
+          "type": "TOTAL_EXPLOSIONS",
+          "target": 6
+        },
+        {
+          "type": "CHAIN_BURSTS",
+          "target": 1
+        },
+        {
+          "type": "SEAL_BREAKS",
+          "target": 2
+        }
+      ],
+      "star2Score": 1000,
+      "star3Score": 1020,
+      "dropletsClear": 10,
+      "seedFirstClear": 0
+    },
+    {
+      "stage": 19,
+      "title": "수정의 연쇄",
+      "subtitle": "세 기믹과 부스터의 종합",
+      "hint": "두 줄의 9 스택을 차례로 터뜨리면 3연쇄와 봉인 해제가 한 번에 이뤄져요!",
+      "moves": 9,
+      "initialTray": [
+        "coral",
+        "mint",
+        "blue"
+      ],
+      "prismRate": 0.08,
+      "sunflowerEnabled": true,
+      "sunflowerStart": 1,
+      "scissorStart": 1,
+      "refreshStart": 1,
+      "sealed": [
+        {
+          "q": 0,
+          "r": 0,
+          "hp": 1
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "hp": 1
+        }
+      ],
+      "initialTiles": [
+        {
+          "q": 0,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": -1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "color": "mint",
+          "count": 9
+        },
+        {
+          "q": -1,
+          "r": 1,
+          "color": "mint",
+          "count": 9
+        },
+        {
+          "q": 1,
+          "r": 1,
+          "color": "mint",
+          "count": 9
+        },
+        {
+          "q": 0,
+          "r": -1,
+          "color": "blue",
+          "count": 7
+        },
+        {
+          "q": 1,
+          "r": -1,
+          "color": "gold",
+          "count": 7
+        }
+      ],
+      "goals": [
+        {
+          "type": "TOTAL_EXPLOSIONS",
+          "target": 8
+        },
+        {
+          "type": "MAX_CHAIN",
+          "target": 3
+        },
+        {
+          "type": "SEAL_BREAKS",
+          "target": 2
+        }
+      ],
+      "star2Score": 1720,
+      "star3Score": 1760,
+      "dropletsClear": 10,
+      "seedFirstClear": 0
+    },
+    {
+      "stage": 20,
+      "title": "달빛 온실의 문",
+      "subtitle": "세 번째 챕터의 마지막 시험",
+      "hint": "프리즘·태양꽃·봉인·가위·새로고침을 모두 활용해 2연쇄 두 번과 3연쇄에 도전해요!",
+      "moves": 12,
+      "initialTray": [
+        "coral",
+        "mint",
+        "blue"
+      ],
+      "prismRate": 0.1,
+      "sunflowerEnabled": true,
+      "sunflowerStart": 1,
+      "scissorStart": 1,
+      "refreshStart": 1,
+      "scissorReward": 1,
+      "refreshReward": 1,
+      "sealed": [
+        {
+          "q": 0,
+          "r": 0,
+          "hp": 1
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "hp": 1
+        }
+      ],
+      "initialTiles": [
+        {
+          "q": -1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 0,
+          "r": 0,
+          "color": "coral",
+          "count": 8
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": -1,
+          "r": 1,
+          "color": "mint",
+          "count": 8
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "color": "mint",
+          "count": 8
+        },
+        {
+          "q": 1,
+          "r": 1,
+          "color": "mint",
+          "count": 8
+        },
+        {
+          "q": 0,
+          "r": -1,
+          "color": "blue",
+          "count": 8
+        },
+        {
+          "q": -1,
+          "r": -1,
+          "color": "blue",
+          "count": 8
+        },
+        {
+          "q": -2,
+          "r": 0,
+          "color": "gold",
+          "count": 8
+        },
+        {
+          "q": -2,
+          "r": 1,
+          "color": "gold",
+          "count": 8
+        }
+      ],
+      "goals": [
+        {
+          "type": "TOTAL_EXPLOSIONS",
+          "target": 10
+        },
+        {
+          "type": "MAX_CHAIN",
+          "target": 3
+        },
+        {
+          "type": "CHAIN_BURSTS",
+          "target": 2
+        },
+        {
+          "type": "SEAL_BREAKS",
+          "target": 2
+        }
+      ],
+      "star2Score": 1720,
+      "star3Score": 1800,
       "dropletsClear": 12,
       "seedFirstClear": 1
     }

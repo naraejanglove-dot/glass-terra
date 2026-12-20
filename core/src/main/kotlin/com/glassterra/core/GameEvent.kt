@@ -22,6 +22,9 @@ enum class GameEventType {
     GREENHOUSE_RESTORED,
     STAGE_CLEARED,
     STAGE_FAILED,
+
+    /** Phase 3 확장: 부스터(가위·트레이 새로고침) 사용. */
+    BOOSTER_USED,
 }
 
 /** v2.9 §2 연출 강도 체계 (Level 1~4). */
@@ -149,9 +152,31 @@ data class RewardCollected(
     val droplets: Int,
     val seeds: Int,
     val isFirstClear: Boolean,
+    /** 최초 클리어 보상 가위(Phase 3). */
+    val scissors: Int = 0,
+    /** 최초 클리어 보상 트레이 새로고침(Phase 3). */
+    val refreshes: Int = 0,
 ) : GameEvent {
     override val type: GameEventType get() = GameEventType.REWARD_COLLECTED
     override val level: EventLevel get() = EventLevel.SUCCESS
+}
+
+/**
+ * 부스터 사용 (Phase 3, v2.7 §3).
+ *
+ * - 가위: [booster] = "SCISSORS", [coord] 칸의 스택([removedColor] × [removedCount])을 통째로 제거했다.
+ * - 트레이 새로고침: [booster] = "REFRESH", 트레이 3칸이 새 타일로 교체됐다.
+ */
+data class BoosterUsed(
+    val booster: BoosterKind,
+    val coord: HexCoord? = null,
+    val removedColor: TileColor? = null,
+    val removedCount: Int = 0,
+    val scissorsLeft: Int = 0,
+    val refreshesLeft: Int = 0,
+) : GameEvent {
+    override val type: GameEventType get() = GameEventType.BOOSTER_USED
+    override val level: EventLevel get() = EventLevel.SPECIAL
 }
 
 /** 식물 성장 (v2.3 확장 — P0 미사용). */

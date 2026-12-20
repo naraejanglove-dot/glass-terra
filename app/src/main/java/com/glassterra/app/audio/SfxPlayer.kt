@@ -5,7 +5,7 @@ import android.media.AudioAttributes
 import android.media.SoundPool
 import com.glassterra.app.R
 
-/** v2.9 합성 사운드 목록(+ Phase 2 특수 타일·온실 소리). 파일은 `tools/generate_sfx.py` 가 만든 `res/raw` 의 스테레오 ogg 들이다. */
+/** v2.9 합성 사운드 목록(+ Phase 2 특수 타일·온실 소리, Phase 3 부스터 소리). 파일은 `tools/generate_sfx.py` 가 만든 `res/raw` 의 스테레오 ogg 들이다. */
 enum class Sfx(val resId: Int) {
     SELECT(R.raw.sfx_select),
     PLACE(R.raw.sfx_place),
@@ -26,6 +26,8 @@ enum class Sfx(val resId: Int) {
     DROPLET(R.raw.sfx_droplet),
     GROW(R.raw.sfx_grow),
     BLOOM(R.raw.sfx_bloom),
+    SCISSORS(R.raw.sfx_scissors),
+    REFRESH(R.raw.sfx_refresh),
 }
 
 /**

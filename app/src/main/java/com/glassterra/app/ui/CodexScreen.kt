@@ -56,6 +56,9 @@ fun CodexScreen(
     val version = store.version
     val unlocked = remember(version) { Garden.PLANTS.associate { it.id to store.isPlantUnlocked(it.id) } }
     val stages = remember(version) { store.plantStages() }
+    val greenhouseUnlocked = remember(version) {
+        Garden.GREENHOUSES.associate { it.id to store.isGreenhouseUnlocked(it.id) }
+    }
     val found = Garden.foundCount { unlocked[it] == true }
     val bloomed = Garden.bloomedCount { stages[it] ?: 0 }
     val total = Garden.PLANTS.size
@@ -69,7 +72,7 @@ fun CodexScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("식물 도감", color = GT.Text, fontSize = 24.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                Text("햇살 온실에서 만나는 식물 기록", color = GT.TextDim, fontSize = 10.5.sp)
+                Text("햇살 온실과 달빛 온실에서 만나는 식물 기록", color = GT.TextDim, fontSize = 10.5.sp)
             }
             SoundToggles(
                 bgmOn = bgmOn, sfxOn = sfxOn, hapticsOn = hapticsOn,
@@ -116,22 +119,49 @@ fun CodexScreen(
         }
         Spacer(Modifier.height(8.dp))
 
-        // ---- 식물 카드 목록 ----
+        // ---- 식물 카드 목록 (온실별 묶음: 햇살 온실 3종 · 달빛 온실 3종) ----
         Column(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            for (def in Garden.PLANTS) {
-                val isFound = unlocked[def.id] == true
-                val stage = stages[def.id] ?: 0
-                PlantCodexCard(
-                    def = def,
-                    found = isFound,
-                    stage = stage,
-                    clock = clock,
-                )
+            for (gh in Garden.GREENHOUSES) {
+                val ghOpen = greenhouseUnlocked[gh.id] == true
+                val ghPlants = Garden.plantsFor(gh.id)
+                val ghFound = Garden.foundCountIn(gh.id) { unlocked[it] == true }
+                val ghBloomed = Garden.bloomedCountIn(gh.id) { stages[it] ?: 0 }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = gh.name,
+                        color = if (gh.id == Garden.GREENHOUSE_MOONLIT) Color(0xFFBEE3FF) else GT.GoldLight,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Black,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = if (ghOpen) "발견 $ghFound/${ghPlants.size} · 개화 $ghBloomed/${ghPlants.size}" else "잠김 · ${gh.unlockHint}",
+                        color = GT.TextDim,
+                        fontSize = 10.5.sp,
+                        maxLines = 1,
+                    )
+                }
+                for (def in ghPlants) {
+                    val isFound = unlocked[def.id] == true
+                    val stage = stages[def.id] ?: 0
+                    PlantCodexCard(
+                        def = def,
+                        found = isFound,
+                        stage = stage,
+                        clock = clock,
+                        greenhouseLocked = !ghOpen,
+                    )
+                }
             }
             Spacer(Modifier.height(6.dp))
         }
@@ -145,6 +175,7 @@ private fun PlantCodexCard(
     found: Boolean,
     stage: Int,
     clock: FrameClock,
+    greenhouseLocked: Boolean = false,
 ) {
     val shape = RoundedCornerShape(20.dp)
     val bloomed = found && stage >= Garden.MAX_STAGE
@@ -236,7 +267,8 @@ private fun PlantCodexCard(
                     )
                 } else {
                     Text(
-                        text = "미발견 · 씨앗 1개로 깨우면 기록돼요",
+                        text = if (greenhouseLocked) "미발견 · ${Garden.greenhouse(def.greenhouseId).name}을 먼저 열어 주세요"
+                        else "미발견 · 씨앗 1개로 깨우면 기록돼요",
                         color = GT.TextDim,
                         fontSize = 10.sp,
                     )
@@ -246,7 +278,7 @@ private fun PlantCodexCard(
         Spacer(Modifier.height(8.dp))
         Text(
             text = when {
-                !found -> "발견 경로 · ${def.source}"
+                !found -> (if (greenhouseLocked) "잠긴 온실 · ${def.source}" else "발견 경로 · ${def.source}")
                 bloomed -> def.description
                 else -> def.description + "\n\n개화하면 완성된 모습과 함께 이 도감이 반짝입니다."
             },
@@ -257,7 +289,7 @@ private fun PlantCodexCard(
         if (found) {
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "발견 기록 · ${if (bloomed) "햇살 온실에서 활짝 개화" else "${Garden.stageName(stage)} 단계까지 자람"}",
+                text = "발견 기록 · ${if (bloomed) "${Garden.greenhouse(def.greenhouseId).name}에서 활짝 개화" else "${Garden.stageName(stage)} 단계까지 자람"}",
                 color = GT.GoldLight.copy(alpha = 0.85f),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -268,7 +300,11 @@ private fun PlantCodexCard(
 
 @Composable
 private fun RarityPill(rarity: PlantRarity) {
-    val col = if (rarity == PlantRarity.RARE) Color(0xFFB8B3FF) else GT.Accent
+    val col = when (rarity) {
+        PlantRarity.RARE -> Color(0xFFB8B3FF)
+        PlantRarity.EPIC -> Color(0xFFFFC27A)
+        PlantRarity.COMMON -> GT.Accent
+    }
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))

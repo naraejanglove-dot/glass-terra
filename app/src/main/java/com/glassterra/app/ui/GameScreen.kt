@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,8 +31,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -160,14 +164,14 @@ fun GameScreen(
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = "STAGE ${config.stage}",
+                        text = if (session.isDaily) "DAILY · ${config.dailyDate}" else "STAGE ${config.stage}",
                         color = GT.Accent,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 2.sp,
                     )
                     Text(
-                        text = config.title,
+                        text = if (session.isDaily) "일일 도전 · ${config.subtitle}" else config.title,
                         color = GT.Text,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
@@ -250,13 +254,16 @@ fun GameScreen(
             val selColorLocal: TileColor? = selTile?.color
             val hintText = when {
                 session.prismPick != null -> "빈 칸에 놓을 색을 골라 주세요."
+                session.scissorTarget != null -> "이 스택을 가위로 정리할까요? 아래 확인 바에서 선택해 주세요."
+                session.selectingScissors -> "가위 사용 중 · 정리할 스택을 고르세요 (봉인 칸 제외)"
                 session.selectingSunflower -> "태양꽃 사용 중 · 터뜨릴 스택을 고르세요 (봉인 칸 제외)"
                 selTile?.isPrism == true -> "‘프리즘’ 타일 선택됨 · 모든 칸에 놓을 수 있어요 (빈 칸은 색 선택)"
                 selColorLocal != null -> "‘${selColorLocal.labelKo}’ 타일 선택됨 · 놓을 수 있는 칸 ${session.placeableCount(selColorLocal)}곳 (빈 칸 또는 같은 색)"
                 drag.active -> "손을 떼면 타일이 놓여요 · 보드 밖에서 놓으면 취소돼요"
                 else -> config.hint
             }
-            val hintAccent = session.prismPick != null || session.selectingSunflower || selTile != null || drag.active
+            val hintAccent = session.prismPick != null || session.selectingSunflower || session.selectingScissors ||
+                session.scissorTarget != null || selTile != null || drag.active
             Text(
                 text = hintText,
                 color = if (hintAccent) GT.Accent else GT.TextDim,
@@ -279,6 +286,24 @@ fun GameScreen(
                     .weight(1f)
                     .padding(vertical = 2.dp),
             )
+
+            // ---- 부스터 바 / 가위 사용 확인 바 (Phase 3) ----
+            if (session.scissorTarget != null) {
+                ScissorConfirmBar(
+                    session = session,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                )
+            } else {
+                BoosterBar(
+                    session = session,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp),
+                )
+            }
+            Spacer(Modifier.height(6.dp))
 
             // ---- 하단: (태양꽃 버튼) + 트레이 3칸 ----
             Row(
@@ -621,4 +646,221 @@ private fun GoalChip(text: String, done: Boolean) {
             fontWeight = FontWeight.SemiBold,
         )
     }
+}
+
+/** 하단 부스터 바: 가지치기 가위 · 트레이 새로고침 버튼(사용 횟수 배지 포함, Phase 3). */
+@Composable
+private fun BoosterBar(session: GameSession, modifier: Modifier = Modifier) {
+    val idle = !session.busy && session.result == null && session.prismPick == null
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BoosterButton(
+            label = "가위",
+            status = when {
+                session.selectingScissors -> "대상 선택"
+                session.scissorsCharges > 0 -> "x${session.scissorsCharges}"
+                else -> "없음"
+            },
+            active = session.selectingScissors,
+            usable = session.scissorsCharges > 0 && idle,
+            accent = Color(0xFFC6EEFF),
+            icon = { c, s, glow, dim -> drawScissorsGlyph(c, s, glow, dim) },
+            onClick = { session.onScissorsTap() },
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+        )
+        BoosterButton(
+            label = "새로고침",
+            status = when {
+                session.refreshLocked -> "타일 배치 후"
+                session.refreshCharges > 0 -> "x${session.refreshCharges}"
+                else -> "없음"
+            },
+            active = false,
+            usable = session.refreshCharges > 0 && !session.refreshLocked && idle,
+            accent = GT.Accent,
+            icon = { c, s, glow, dim -> drawRefreshGlyph(c, s, glow, dim) },
+            onClick = { session.onRefreshTap() },
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+        )
+    }
+}
+
+@Composable
+private fun BoosterButton(
+    label: String,
+    status: String,
+    active: Boolean,
+    usable: Boolean,
+    accent: Color,
+    icon: DrawScope.(center: Offset, size: Float, glow: Float, dim: Boolean) -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    if (active) listOf(Color(0xFF284650), Color(0xFF15303A))
+                    else listOf(Color(0xFF143D45), Color(0xFF082229)),
+                ),
+            )
+            .border(
+                width = if (active) 2.dp else 1.dp,
+                color = if (active) accent else accent.copy(alpha = if (usable) 0.72f else 0.24f),
+                shape = shape,
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Canvas(Modifier.size(24.dp)) {
+            icon(Offset(size.width / 2f, size.height / 2f), size.minDimension * 0.42f, if (usable) 0.55f else 0.1f, !usable && !active)
+        }
+        Spacer(Modifier.width(7.dp))
+        Text(
+            text = label,
+            color = if (usable || active) GT.Text else GT.TextDim.copy(alpha = 0.7f),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+        )
+        Spacer(Modifier.weight(1f))
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(if (active) accent.copy(alpha = 0.24f) else Color(0xFF0B2B33))
+                .border(1.dp, accent.copy(alpha = if (usable || active) 0.6f else 0.22f), RoundedCornerShape(50))
+                .padding(horizontal = 7.dp, vertical = 3.dp),
+        ) {
+            Text(
+                text = status,
+                color = if (active) Color.White else if (usable) accent else GT.TextDim.copy(alpha = 0.75f),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/** 가위 사용 전 확인 바 (v2.7 §3.1 "사용 전 확인 연출"). */
+@Composable
+private fun ScissorConfirmBar(session: GameSession, modifier: Modifier = Modifier) {
+    val idx = session.scissorTarget ?: return
+    val cell = session.cells.getOrNull(idx)
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(Color(0xFF1B3F4B), Color(0xFF0A2831))))
+            .border(1.5.dp, Color(0xFFC6EEFF).copy(alpha = 0.8f), shape)
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Canvas(Modifier.size(22.dp)) {
+            drawScissorsGlyph(Offset(size.width / 2f, size.height / 2f), size.minDimension * 0.42f, 0.6f, false)
+        }
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = "가위로 정리할까요?",
+                color = GT.Text,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+            Text(
+                text = if (cell != null) "${cell.color.labelKo} 스택 x${cell.count} 제거 · 이동 소모 없음" else "스택 제거",
+                color = Color(0xFFC6EEFF),
+                fontSize = 9.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        ConfirmPill("취소", accent = GT.TextDim, filled = false) { session.cancelScissors() }
+        Spacer(Modifier.width(6.dp))
+        ConfirmPill("정리", accent = Color(0xFFC6EEFF), filled = true) { session.confirmScissors() }
+    }
+}
+
+@Composable
+private fun ConfirmPill(text: String, accent: Color, filled: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(if (filled) accent else Color(0xFF0B2B33))
+            .border(1.dp, accent.copy(alpha = 0.75f), shape)
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = if (filled) Color(0xFF0A2A32) else GT.Text,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+/** 가위 아이콘: X자로 교차한 두 날 + 손잡이 고리 + 가운데 나사. */
+private fun DrawScope.drawScissorsGlyph(center: Offset, size: Float, glow: Float, dim: Boolean) {
+    val col = if (dim) Color(0xFF6A8892).copy(alpha = 0.62f) else Color(0xFFD8F4FF)
+    if (glow > 0f) {
+        drawCircle(Color(0xFFD8F4FF).copy(alpha = 0.18f * glow), radius = size * 1.45f, center = center)
+    }
+    // 두 날
+    drawLine(col, Offset(center.x - size * 0.70f, center.y - size * 0.98f), Offset(center.x + size * 0.52f, center.y + size * 0.58f), strokeWidth = size * 0.26f, cap = StrokeCap.Round)
+    drawLine(col, Offset(center.x + size * 0.70f, center.y - size * 0.98f), Offset(center.x - size * 0.52f, center.y + size * 0.58f), strokeWidth = size * 0.26f, cap = StrokeCap.Round)
+    // 손잡이 고리 두 개
+    drawCircle(col.copy(alpha = 0.88f), radius = size * 0.42f, center = Offset(center.x - size * 0.58f, center.y + size * 0.95f), style = Stroke(width = size * 0.24f))
+    drawCircle(col.copy(alpha = 0.88f), radius = size * 0.42f, center = Offset(center.x + size * 0.58f, center.y + size * 0.95f), style = Stroke(width = size * 0.24f))
+    // 가운데 나사
+    drawCircle(Color(0xFFFFE08A).copy(alpha = if (dim) 0.4f else 1f), radius = size * 0.17f, center = Offset(center.x, center.y))
+}
+
+/** 새로고침 아이콘: 시계 방향 화살표 두 개가 도는 순환 모양. */
+private fun DrawScope.drawRefreshGlyph(center: Offset, size: Float, glow: Float, dim: Boolean) {
+    val col = if (dim) Color(0xFF6A8892).copy(alpha = 0.62f) else GT.Accent
+    val r = size * 1.05f
+    val w = size * 0.26f
+    if (glow > 0f) {
+        drawCircle(GT.Accent.copy(alpha = 0.16f * glow), radius = size * 1.5f, center = center)
+    }
+    drawArcArrow(center, r, 200f, 135f, col, w, size)
+    drawArcArrow(center, r, 20f, 135f, col, w, size)
+    drawCircle(col.copy(alpha = 0.9f), radius = size * 0.16f, center = center)
+}
+
+private fun DrawScope.drawArcArrow(center: Offset, radius: Float, startDeg: Float, sweepDeg: Float, color: Color, strokeW: Float, arrowSize: Float) {
+    drawArc(
+        color = color,
+        startAngle = startDeg,
+        sweepAngle = sweepDeg,
+        useCenter = false,
+        topLeft = Offset(center.x - radius, center.y - radius),
+        size = Size(radius * 2f, radius * 2f),
+        style = Stroke(width = strokeW, cap = StrokeCap.Round),
+    )
+    val endDeg = startDeg + sweepDeg
+    val rad = Math.toRadians(endDeg.toDouble())
+    val tip = Offset(center.x + (kotlin.math.cos(rad) * radius).toFloat(), center.y + (kotlin.math.sin(rad) * radius).toFloat())
+    val tang = Math.toRadians(endDeg + 90.0)
+    val tx = kotlin.math.cos(tang).toFloat()
+    val ty = kotlin.math.sin(tang).toFloat()
+    val nx = kotlin.math.cos(rad).toFloat()
+    val ny = kotlin.math.sin(rad).toFloat()
+    val back = arrowSize * 0.58f
+    drawLine(color, tip, Offset(tip.x - tx * back + nx * back * 0.55f, tip.y - ty * back + ny * back * 0.55f), strokeWidth = strokeW, cap = StrokeCap.Round)
+    drawLine(color, tip, Offset(tip.x - tx * back - nx * back * 0.55f, tip.y - ty * back - ny * back * 0.55f), strokeWidth = strokeW, cap = StrokeCap.Round)
 }

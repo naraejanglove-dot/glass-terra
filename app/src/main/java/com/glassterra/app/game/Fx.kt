@@ -3,6 +3,7 @@ package com.glassterra.app.game
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.setValue
+import com.glassterra.app.meta.DailyClearOutcome
 import com.glassterra.core.HexCoord
 import com.glassterra.core.StageCleared
 import com.glassterra.core.StageConfig
@@ -100,6 +101,21 @@ data class PrismFx(
     val durationMs: Long = 460L,
 )
 
+/** 가지치기 가위 연출: 은빛 가위질 두 번과 스택이 사라지는 잔상(Phase 3). */
+data class ScissorsFx(
+    val cellIndex: Int,
+    val color: TileColor,
+    val count: Int,
+    val startMs: Long,
+    val durationMs: Long = 420L,
+)
+
+/** 트레이 새로고침 연출: 트레이 패널 위로 스쳐 가는 은빛 쓸기 빛(Phase 3). */
+data class RefreshFlashFx(
+    val startMs: Long,
+    val durationMs: Long = 460L,
+)
+
 /** 연쇄 시 화면 전체가 짧게 번쩍이는 빛. */
 data class FlashFx(val startMs: Long, val durationMs: Long = 260L)
 
@@ -115,6 +131,10 @@ sealed interface StageResult {
         val firstClear: Boolean,
         /** 이 클리어로 온실 복원 단계가 올라갔으면 새 단계, 아니면 -1. */
         val restoredStep: Int = -1,
+        /** 일일 도전 클리어 결과(일반 스테이지면 null). */
+        val daily: DailyClearOutcome? = null,
+        /** 일일 도전에서 오늘 이미 보상을 받았는지(재도전). */
+        val dailyAlreadyCleared: Boolean = false,
     ) : StageResult
 
     data class Failed(

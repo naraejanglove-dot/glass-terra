@@ -25,6 +25,8 @@
     sfx_droplet.ogg    물방울 획득 — 맑은 물방울 소리 (v2.9 §9.2)
     sfx_grow.ogg       식물 성장 — 잎이 자라는 바스락 + 상승 셀레스타 (v2.9 §7)
     sfx_bloom.ogg      식물 개화 — 개화 전용 화음·반짝임 강조 (v2.9 §7.4, §9.2)
+    sfx_scissors.ogg   가지치기 가위 — 두 번의 스닙과 유리 스택이 사라지는 소리 (Phase 3)
+    sfx_refresh.ogg    트레이 새로고침 — 카드 섞는 바람 + 새 타일 3장 차임 (Phase 3)
 """
 from __future__ import annotations
 
@@ -499,6 +501,47 @@ def make_bloom() -> np.ndarray:
     return normalize(edge_fade(x, 10), 0.88)
 
 
+def make_scissors() -> np.ndarray:
+    """가지치기 가위(Phase 3): 가위날이 '싹싹' 맞물리는 두 번의 스닙과 유리 스택이 사라지는 소리."""
+    total = 0.46
+    n = secs(total)
+    rng = np.random.default_rng(1212)
+    x = np.zeros(n, dtype=np.float64)
+    # 두 번의 날 맞물림 (짧은 고역 노이즈 + 금속 링)
+    for st, amp, f in [(0.0, 1.0, 2793.83), (0.085, 0.85, 3322.44)]:
+        x += pads(noise(0.045, 0.006, amp=0.50 * amp, hp=0.95, rng=rng), n, secs(st))
+        x += pads(bell(f, 0.16, amp=0.26 * amp, decay=0.035, bright=0.9), n, secs(st + 0.006))
+        x += pads(chirp(f * 0.7, f * 1.35, 0.07, amp=0.12 * amp, decay=0.02), n, secs(st))
+    # 유리 스택이 가볍게 흩어지는 소리
+    for i, f in enumerate([1318.51, 1567.98, 2093.0, 2637.02]):
+        x += pads(bell(f, 0.24, amp=0.16 - 0.02 * i, decay=0.075, bright=0.8), n, secs(0.12 + 0.022 * i))
+    x += pads(noise(0.22, 0.07, amp=0.10, hp=0.7, rng=rng), n, secs(0.10))
+    x += pads(chirp(880.0, 420.0, 0.12, amp=0.10, decay=0.05), n, secs(0.13))
+    return normalize(edge_fade(x, 5), 0.78)
+
+
+def make_refresh() -> np.ndarray:
+    """트레이 새로고침(Phase 3): 카드를 섞는 바람 소리와 새 타일 3장이 톡톡톡 올라오는 차임."""
+    total = 0.66
+    n = secs(total)
+    rng = np.random.default_rng(1313)
+    x = np.zeros(n, dtype=np.float64)
+    # 섞이는 바람
+    x += pads(noise(0.34, 0.12, amp=0.26, hp=0.45, rng=rng), n, secs(0.0))
+    x += pads(chirp(420.0, 1180.0, 0.30, amp=0.12, decay=0.16, attack=0.04, shape="soft"), n, secs(0.02))
+    x += pads(chirp(900.0, 520.0, 0.18, amp=0.07, decay=0.10, attack=0.03), n, secs(0.14))
+    # 새 타일 3장 (E6 → G6 → C7)
+    for i, f in enumerate([1318.51, 1567.98, 2093.0]):
+        st = 0.22 + 0.07 * i
+        x += pads(bell(f, 0.30, amp=0.34 - 0.03 * i, decay=0.11, attack=0.004, bright=1.0), n, secs(st))
+        x += pads(bell(f * 2.0, 0.18, amp=0.09, decay=0.06, bright=0.6), n, secs(st + 0.012))
+    rng2 = np.random.default_rng(1314)
+    for i in range(5):
+        f = float(rng2.choice([2093.0, 2637.02, 3135.96]))
+        x += pads(bell(f, 0.18, amp=0.07, decay=0.05, bright=0.7), n, secs(0.42 + rng2.uniform(0.0, 0.14)))
+    return normalize(edge_fade(x, 6), 0.78)
+
+
 # ---------------------------------------------------------------------------
 # WAV 저장 + Ogg Vorbis 변환
 # ---------------------------------------------------------------------------
@@ -546,6 +589,8 @@ def main() -> int:
         "sfx_droplet": (make_droplet(), 0.16, 0.30, 0.52, 0.12),
         "sfx_grow": (make_grow(), 0.22, 0.44, 0.46, 0.24),
         "sfx_bloom": (make_bloom(), 0.28, 0.58, 0.52, 0.36),
+        "sfx_scissors": (make_scissors(), 0.20, 0.38, 0.52, 0.18),
+        "sfx_refresh": (make_refresh(), 0.24, 0.46, 0.54, 0.24),
     }
     with tempfile.TemporaryDirectory() as tmp:
         for name, (mono, wet, room, bright, tail) in dry.items():

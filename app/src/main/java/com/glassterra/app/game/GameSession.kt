@@ -14,6 +14,8 @@ import com.glassterra.app.audio.Haptics
 import com.glassterra.app.audio.Sfx
 import com.glassterra.app.audio.SfxPlayer
 import com.glassterra.core.Board
+import com.glassterra.core.BoosterKind
+import com.glassterra.core.DailyChallenge
 import com.glassterra.core.GameEngine
 import com.glassterra.core.GameState
 import com.glassterra.core.Goal
@@ -56,7 +58,17 @@ class GameSession(
     var stageIndex by mutableIntStateOf(-1)
         private set
 
+    /** 일일 도전을 플레이 중이면 그 날짜(YYYY-MM-DD), 아니면 null. */
+    var dailyDate by mutableStateOf<String?>(null)
+        private set
+
+    val isDaily: Boolean get() = dailyDate != null
+
     private var engine: GameEngine? = null
+
+    /** 스테이지 시작 때 무료로 주어진 부스터 개수(이 횟수를 넘게 쓰면 저장된 재고에서 차감한다). */
+    private var freeScissors = 0
+    private var freeRefreshes = 0
 
     // ---- 화면에 보이는 상태 ----
     val cells = mutableStateListOf<CellView?>()
@@ -70,6 +82,26 @@ class GameSession(
 
     /** 태양꽃 타일 사용 모드(대상 스택을 기다리는 중). */
     var selectingSunflower by mutableStateOf(false)
+        private set
+
+    /** 가지치기 가위 대상 선택 모드(스택을 고르는 중). */
+    var selectingScissors by mutableStateOf(false)
+        private set
+
+    /** 가위 사용 전 확인 중인 보드 칸 인덱스(null 이 아니면 확인 바가 뜬다). */
+    var scissorTarget by mutableStateOf<Int?>(null)
+        private set
+
+    /** 들고 있는 가위 개수(스테이지 무료분 + 저장된 재고). */
+    var scissorsCharges by mutableIntStateOf(0)
+        private set
+
+    /** 들고 있는 트레이 새로고침 개수. */
+    var refreshCharges by mutableIntStateOf(0)
+        private set
+
+    /** 트레이 새로고침 직후 잠금(다음 타일을 놓으면 풀린다). */
+    var refreshLocked by mutableStateOf(false)
         private set
 
     /** 프리즘 타일 색 선택 팝업. null 이 아니면 팝업이 열려 있다. */
@@ -122,6 +154,9 @@ class GameSession(
     val sealFx = mutableStateListOf<SealFx>()
     val sunflowerFx = mutableStateListOf<SunflowerFx>()
     val prismFx = mutableStateListOf<PrismFx>()
+    val scissorsFx = mutableStateListOf<ScissorsFx>()
+    var refreshFlash by mutableStateOf<RefreshFlashFx?>(null)
+        private set
     var banner by mutableStateOf<ChainBannerFx?>(null)
         private set
     var flash by mutableStateOf<FlashFx?>(null)
@@ -144,22 +179,44 @@ class GameSession(
 
     fun startStage(index: Int) {
         val cfg = stages.getOrNull(index) ?: return
-        begin(cfg, index, newSeed())
+        begin(cfg, index, newSeed(), daily = null)
+    }
+
+    /** 오늘의 일일 도전을 시작한다. 시드는 날짜에서 고정되므로 다시 해도 같은 판이다. */
+    fun startDaily(date: String) {
+        val normalized = DailyChallenge.normalizeDate(date)
+        val cfg = DailyChallenge.forDate(normalized)
+        begin(cfg, -1, DailyChallenge.seedFor(normalized), daily = normalized)
     }
 
     fun restart() {
         val cfg = config ?: return
         sfx.play(Sfx.SELECT, volume = 0.7f)
-        begin(cfg, stageIndex, newSeed())
+        val day = dailyDate
+        if (day != null) {
+            begin(cfg, -1, DailyChallenge.seedFor(day), daily = day)
+        } else {
+            begin(cfg, stageIndex, newSeed(), daily = null)
+        }
     }
 
     private fun newSeed(): Long = System.nanoTime() * 0x9E3779B9L + rng.nextLong()
 
-    private fun begin(cfg: StageConfig, index: Int, seed: Long) {
-        val e = GameEngine(cfg, seed, firstClear = !store.isCleared(cfg.stage))
+    private fun begin(cfg: StageConfig, index: Int, seed: Long, daily: String?) {
+        freeScissors = cfg.scissorStart
+        freeRefreshes = cfg.refreshStart
+        val first = if (cfg.isDaily) !store.isDailyCleared(daily!!) else !store.isCleared(cfg.stage)
+        val e = GameEngine(
+            config = cfg,
+            seed = seed,
+            firstClear = first,
+            initialScissors = cfg.scissorStart + store.scissors(),
+            initialRefreshes = cfg.refreshStart + store.refreshes(),
+        )
         engine = e
         config = cfg
         stageIndex = index
+        dailyDate = daily
         cues = emptyList()
         nextCue = 0
         timelineTotal = 0L
@@ -167,6 +224,8 @@ class GameSession(
         busy = false
         selectedSlot = -1
         selectingSunflower = false
+        selectingScissors = false
+        scissorTarget = null
         prismPick = null
         result = null
         clearFx()
@@ -198,6 +257,9 @@ class GameSession(
         sealsBroken = e.sealsBroken
         sunflowerEnergy = e.sunflowerEnergy
         sunflowerCharges = e.sunflowerCharges
+        scissorsCharges = e.scissorsCharges
+        refreshCharges = e.refreshCharges
+        refreshLocked = e.refreshLocked
         colorExplosions.clear()
         for ((color, n) in e.colorExplosions()) if (n > 0) colorExplosions[color] = n
         selectedSlot = e.selectedSlot
@@ -213,6 +275,8 @@ class GameSession(
         sealFx.clear()
         sunflowerFx.clear()
         prismFx.clear()
+        scissorsFx.clear()
+        refreshFlash = null
         banner = null
         flash = null
         cellShake = null
@@ -230,6 +294,10 @@ class GameSession(
         if (slot !in 0 until Rules.TRAY_SIZE) return
         val tile = tray.getOrNull(slot) ?: return
         if (selectingSunflower) selectingSunflower = false
+        if (selectingScissors || scissorTarget != null) {
+            selectingScissors = false
+            scissorTarget = null
+        }
 
         if (e.selectedSlot == slot) {
             e.clearSelection()
@@ -260,6 +328,20 @@ class GameSession(
         if (busy || result != null || prismPick != null) return
         if (index !in Board.COORDS.indices) return
         val coord = Board.COORDS[index]
+
+        if (selectingScissors) {
+            if (!isScissorsTarget(index)) {
+                cellShake = ShakeFx(ShakeKind.CELL, index, clock.nowMs)
+                sfx.play(Sfx.ERROR)
+                haptics.error()
+                return
+            }
+            // 사용 전 확인 단계: 한 번 더 누르면 화면 아래 확인 바에서 정리 여부를 고른다.
+            scissorTarget = index
+            sfx.play(Sfx.SELECT, volume = 0.8f, rate = 0.82f)
+            haptics.place()
+            return
+        }
 
         if (selectingSunflower) {
             val move = e.useSunflower(coord)
@@ -346,6 +428,10 @@ class GameSession(
             haptics.error()
             return
         }
+        if (selectingScissors || scissorTarget != null) {
+            selectingScissors = false
+            scissorTarget = null
+        }
         if (e.state == GameState.TILE_SELECTED) e.clearSelection()
         selectedSlot = -1
         selectingSunflower = true
@@ -358,10 +444,103 @@ class GameSession(
         val e = engine ?: return
         if (busy || result != null || prismPick != null) return
         if (selectingSunflower) selectingSunflower = false
+        if (selectingScissors || scissorTarget != null) {
+            selectingScissors = false
+            scissorTarget = null
+        }
         if (e.selectedSlot >= 0) {
             e.clearSelection()
             selectedSlot = -1
         }
+    }
+
+    // ------------------------------------------------------------------
+    // 부스터 (Phase 3 — 가지치기 가위 · 트레이 새로고침)
+    // ------------------------------------------------------------------
+
+    /** 가위 대상으로 고를 수 있는 칸인가(스택이 있고 봉인되지 않은 칸). */
+    fun isScissorsTarget(index: Int): Boolean {
+        if (cells.getOrNull(index) == null) return false
+        return (seals.getOrNull(index) ?: 0) == 0
+    }
+
+    /** 가위 버튼: 대상 선택 모드 토글. */
+    fun onScissorsTap() {
+        val e = engine ?: return
+        if (busy || result != null || prismPick != null) return
+        if (selectingScissors || scissorTarget != null) {
+            cancelScissors()
+            return
+        }
+        if (e.scissorsCharges <= 0) {
+            sfx.play(Sfx.ERROR)
+            haptics.error()
+            return
+        }
+        if (e.state == GameState.TILE_SELECTED) e.clearSelection()
+        selectedSlot = -1
+        selectingSunflower = false
+        selectingScissors = true
+        scissorTarget = null
+        sfx.play(Sfx.SELECT, volume = 0.78f, rate = 0.8f)
+        haptics.place()
+    }
+
+    /** 가위 사용 확인.
+     *  스택을 통째로 비운다(이동 소모 없음). 무료 지급분을 넘으면 저장된 재고에서 1개 차감한다. */
+    fun confirmScissors() {
+        val e = engine ?: return
+        val targetIndex = scissorTarget ?: return
+        if (busy || result != null || prismPick != null) return
+        val coord = Board.COORDS.getOrNull(targetIndex) ?: return
+        val move = e.useScissors(coord)
+        if (!move.accepted) {
+            when (move.rejection) {
+                RejectReason.SEALED_TARGET, RejectReason.NO_STACK -> {
+                    cellShake = ShakeFx(ShakeKind.CELL, targetIndex, clock.nowMs)
+                    sfx.play(Sfx.ERROR)
+                    haptics.error()
+                }
+                RejectReason.NO_BOOSTER_CHARGE -> {
+                    selectingScissors = false
+                    scissorTarget = null
+                    sfx.play(Sfx.ERROR)
+                    haptics.error()
+                }
+                else -> Unit
+            }
+            return
+        }
+        if (e.scissorsUsed > freeScissors) store.spendScissor()
+        selectingScissors = false
+        scissorTarget = null
+        startPlayback(e, move)
+    }
+
+    /** 가위 대상 선택·확인 취소(가위·이동 소모 없음). */
+    fun cancelScissors() {
+        if (!selectingScissors && scissorTarget == null) return
+        selectingScissors = false
+        scissorTarget = null
+        sfx.play(Sfx.SELECT, volume = 0.55f, rate = 0.86f)
+    }
+
+    /** 트레이 새로고침 버튼: 트레이 3장을 새 타일로 즉시 교체한다(이동 소모 없음, 연달아 사용 불가). */
+    fun onRefreshTap() {
+        val e = engine ?: return
+        if (busy || result != null || prismPick != null) return
+        val move = e.useRefresh()
+        if (!move.accepted) {
+            // 개수 부족·직후 재사용 금지·상태 불가는 모두 가볍게 거부 피드백만 준다(자원 소모 없음).
+            sfx.play(Sfx.ERROR)
+            haptics.error()
+            return
+        }
+        if (e.refreshesUsed > freeRefreshes) store.spendRefresh()
+        selectingSunflower = false
+        selectingScissors = false
+        scissorTarget = null
+        startPlayback(e, move)
     }
 
     // ------------------------------------------------------------------
@@ -372,6 +551,7 @@ class GameSession(
     fun canDragTile(slot: Int): Boolean {
         val e = engine ?: return false
         if (busy || result != null || prismPick != null) return false
+        if (selectingScissors || scissorTarget != null) return false
         if (slot !in 0 until Rules.TRAY_SIZE) return false
         val tile = tray.getOrNull(slot) ?: return false
         return if (tile.isPrism) Board.SIZE > 0 else e.tray.isPlayable(e.board, slot)
@@ -381,6 +561,7 @@ class GameSession(
     fun canDropAt(index: Int, tile: TrayTile?): Boolean {
         val e = engine ?: return false
         if (busy || result != null) return false
+        if (selectingScissors || scissorTarget != null) return false
         if (tile == null) return false
         if (index !in Board.COORDS.indices) return false
         if (tile.isPrism) return true // 빈 칸은 색 선택 팝업, 기존 스택은 자동 맞춤
@@ -400,6 +581,8 @@ class GameSession(
         val coord = Board.COORDS.getOrNull(index) ?: return false
         val tile = tray.getOrNull(slot) ?: return false
         selectingSunflower = false
+        selectingScissors = false
+        scissorTarget = null
         if (e.state == GameState.TILE_SELECTED) e.clearSelection()
 
         if (tile.isPrism && e.board.isEmpty(coord)) {
@@ -438,6 +621,8 @@ class GameSession(
         clearFx()
         selectedSlot = -1
         selectingSunflower = false
+        selectingScissors = false
+        scissorTarget = null
         prismPick = null
         busy = true
         playToken++
@@ -513,6 +698,32 @@ class GameSession(
                     sfx.play(Sfx.SUNFLOWER, volume = 0.95f)
                     haptics.explode(1)
                 }
+            }
+
+            is Cue.ScissorsRemove -> {
+                val idx = Board.INDEX[cue.coord] ?: return
+                cells[idx] = null
+                scissorsFx += ScissorsFx(idx, cue.color, cue.count, cue.timeMs)
+                spawnExplosionParticles(particles, cue.coord, cue.color, cue.timeMs, rng, 1)
+                floaters += FloaterFx(
+                    text = "정리!",
+                    sub = null,
+                    cellIndex = idx,
+                    color = cue.color,
+                    startMs = cue.timeMs,
+                )
+                sfx.play(Sfx.SCISSORS, volume = 0.95f)
+                haptics.place()
+            }
+
+            is Cue.RefreshTray -> {
+                for (slot in 0 until Rules.TRAY_SIZE) {
+                    tray[slot] = cue.tiles.getOrNull(slot)
+                    trayPops[slot] = cue.timeMs + slot * 30L
+                }
+                refreshFlash = RefreshFlashFx(cue.timeMs)
+                sfx.play(Sfx.REFRESH, volume = 0.92f)
+                haptics.place()
             }
 
             is Cue.ExplodeStart -> {
@@ -608,18 +819,43 @@ class GameSession(
             is Cue.Clear -> {
                 val cfg = config ?: return
                 val data = cue.result
-                val before = store.bestScore(data.stage)
-                val restoredStep = store.recordClear(data.stage, data.stars, data.finalScore, data.droplets, data.seeds)
                 score = data.finalScore
                 movesRemaining = data.movesRemaining
-                result = StageResult.Cleared(
-                    data = data,
-                    config = cfg,
-                    previousBest = before,
-                    newBest = data.finalScore > before,
-                    firstClear = engine?.firstClear ?: false,
-                    restoredStep = restoredStep,
-                )
+                if (cfg.isDaily) {
+                    val date = cfg.dailyDate ?: return
+                    val before = store.dailyBestScore(date)
+                    val outcome = store.recordDailyClear(date, data.stars, data.finalScore)
+                    result = StageResult.Cleared(
+                        data = data,
+                        config = cfg,
+                        previousBest = before,
+                        newBest = data.finalScore > before,
+                        firstClear = outcome.firstToday,
+                        restoredStep = -1,
+                        daily = outcome,
+                        dailyAlreadyCleared = !outcome.firstToday,
+                    )
+                } else {
+                    val before = store.bestScore(data.stage)
+                    val firstClear = engine?.firstClear ?: false
+                    val restoredStep = store.recordClear(
+                        stage = data.stage,
+                        stars = data.stars,
+                        finalScore = data.finalScore,
+                        droplets = data.droplets,
+                        seeds = data.seeds,
+                        bonusScissors = if (firstClear) cfg.scissorReward else 0,
+                        bonusRefreshes = if (firstClear) cfg.refreshReward else 0,
+                    )
+                    result = StageResult.Cleared(
+                        data = data,
+                        config = cfg,
+                        previousBest = before,
+                        newBest = data.finalScore > before,
+                        firstClear = firstClear,
+                        restoredStep = restoredStep,
+                    )
+                }
                 sfx.play(Sfx.CLEAR, volume = 0.95f)
                 haptics.clear()
                 bgm?.unduck()
@@ -698,8 +934,9 @@ class GameSession(
     /** 재시작 버튼·뒤로가기 등 UI 동작 소리. */
     fun clickSound() = sfx.play(Sfx.SELECT, volume = 0.7f)
 
-    /** 다음 스테이지로(마지막이면 null). GameScreen 팝업 버튼에서 호출. */
+    /** 다음 스테이지로(마지막이거나 일일 도전이면 null). GameScreen 팝업 버튼에서 호출. */
     fun nextStageOrNull(): Int? {
+        if (isDaily) return null
         val next = stageIndex + 1
         return if (next in stages.indices) next else null
     }

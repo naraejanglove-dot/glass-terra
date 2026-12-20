@@ -1,16 +1,17 @@
 package com.glassterra.core
 
 /**
- * `stages.json` 을 읽어 스테이지 1~15 설정을 검증·제공한다.
+ * `stages.json` 을 읽어 스테이지 1~20 설정을 검증·제공한다.
  *
- * 1~10 은 규칙 v1(기본 규칙만), 11~15 는 Phase 2(v2.7 프리즘·태양꽃·봉인된 유리) 스테이지다.
+ * 1~10 은 규칙 v1(기본 규칙만), 11~15 는 Phase 2(v2.7 프리즘·태양꽃·봉인된 유리),
+ * 16~20 은 Phase 3(부스터 가위·새로고침 + 특수 타일 종합) 스테이지다.
  */
 object StageCatalog {
 
     const val RESOURCE_PATH = "/stages.json"
 
-    /** 이 빌드의 스테이지 수 (1~15). */
-    const val STAGE_COUNT = 15
+    /** 이 빌드의 스테이지 수 (1~20). */
+    const val STAGE_COUNT = 20
 
     /** 클래스패스의 stages.json 을 읽는다. */
     fun loadDefault(): List<StageConfig> {
@@ -73,10 +74,14 @@ object StageCatalog {
             sunflowerEnabled = obj["sunflowerEnabled"]?.asJsonBoolean() ?: false,
             sunflowerStart = obj["sunflowerStart"]?.asJsonInt() ?: 0,
             sealed = sealed,
+            scissorStart = obj["scissorStart"]?.asJsonInt() ?: 0,
+            refreshStart = obj["refreshStart"]?.asJsonInt() ?: 0,
+            scissorReward = obj["scissorReward"]?.asJsonInt() ?: 0,
+            refreshReward = obj["refreshReward"]?.asJsonInt() ?: 0,
         )
     }
 
-    /** 스테이지 1~15 연속, 보드 크기·프리필 유효성, 목표 유효성, Phase 2 기믹 유효성. */
+    /** 스테이지 1~20 연속, 보드 크기·프리필 유효성, 목표 유효성, Phase 2·3 기믹 유효성. */
     fun validate(stages: List<StageConfig>) {
         require(stages.size == STAGE_COUNT) { "스테이지는 정확히 ${STAGE_COUNT}개여야 합니다 (현재 ${stages.size}개)." }
         require(stages.map { it.stage } == (1..STAGE_COUNT).toList()) {
@@ -156,6 +161,10 @@ object StageCatalog {
                 append(s.sealed.joinToString(", ") { "{\"q\": ${it.q}, \"r\": ${it.r}, \"hp\": ${it.hp}}" })
                 append("],\n")
             }
+            if (s.scissorStart > 0) append("      \"scissorStart\": ").append(s.scissorStart).append(",\n")
+            if (s.refreshStart > 0) append("      \"refreshStart\": ").append(s.refreshStart).append(",\n")
+            if (s.scissorReward > 0) append("      \"scissorReward\": ").append(s.scissorReward).append(",\n")
+            if (s.refreshReward > 0) append("      \"refreshReward\": ").append(s.refreshReward).append(",\n")
             append("      \"dropletsClear\": ").append(s.dropletsClear).append(",\n")
             append("      \"seedFirstClear\": ").append(s.seedFirstClear).append("\n")
             append("    }")

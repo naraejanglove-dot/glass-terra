@@ -34,11 +34,15 @@ import androidx.compose.ui.unit.sp
 import com.glassterra.app.ProgressStore
 import com.glassterra.app.audio.Sfx
 import com.glassterra.app.audio.SfxPlayer
+import com.glassterra.app.meta.Boosters
+import com.glassterra.core.BoosterKind
+import com.glassterra.core.DailyChallenge
 import com.glassterra.core.StageCatalog
 import com.glassterra.core.StageConfig
+import java.time.LocalDate
 
 /**
- * 스테이지 선택 / 이어하기 화면 (스테이지 1~15).
+ * 스테이지 선택 / 이어하기 화면 (스테이지 1~20 + 오늘의 일일 도전 + 부스터 충전).
  * 클리어한 스테이지는 별·최고 점수를 보여 주고, 다음 스테이지까지 열려 있다.
  * 상단에 배경음악·효과음·햅틱 토글을 둔다.
  */
@@ -53,6 +57,7 @@ fun StageSelectScreen(
     onToggleSfx: () -> Unit,
     onToggleHaptics: () -> Unit,
     onStartStage: (Int) -> Unit,
+    onStartDaily: (String) -> Unit = {},
 ) {
     val version = store.version
     val stages = remember { StageCatalog.loadDefault() }
@@ -66,6 +71,17 @@ fun StageSelectScreen(
     val droplets = remember(version) { store.droplets() }
     val seeds = remember(version) { store.seeds() }
     val totalStars = stars.sum()
+
+    // ---- 오늘의 일일 도전 (기기 날짜 기준 YYYY-MM-DD) ----
+    val today = remember { LocalDate.now().toString() }
+    val todayDaily = remember(today) { DailyChallenge.forDate(today) }
+    val dailyCleared = remember(version, today) { store.isDailyCleared(today) }
+    val dailyStreak = remember(version) { store.dailyStreak() }
+    val dailyBestStreak = remember(version) { store.dailyBestStreak() }
+    val dailyBest = remember(version, today) { store.dailyBestScore(today) }
+    val dailyBestStars = remember(version, today) { store.dailyBestStars(today) }
+    val scissors = remember(version) { store.scissors() }
+    val refreshes = remember(version) { store.refreshes() }
 
     Column(
         modifier = Modifier
@@ -101,23 +117,78 @@ fun StageSelectScreen(
             StatPill("씨앗 $seeds", GT.Seed)
             StatPill("별 $totalStars / ${store.maxTotalStars()}", GT.Gold)
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
+
+        // ---- 부스터 재고 · 물방울 충전 (Phase 3) ----
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BoosterStockChip(
+                label = "가위",
+                count = scissors,
+                accent = Color(0xFFC6EEFF),
+                canBuy = Boosters.canRecharge(scissors) && droplets >= Boosters.DROPLET_COST,
+                modifier = Modifier.weight(1f),
+                onBuy = {
+                    if (store.buyBooster(BoosterKind.SCISSORS)) {
+                        sfx.play(Sfx.DROPLET, volume = 0.85f)
+                    } else {
+                        sfx.play(Sfx.ERROR)
+                    }
+                },
+            )
+            BoosterStockChip(
+                label = "새로고침",
+                count = refreshes,
+                accent = GT.Accent,
+                canBuy = Boosters.canRecharge(refreshes) && droplets >= Boosters.DROPLET_COST,
+                modifier = Modifier.weight(1f),
+                onBuy = {
+                    if (store.buyBooster(BoosterKind.REFRESH)) {
+                        sfx.play(Sfx.DROPLET, volume = 0.85f)
+                    } else {
+                        sfx.play(Sfx.ERROR)
+                    }
+                },
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+
+        // ---- 오늘의 일일 도전 카드 ----
+        DailyChallengeCard(
+            date = today,
+            templateName = todayDaily.subtitle,
+            hint = todayDaily.hint,
+            cleared = dailyCleared,
+            streak = dailyStreak,
+            bestStreak = dailyBestStreak,
+            bestScore = dailyBest,
+            bestStars = dailyBestStars,
+            onClick = {
+                sfx.play(Sfx.SELECT)
+                onStartDaily(today)
+            },
+        )
+
+        Spacer(Modifier.height(8.dp))
 
         // ---- 이어하기 ----
         val nextCfg = stages[next - 1]
         GlassButton(
             text = if (maxCleared == 0) "시작하기" else "이어하기",
             sub = "스테이지 $next · ${nextCfg.title} — ${nextCfg.goals.joinToString(" + ") { goalSummary(it) }}",
-            height = 60.dp,
+            height = 56.dp,
             onClick = {
                 sfx.play(Sfx.SELECT)
                 onStartStage(next - 1)
             },
         )
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
 
-        // ---- 스테이지 1~15 카드 (2열 스크롤 그리드) ----
+        // ---- 스테이지 1~20 카드 (2열 스크롤 그리드) ----
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             modifier = Modifier
@@ -146,7 +217,7 @@ fun StageSelectScreen(
         // ---- 바닥: 테스트용 전체 열기 ----
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "Phase 2 빌드 · 별과 기록은 이 기기에 저장",
+                text = "Phase 3 빌드 · 별과 기록은 이 기기에 저장",
                 color = GT.TextDim.copy(alpha = 0.65f),
                 fontSize = 10.sp,
                 modifier = Modifier.weight(1f),
@@ -241,11 +312,13 @@ private fun StageCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                // Phase 2 기믹 표시
+                // Phase 2·3 기믹 표시
                 val gimmicks = buildList {
                     if (cfg.hasPrism) add("프리즘")
                     if (cfg.sunflowerEnabled) add("태양꽃")
                     if (cfg.sealed.isNotEmpty()) add("봉인 유리")
+                    if (cfg.scissorStart > 0) add("가위")
+                    if (cfg.refreshStart > 0) add("새로고침")
                 }
                 if (gimmicks.isNotEmpty()) {
                     Text(
@@ -269,6 +342,127 @@ private fun StageCard(
                         maxLines = 1,
                     )
                 }
+            }
+        }
+    }
+}
+
+/** 부스터 재고 표시 + 물방울로 1개 충전하는 작은 칩 (Phase 3). */
+@Composable
+private fun BoosterStockChip(
+    label: String,
+    count: Int,
+    accent: Color,
+    canBuy: Boolean,
+    modifier: Modifier = Modifier,
+    onBuy: () -> Unit,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(Color(0xFF0B2A31))
+            .border(1.dp, accent.copy(alpha = 0.35f), shape)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = GT.Text, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Spacer(Modifier.width(4.dp))
+        Text("x$count", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Black, maxLines = 1)
+        Spacer(Modifier.weight(1f))
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(if (canBuy) accent.copy(alpha = 0.18f) else Color(0xFF0A242A))
+                .border(1.dp, accent.copy(alpha = if (canBuy) 0.55f else 0.20f), RoundedCornerShape(50))
+                .clickable(enabled = canBuy) { onBuy() }
+                .padding(horizontal = 7.dp, vertical = 3.dp),
+        ) {
+            Text(
+                text = if (count >= Boosters.MAX_STOCK) "가득" else "+${Boosters.DROPLET_COST} 물방울",
+                color = if (canBuy) accent else GT.TextDim.copy(alpha = 0.6f),
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/** 오늘의 일일 도전 카드: 날짜 기반 고정 판 · 연속 클리어 일수 · 오늘 클리어 여부. */
+@Composable
+private fun DailyChallengeCard(
+    date: String,
+    templateName: String,
+    hint: String,
+    cleared: Boolean,
+    streak: Int,
+    bestStreak: Int,
+    bestScore: Int,
+    bestStars: Int,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Brush.horizontalGradient(listOf(Color(0xFF1B3B56), Color(0xFF0D2438))))
+            .border(
+                1.dp,
+                if (cleared) GT.Gold.copy(alpha = 0.65f) else Color(0xFF8FD0FF).copy(alpha = 0.45f),
+                shape,
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("일일 도전", color = Color(0xFFBEE3FF), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Spacer(Modifier.width(6.dp))
+                Text(date, color = GT.TextDim, fontSize = 10.sp)
+                if (streak > 0) {
+                    Spacer(Modifier.width(6.dp))
+                    Text("연속 ${streak}일", color = GT.GoldLight, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Text(
+                text = templateName,
+                color = GT.Text,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Black,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = if (cleared) "오늘 클리어! 다시 도전하거나 내일 또 만나요" else hint,
+                color = if (cleared) GT.GoldLight else GT.TextDim,
+                fontSize = 9.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            if (cleared) {
+                StarRating(stars = bestStars, starSize = 10.dp, spacing = 2.dp)
+                if (bestScore > 0) {
+                    Text("최고 ${formatScore(bestScore)}", color = GT.TextDim, fontSize = 8.5.sp, maxLines = 1)
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xFF8FD0FF).copy(alpha = 0.2f))
+                        .border(1.dp, Color(0xFF8FD0FF).copy(alpha = 0.7f), RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                ) {
+                    Text("도전", color = Color(0xFFD6F0FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            if (bestStreak > 0) {
+                Text("최고 연속 ${bestStreak}일", color = GT.TextDim.copy(alpha = 0.75f), fontSize = 8.sp, maxLines = 1)
             }
         }
     }

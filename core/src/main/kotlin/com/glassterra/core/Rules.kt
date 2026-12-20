@@ -70,4 +70,32 @@ object Rules {
 
     /** 기본 프리즘 출현율(스테이지가 프리즘을 켰을 때의 기본값). */
     const val DEFAULT_PRISM_RATE = 0.08
+
+    // ------------------------------------------------------------------
+    // Phase 3 — v2.7 부스터·일일 도전 수치 (docs/glass-terra-rules-v1.md 23~25장)
+    // ------------------------------------------------------------------
+
+    /** 가지치기 가위: 선택한 일반 스택 하나를 수량과 관계없이 통째로 제거한다. 이동 횟수는 소모하지 않는다. */
+    const val SCISSORS_REMOVE_ALL = -1
+
+    /** 트레이 새로고침: 트레이 3칸을 모두 새 타일로 교체한다. 이동 횟수는 소모하지 않는다. */
+    const val REFRESH_REPLACE_SLOTS = TRAY_SIZE
+
+    /** 일일 도전: 클리어 기본 물방울. */
+    const val DAILY_DROPLETS_CLEAR = 20
+
+    /** 일일 도전: 별 3개 추가 물방울. */
+    const val DAILY_DROPLETS_THREE_STAR = 5
+
+    /** 일일 도전: 연속 클리어 1일 추가당 보너스 물방울(최대 3일분). */
+    const val DAILY_STREAK_BONUS_DROPLETS = 5
+
+    /** 일일 도전: 연속 클리어 보너스 물방울 상한 일수. */
+    const val DAILY_STREAK_BONUS_MAX_DAYS = 3
+
+    /** 일일 도전: 연속 클리어 며칠마다 씨앗 1개를 주는지. */
+    const val DAILY_SEED_STREAK_STEP = 3
+
+    /** 부스터 물방울 충전 비용(앱 상점). */
+    const val BOOSTER_RECHARGE_DROPLETS = 10
 }

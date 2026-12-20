@@ -13,8 +13,8 @@ android {
         minSdk = 26
         // 2026년 8월부터 스토어가 요구하는 targetSdk 36 (말랑 라디오와 동일).
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0-p2"
+        versionCode = 3
+        versionName = "0.3.0-p3"
     }
 
     buildTypes {

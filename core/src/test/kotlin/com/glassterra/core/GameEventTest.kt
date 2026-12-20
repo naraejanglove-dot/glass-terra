@@ -7,17 +7,18 @@ import org.junit.Test
 class GameEventTest {
 
     @Test
-    fun `v2_9 이벤트 14종이 모두 모델에 있다`() {
+    fun `v2_9 이벤트 14종 + Phase 3 부스터 이벤트가 모두 모델에 있다`() {
         val names = GameEventType.entries.map { it.name }
         assertEquals(
             listOf(
                 "TILE_SELECTED", "TILE_PLACED", "STACK_INCREASED", "STACK_EXPLODED", "CHAIN_EXPLODED",
                 "SPECIAL_TILE_ACTIVATED", "OBSTACLE_DAMAGED", "OBSTACLE_REMOVED", "REWARD_COLLECTED",
                 "PLANT_GROWN", "PLANT_BLOOMED", "GREENHOUSE_RESTORED", "STAGE_CLEARED", "STAGE_FAILED",
+                "BOOSTER_USED",
             ),
             names,
         )
-        assertEquals(14, names.size)
+        assertEquals(15, names.size)
     }
 
     @Test
@@ -38,6 +39,7 @@ class GameEventTest {
             GreenhouseRestored(1, 8),
             StageCleared(1, 500, 300, 3, 5, 2, 1, 1, 0, 25, 0),
             StageFailed(1, FailReason.MOVES_EXHAUSTED, 10, emptyList()),
+            BoosterUsed(BoosterKind.SCISSORS, HexCoord(0, 0), TileColor.CORAL, 4),
         )
         val types = events.map { it.type }.toSet()
         assertEquals(GameEventType.entries.toSet(), types)
@@ -50,6 +52,7 @@ class GameEventTest {
         assertEquals(EventLevel.SPECIAL, StackExploded(HexCoord(0, 0), TileColor.CORAL, 10, 0, 2, 2).level)
         assertEquals(EventLevel.SPECIAL, ChainExploded(2, emptyList(), 300, 1).level)
         assertEquals(EventLevel.SUCCESS, RewardCollected(10, 0, true).level)
+        assertEquals(EventLevel.SPECIAL, BoosterUsed(BoosterKind.REFRESH).level)
         assertEquals(EventLevel.MAJOR, StageCleared(1, 500, 300, 3, 5, 2, 1, 1, 0, 25, 0).level)
         assertEquals(EventLevel.MAJOR, StageFailed(1, FailReason.MOVES_EXHAUSTED, 10, emptyList()).level)
     }

@@ -10,6 +10,7 @@ package com.glassterra.core
  * - 프리즘 타일은 빈 칸에서 4색을 모두, 기존 스택에서는 그 색을 시험해 가장 좋은 색을 고른다
  * - 태양꽃 타일은 봉인되지 않은 스택을 즉시 터뜨렸을 때의 결과를 같은 기준으로 평가한다
  * - 한 수를 두기 전에 실제 폭발·파문 결과를 끝까지 시뮬레이션해 비교한다 (1수 탐색)
+ * - 부스터(Phase 3): 가위는 보드가 꽉 찼을 때 빈 칸 확보 가치를 따져 쓰고, 새로고침은 마음에 드는 수가 없을 때 쓴다
  *
  * 점수 계산은 결정적이며, 모든 합법 수 중 평가값이 가장 높은 수를 고른다(동점이면 먼저 발견한 수).
  */
@@ -42,6 +43,24 @@ class HeuristicPlayer(
         val readyChainBurstBonus: Double = 400.0,
         /** 태양꽃 타일 사용에 붙는 아껴 쓰기 비용. */
         val sunflowerUsePenalty: Double = 60.0,
+        /** 가위 사용에 붙는 아껴 쓰기 비용. */
+        val scissorsUsePenalty: Double = 180.0,
+        /** 가위로 빈 칸을 확보했을 때의 공간 가치: 빈 칸이 [0]=없음 … 이하일 때의 가산점. */
+        val scissorsRelief: (Int) -> Double = { emptyBefore ->
+            when {
+                emptyBefore <= 4 -> 1600.0
+                emptyBefore <= 8 -> 1200.0
+                emptyBefore <= 12 -> 800.0
+                emptyBefore <= 16 -> 400.0
+                else -> 0.0
+            }
+        },
+        /** 새로고침 사용에 붙는 아껴 쓰기 비용. */
+        val refreshUsePenalty: Double = 140.0,
+        /** 가장 좋은 일반 수의 평가값이 이보다 낮을 때만 새로고침을 고려한다. */
+        val refreshWeakMoveThreshold: Double = 170.0,
+        /** 새로고침 후 새 타일에 거는 기대 가산점. */
+        val refreshTriggerBonus: Double = 260.0,
         /** 이 값 이하로 빈 칸이 줄어드는 '빈 칸에 놓기'에 대한 벌점. */
         val emptyPlacePenalty: (Int) -> Double = { emptyAfter ->
             when {
@@ -66,10 +85,12 @@ class HeuristicPlayer(
 
     /**
      * 고른 행동.
-     * @param slot 트레이 슬롯(태양꽃이면 -1)
-     * @param color 실제로 놓일 색(태양꽃이면 터뜨릴 스택 색)
+     * @param slot 트레이 슬롯(태양꽃·가위·새로고침이면 -1)
+     * @param color 실제로 놓일 색(태양꽃이면 터뜨릴 스택 색, 새로고침이면 자리표시 값)
      * @param chosenColor 프리즘 타일을 빈 칸에 놓을 때 고른 색 (기본 타일이면 null)
      * @param useSunflower 태양꽃 타일 사용
+     * @param useScissors 가위 사용([coord] 스택 제거)
+     * @param useRefresh 트레이 새로고침 사용
      */
     data class Choice(
         val slot: Int,
@@ -79,6 +100,8 @@ class HeuristicPlayer(
         val chosenColor: TileColor? = null,
         val useSunflower: Boolean = false,
         val isPrism: Boolean = false,
+        val useScissors: Boolean = false,
+        val useRefresh: Boolean = false,
     )
 
     /** 지금 둘 수 있는 수 중 가장 좋은 하나. 둘 수 있는 수가 없으면 null. */
@@ -129,6 +152,41 @@ class HeuristicPlayer(
                 )
             }
         }
+
+        // Phase 3 — 가지치기 가위: 봉인되지 않은 스택을 통째로 비운다.
+        if (engine.canUseScissors()) {
+            for (coord in Board.COORDS) {
+                val stack = engine.board[coord] ?: continue
+                if (engine.board.isSealed(coord)) continue
+                val value = evaluateScissors(engine, scratch, coord)
+                consider(
+                    Choice(
+                        slot = -1,
+                        coord = coord,
+                        value = value,
+                        color = stack.color,
+                        useScissors = true,
+                    ),
+                )
+            }
+        }
+
+        // Phase 3 — 트레이 새로고침: 마음에 드는 수가 없을 때만 고려한다(교체 결과는 무작위라 기대값으로 평가).
+        if (engine.canUseRefresh()) {
+            val bestValue = best?.value
+            if (bestValue == null || bestValue < weights.refreshWeakMoveThreshold) {
+                val value = (bestValue ?: 0.0) + weights.refreshTriggerBonus - weights.refreshUsePenalty
+                consider(
+                    Choice(
+                        slot = -1,
+                        coord = Board.COORDS[0],
+                        value = value,
+                        color = TileColor.CORAL,
+                        useRefresh = true,
+                    ),
+                )
+            }
+        }
         return best
     }
 
@@ -166,6 +224,20 @@ class HeuristicPlayer(
             beforeCount = 0,
             isPlacement = false,
         ) - weights.sunflowerUsePenalty
+    }
+
+    /**
+     * 가위 평가: 스택을 통째로 비웠을 때의 보드 잠재 가치 변화 + 빈 칸 확보의 가치 - 아껴 쓰기 비용.
+     * 목표(폭발·연쇄·봉인) 진행은 없으므로, 빈 칸이 줄어드는 상황에서만 이득이 되도록 설계한다.
+     */
+    private fun evaluateScissors(engine: GameEngine, scratch: Board, coord: HexCoord): Double {
+        val emptyBefore = engine.board.emptyCount()
+        scratch.copyFrom(engine.board)
+        val idx = Board.INDEX.getValue(coord)
+        scratch.setCell(idx, null, 0)
+        // 일반 배치 평가와 같은 기준(보드 잠재 가치 전체 + 공간 가치 - 비용)으로 비교한다.
+        val afterPotential = boardPotential(scratch, engine.config)
+        return afterPotential + weights.scissorsRelief(emptyBefore) - weights.scissorsUsePenalty
     }
 
     private fun scoreOutcome(
@@ -223,26 +295,31 @@ class HeuristicPlayer(
         }
 
         // 미래 잠재력: 스택 누적도 + 인접 같은 색 쌍(파문 연쇄 준비).
-        var stackPotential = 0.0
-        var pairPotential = 0.0
-        for (i in 0 until Board.SIZE) {
-            val ord = scratch.colorOrdinalAt(i)
-            if (ord < 0) continue
-            val c = scratch.countAt(i)
-            val cellColor = TileColor.entries[ord]
-            val boost = if (goalNeedsColor(engine.config, cellColor)) weights.colorGoalStackBoost else 1.0
-            stackPotential += weights.stackPotential[c] * boost
-            for (j in Board.NEIGHBOR_INDICES[i]) {
-                if (j <= i) continue
-                if (scratch.colorOrdinalAt(j) != ord) continue
-                pairPotential += weights.pairBonus(c, scratch.countAt(j))
-            }
-        }
-        value += stackPotential * weights.stackPotentialWeight + pairPotential * weights.pairPotentialWeight
+        value += boardPotential(scratch, engine.config)
 
         // 연쇄 목표: 같은 색 연결 덩어리가 모두 9(또는 모두 8 이상)면 다음 폭발이 연쇄가 된다.
         value += chainComponentBonus(scratch, engine, weights)
         return value
+    }
+
+    /** 보드의 스택 잠재 가치(수량별 잠재 가치 + 인접 같은 색 쌍 보너스) 합계. */
+    private fun boardPotential(board: Board, config: StageConfig): Double {
+        var stackPotential = 0.0
+        var pairPotential = 0.0
+        for (i in 0 until Board.SIZE) {
+            val ord = board.colorOrdinalAt(i)
+            if (ord < 0) continue
+            val c = board.countAt(i)
+            val cellColor = TileColor.entries[ord]
+            val boost = if (goalNeedsColor(config, cellColor)) weights.colorGoalStackBoost else 1.0
+            stackPotential += weights.stackPotential[c] * boost
+            for (j in Board.NEIGHBOR_INDICES[i]) {
+                if (j <= i) continue
+                if (board.colorOrdinalAt(j) != ord) continue
+                pairPotential += weights.pairBonus(c, board.countAt(j))
+            }
+        }
+        return stackPotential * weights.stackPotentialWeight + pairPotential * weights.pairPotentialWeight
     }
 
     /**

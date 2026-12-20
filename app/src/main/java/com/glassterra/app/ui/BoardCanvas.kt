@@ -65,10 +65,12 @@ fun BoardCanvas(
         drawBoardAmbient(g, ambient)
         drawBoardFrame(g)
 
-        val selTile = if (session.selectingSunflower) null else session.selectedTile()
+        val selTile = if (session.selectingSunflower || session.selectingScissors) null else session.selectedTile()
         val selColor = selTile?.color
         val selPrism = selTile?.isPrism == true
         val sunflowerMode = session.selectingSunflower
+        val scissorsMode = session.selectingScissors
+        val scissorTargetIndex = session.scissorTarget ?: -1
         val shake = session.cellShake
         val dragInner = drag?.takeIf { it.active }
 
@@ -84,7 +86,8 @@ fun BoardCanvas(
             }
             translate(left = sx, top = 0f) {
                 val emphasized = (selColor != null && session.isPlaceable(i, selColor)) ||
-                    (selPrism && !session.busy) || (sunflowerMode && session.isSunflowerTarget(i))
+                    (selPrism && !session.busy) || (sunflowerMode && session.isSunflowerTarget(i)) ||
+                    (scissorsMode && session.isScissorsTarget(i))
                 drawCellBase(center, g.r, emphasized = emphasized, ambient = ambient + i * 0.31f)
 
                 val cell = session.cells.getOrNull(i)
@@ -190,6 +193,45 @@ fun BoardCanvas(
                         color = GT.GoldLight.copy(alpha = 0.55f + 0.40f * pulse),
                         style = Stroke(width = ringW * 1.15f),
                     )
+                } else {
+                    drawPath(hexPath(center, g.r * 0.95f), color = Color(0xFF010C10).copy(alpha = 0.48f))
+                }
+            }
+        }
+        if (scissorsMode) {
+            // 가위 대상 선택 모드: 봉인되지 않은 스택 칸만 은빛 링으로, 나머지는 어둡게(Phase 3)
+            for (i in Board.COORDS.indices) {
+                val center = g.center(i)
+                if (session.isScissorsTarget(i)) {
+                    val targeted = i == scissorTargetIndex
+                    drawPath(
+                        hexPath(center, g.r * 0.88f),
+                        color = Color(0xFFD8F4FF).copy(alpha = if (targeted) 0.20f else 0.08f + 0.06f * pulse),
+                    )
+                    drawPath(
+                        path = hexPath(center, g.r * 0.955f),
+                        color = if (targeted) Color.White.copy(alpha = 0.85f + 0.15f * pulse)
+                        else Color(0xFFC6EEFF).copy(alpha = 0.55f + 0.40f * pulse),
+                        style = Stroke(width = ringW * (if (targeted) 1.6f else 1.15f)),
+                    )
+                    if (targeted) {
+                        // 가위질 X자 미리보기 + "정리" 표시
+                        val d = g.r * 0.42f
+                        drawLine(
+                            color = Color(0xFFFFFFFFFF).copy(alpha = 0.85f),
+                            start = Offset(center.x - d, center.y - d),
+                            end = Offset(center.x + d, center.y + d),
+                            strokeWidth = g.r * 0.10f,
+                            cap = StrokeCap.Round,
+                        )
+                        drawLine(
+                            color = Color(0xFFC6EEFF).copy(alpha = 0.85f),
+                            start = Offset(center.x + d, center.y - d),
+                            end = Offset(center.x - d, center.y + d),
+                            strokeWidth = g.r * 0.10f,
+                            cap = StrokeCap.Round,
+                        )
+                    }
                 } else {
                     drawPath(hexPath(center, g.r * 0.95f), color = Color(0xFF010C10).copy(alpha = 0.48f))
                 }
@@ -418,6 +460,32 @@ fun BoardCanvas(
             val p = ((tick - sf.startMs) / (if (sf.broken) 560f else 460f)).coerceIn(0f, 1f)
             if (p <= 1f) {
                 drawSealCrackFx(g.center(sf.cellIndex), g.r, p, sf.broken)
+            }
+        }
+
+        // ---- 가지치기 가위 연출: 은빛 가위질 + 사라지는 스택 잔상 (Phase 3) ----
+        for (sf in session.scissorsFx) {
+            val p = ((tick - sf.startMs) / sf.durationMs.toFloat()).coerceIn(0f, 1f)
+            if (p in 0f..1f) {
+                val c = g.center(sf.cellIndex)
+                val a = (1f - p).coerceIn(0f, 1f)
+                val e = easeOutCubic(p)
+                drawGem(
+                    center = c,
+                    r = g.r * (1f - 0.18f * e),
+                    color = sf.color,
+                    count = sf.count,
+                    scale = 1f - 0.30f * e,
+                    alpha = 0.34f * a,
+                    showCount = false,
+                    glow = 0.25f * a,
+                    ambient = ambient,
+                )
+                val off = g.r * (0.20f + 0.62f * e)
+                val slashW = g.r * (0.14f * a + 0.02f)
+                drawLine(Color(0xFFE8FBFF).copy(alpha = 0.92f * a), Offset(c.x - off, c.y - off * 0.82f), Offset(c.x + off, c.y + off * 0.82f), strokeWidth = slashW, cap = StrokeCap.Round)
+                drawLine(Color(0xFFBEEBFF).copy(alpha = 0.82f * a), Offset(c.x + off, c.y - off * 0.82f), Offset(c.x - off, c.y + off * 0.82f), strokeWidth = slashW, cap = StrokeCap.Round)
+                drawCircle(Color(0xFFD8F4FF).copy(alpha = 0.32f * a), radius = g.r * (0.65f + 0.75f * e), center = c, style = Stroke(width = g.r * 0.055f * a + 1f))
             }
         }
 

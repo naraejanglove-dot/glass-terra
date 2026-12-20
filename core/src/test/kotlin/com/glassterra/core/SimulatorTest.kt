@@ -28,6 +28,7 @@ class SimulatorTest {
         println(Simulator.markdownTable(stats))
         println(Simulator.scoreDistributionReport(stats))
         println(Simulator.phase2Table(stats))
+        println(Simulator.phase3Table(stats))
 
         assertEquals(StageCatalog.STAGE_COUNT, stats.size)
         assertEquals(StageCatalog.STAGE_COUNT * GAMES_PER_STAGE, stats.sumOf { it.games })
@@ -70,6 +71,18 @@ class SimulatorTest {
         }
         for (stage in listOf(13, 14, 15)) {
             assertTrue("스테이지 $stage: 봉인 해제", byStage.getValue(stage).avgSealsBroken >= 0.9)
+        }
+
+        // Phase 3 기믹 지표: 16 은 가위, 17·19·20 은 새로고침을 실제로 쓰고, 18~20 은 봉인·특수 타일을 함께 쓴다.
+        assertTrue("스테이지 16: 가위 사용", byStage.getValue(16).avgScissorsUsed > 0.5)
+        assertTrue("스테이지 17: 새로고침 사용", byStage.getValue(17).avgRefreshesUsed > 0.1)
+        for (stage in listOf(18, 19, 20)) {
+            assertTrue("스테이지 $stage: 봉인 해제", byStage.getValue(stage).avgSealsBroken >= 0.9)
+            assertTrue("스테이지 $stage: 프리즘 배치", byStage.getValue(stage).avgPrismPlaced > 0.1)
+        }
+        for (stage in listOf(19, 20)) {
+            assertTrue("스테이지 $stage: 새로고침 사용", byStage.getValue(stage).avgRefreshesUsed > 0.1)
+            assertTrue("스테이지 $stage: 태양꽃 사용", byStage.getValue(stage).avgSunflowersUsed > 0.5)
         }
     }
 

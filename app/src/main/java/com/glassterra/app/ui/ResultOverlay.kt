@@ -105,7 +105,9 @@ private fun ClearContent(
 ) {
     val data = r.data
     val stageTotal = session.stages.size
-    val hasNext = data.stage < stageTotal
+    val isDaily = r.config.isDaily
+    val hasNext = !isDaily && data.stage < stageTotal
+    val daily = r.daily
 
     // 별이 하나씩 터질 때 반짝임 소리
     LaunchedEffect(shownAt) {
@@ -116,17 +118,19 @@ private fun ClearContent(
     }
 
     Text(
-        text = "STAGE ${data.stage} · ${r.config.title}",
+        text = if (isDaily) "DAILY · ${r.config.dailyDate} · ${r.config.subtitle}" else "STAGE ${data.stage} · ${r.config.title}",
         color = GT.Accent,
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = 1.5.sp,
+        textAlign = TextAlign.Center,
     )
     Spacer(Modifier.height(2.dp))
     Text(
-        text = when (data.stage) {
+        text = if (isDaily) "일일 도전 클리어!" else when (data.stage) {
             10 -> "첫 번째 챕터 완료!"
-            stageTotal -> "햇살 온실 완성!"
+            15 -> "두 번째 챕터 완료!"
+            stageTotal -> "모든 여정 완주!"
             else -> "클리어!"
         },
         color = GT.Text,
@@ -169,11 +173,38 @@ private fun ClearContent(
     }
 
     Spacer(Modifier.height(10.dp))
+    val rewardDroplets = if (daily != null) daily.droplets else data.droplets
+    val rewardSeeds = if (daily != null) daily.seeds else data.seeds
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        StatPill("물방울 +${data.droplets}", GT.Droplet)
-        if (data.seeds > 0) StatPill("씨앗 +${data.seeds}", GT.Seed)
+        StatPill("물방울 +$rewardDroplets", GT.Droplet)
+        if (rewardSeeds > 0) StatPill("씨앗 +$rewardSeeds", GT.Seed)
+        if (isDaily && daily != null) StatPill("연속 ${daily.streak}일", GT.Gold)
     }
-    if (r.firstClear) {
+    if (isDaily && daily != null) {
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = if (daily.firstToday) {
+                "연속 클리어 ${daily.streak}일" + (if (daily.newBestStreak) " · 최고 기록!" else " · 최고 ${daily.bestStreak}일") +
+                    " (기본 ${com.glassterra.core.Rules.DAILY_DROPLETS_CLEAR} + 연속 보너스)"
+            } else {
+                "오늘의 보상은 이미 받았어요 · 최고 기록만 갱신돼요"
+            },
+            color = if (daily.firstToday) GT.GoldLight else GT.TextDim,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+        )
+        if (daily.firstToday && daily.seeds > 0) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "${com.glassterra.app.meta.DailyProgress.SEED_STREAK_STEP}일 연속 보너스로 씨앗 +${daily.seeds}",
+                color = GT.Accent,
+                fontSize = 10.5.sp,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+    if (!isDaily && r.firstClear) {
         Spacer(Modifier.height(4.dp))
         Text(
             text = "최초 클리어 보너스 +10 물방울 포함",
@@ -181,17 +212,34 @@ private fun ClearContent(
             fontSize = 10.sp,
         )
     }
+    if (!isDaily) {
+        val boosterRewards = buildList {
+            if (r.firstClear && r.config.scissorReward > 0) add("가위 +${r.config.scissorReward}")
+            if (r.firstClear && r.config.refreshReward > 0) add("새로고침 +${r.config.refreshReward}")
+        }
+        if (boosterRewards.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "최초 클리어 부스터 보상 · ${boosterRewards.joinToString(" · ")}",
+                color = GT.Accent,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
     if (r.restoredStep >= 1) {
+        val ghName = if (data.stage >= 16) "달빛 온실" else "햇살 온실"
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "햇살 온실 복원 ${r.restoredStep}단계 달성! 보너스 물방울 +${com.glassterra.app.meta.Garden.RESTORE_REWARD_DROPLETS}",
+            text = "$ghName 복원 ${r.restoredStep}단계 달성! 보너스 물방울 +${com.glassterra.app.meta.Garden.RESTORE_REWARD_DROPLETS}",
             color = GT.GoldLight,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
         )
     }
-    if (data.stage == 10) {
+    if (!isDaily && data.stage == 10) {
         Spacer(Modifier.height(4.dp))
         Text(
             text = "챕터 1을 완주했어요. 이제 프리즘·태양꽃·봉인된 유리의 챕터 2가 열립니다.",
@@ -200,10 +248,19 @@ private fun ClearContent(
             textAlign = TextAlign.Center,
         )
     }
-    if (data.stage == stageTotal) {
+    if (!isDaily && data.stage == 15) {
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "모든 퍼즐을 풀어 햇살 온실에 빛이 가득 돌아왔어요. 온실에서 식물을 키워 도감을 완성해 보세요!",
+            text = "챕터 2를 완주했어요. 햇살 온실 복원을 모두 마치면 달빛 온실과 새 식물이 열립니다.",
+            color = GT.Accent,
+            fontSize = 11.sp,
+            textAlign = TextAlign.Center,
+        )
+    }
+    if (!isDaily && data.stage == stageTotal) {
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "모든 스테이지를 완주했어요! 달빛 온실에서 새로운 식물을 키워 도감을 완성해 보세요.",
             color = GT.Accent,
             fontSize = 11.sp,
             textAlign = TextAlign.Center,
@@ -242,11 +299,12 @@ private fun FailContent(
 ) {
     val data = r.data
     Text(
-        text = "STAGE ${data.stage} · ${r.config.title}",
+        text = if (r.config.isDaily) "DAILY · ${r.config.dailyDate} · ${r.config.subtitle}" else "STAGE ${data.stage} · ${r.config.title}",
         color = GT.Accent,
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = 1.5.sp,
+        textAlign = TextAlign.Center,
     )
     Spacer(Modifier.height(2.dp))
     Text("아쉬워요!", color = GT.Text, fontSize = 25.sp, fontWeight = FontWeight.Black)

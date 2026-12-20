@@ -16,6 +16,7 @@ import com.glassterra.core.StageCleared
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -258,6 +259,89 @@ class MoveTimelineTest {
         assertTrue(tl.cues.zipWithNext().all { (a, b) -> a.timeMs <= b.timeMs })
     }
 
+    @Test
+    fun `가위 사용 - ScissorsRemove 큐 하나가 스택 제거를 재생한다 (Phase 3)`() {
+        // 스테이지 16: 가위 1개를 들고 시작한다(초기 보드에 스택이 많다)
+        val stage16 = stages.first { it.stage == 16 }
+        val engine = GameEngine(stage16, seed = 2026L)
+        val target = Board.COORDS.first { c -> engine.board[c] != null && !engine.board.isSealed(c) }
+        val stack = engine.board[target]!!
+        val move = engine.useScissors(target)
+        assertTrue(move.accepted)
+        val tl = MoveTimelineBuilder.build(move.events, engine.tray.tiles())
+        val cue = tl.cues.single() as Cue.ScissorsRemove
+        assertEquals(target, cue.coord)
+        assertEquals(stack.color, cue.color)
+        assertEquals(stack.count, cue.count)
+        assertEquals(0L, cue.timeMs)
+        assertEquals(Timing.SCISSORS_MS + Timing.TAIL_MS, tl.totalMs)
+        assertFalse(tl.hasResult)
+    }
+
+    @Test
+    fun `새로고침 사용 - RefreshTray 큐가 새 트레이 3장을 담는다 (Phase 3)`() {
+        val stage17 = stages.first { it.stage == 17 }
+        val engine = GameEngine(stage17, seed = 2026L)
+        val before = engine.tray.tiles()
+        val move = engine.useRefresh()
+        assertTrue(move.accepted)
+        val after = engine.tray.tiles()
+        assertNotEquals(before, after)
+        val tl = MoveTimelineBuilder.build(move.events, after)
+        val cue = tl.cues.single() as Cue.RefreshTray
+        assertEquals(after, cue.tiles)
+        assertEquals(0L, cue.timeMs)
+        assertEquals(Timing.REFRESH_MS + Timing.TAIL_MS, tl.totalMs)
+        assertFalse(tl.hasResult)
+    }
+
+    @Test
+    fun `부스터를 섞어 둔 판도 큐 재생 결과가 엔진 상태와 일치한다 (Phase 3)`() {
+        val stage16 = stages.first { it.stage == 16 }
+        val engine = GameEngine(stage16, seed = 4242L)
+        val replay = CueReplay(engine, stage16.moves)
+
+        // 1) 가위: 봉인되지 않은 스택 하나를 정리
+        val target = Board.COORDS.first { c -> engine.board[c] != null && !engine.board.isSealed(c) }
+        var move = engine.useScissors(target)
+        assertTrue(move.accepted)
+        for (cue in MoveTimelineBuilder.build(move.events, engine.tray.tiles()).cues) replay.apply(cue)
+        assertCellMatches(engine, replay)
+
+        // 2) 타일 한 장 배치
+        val slot = (0..2).first { s -> engine.tray.tile(s)?.let { t -> t.isPrism || engine.board.placeableCells(t.color!!).isNotEmpty() } == true }
+        val tile = engine.tray.tile(slot)!!
+        val coord = if (tile.isPrism) Board.COORDS.first { engine.board.isEmpty(it) } else engine.board.placeableCells(tile.color!!).first()
+        move = engine.place(slot, coord, tile.color)
+        assertTrue(move.accepted)
+        for (cue in MoveTimelineBuilder.build(move.events, engine.tray.tiles()).cues) replay.apply(cue)
+        assertCellMatches(engine, replay)
+
+        // 3) 새로고침: 트레이 3장이 새 타일로 바뀐다
+        val cfg2 = stage16.copy() // 같은 설정에서 새 엔진에 새로고침 1개를 더해 확인
+        val engine2 = GameEngine(cfg2, seed = 99L, initialRefreshes = 1)
+        val replay2 = CueReplay(engine2, cfg2.moves)
+        move = engine2.useRefresh()
+        assertTrue(move.accepted)
+        for (cue in MoveTimelineBuilder.build(move.events, engine2.tray.tiles()).cues) replay2.apply(cue)
+        assertCellMatches(engine2, replay2)
+        assertEquals(engine2.tray.colors(), replay2.tray)
+        assertEquals(0, engine2.movesUsed)
+    }
+
+    private fun assertCellMatches(engine: GameEngine, replay: CueReplay) {
+        for (i in Board.COORDS.indices) {
+            val want = engine.board[Board.COORDS[i]]
+            val got = replay.cells[i]
+            if (want == null) assertEquals("cell $i", null, got)
+            else {
+                assertEquals("cell $i color", want.color, got?.color)
+                assertEquals("cell $i count", want.count, got?.count)
+            }
+        }
+        assertEquals("moves", engine.movesRemaining, replay.movesRemaining)
+    }
+
     /**
      * GameSession.applyCue 와 같은 규칙으로 큐를 화면 상태에 적용하는 테스트용 재생기.
      * 큐 스트림만으로 엔진의 최종 보드·트레이·점수·목표 진행도를 정확히 재구성할 수 있는지 검증한다.
@@ -322,6 +406,15 @@ class MoveTimelineTest {
                     val idx = Board.INDEX[cue.coord] ?: return
                     sealsBroken++
                     seals[idx] = 0
+                }
+
+                is Cue.ScissorsRemove -> {
+                    val idx = Board.INDEX[cue.coord] ?: return
+                    cells[idx] = null
+                }
+
+                is Cue.RefreshTray -> {
+                    for (s in 0..2) tray[s] = cue.tiles.getOrNull(s)?.color
                 }
 
                 is Cue.ChainStart -> chainBursts++

@@ -56,4 +56,13 @@ class Tray(initial: List<TrayTile?>) {
     }
 
     internal fun refill(slot: Int, color: TileColor) = refill(slot, TrayTile.basic(color))
+
+    /**
+     * 트레이 새로고침(부스터, v2.7 §3.2): 3칸을 모두 [tiles] 로 교체한다.
+     * 교체 전 타일은 반환되지 않는다.
+     */
+    internal fun replaceAll(tiles: List<TrayTile>) {
+        require(tiles.size == Rules.TRAY_SIZE) { "트레이는 3칸이어야 합니다." }
+        for (i in 0 until Rules.TRAY_SIZE) slots[i] = tiles[i]
+    }
 }

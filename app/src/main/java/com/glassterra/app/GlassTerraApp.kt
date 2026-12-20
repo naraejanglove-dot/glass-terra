@@ -140,6 +140,10 @@ fun GlassTerraApp() {
                                 session.startStage(index)
                                 playing = true
                             },
+                            onStartDaily = { date ->
+                                session.startDaily(date)
+                                playing = true
+                            },
                         )
 
                         HomeTab.GREENHOUSE -> GreenhouseScreen(

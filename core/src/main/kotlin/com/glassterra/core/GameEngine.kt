@@ -41,8 +41,14 @@ enum class RejectReason {
     /** 그 칸에 탈 수 있는 일반 스택이 없다(태양꽃 타깃). */
     NO_STACK,
 
-    /** 봉인된 유리 칸은 태양꽃의 직접 타깃이 될 수 없다(v2.7 §2.2: 장애물에는 기본적으로 효과가 없다). */
+    /** 봉인된 유리 칸은 태양꽃·가위의 직접 타깃이 될 수 없다(v2.7 §2.2, §3.1: 장애물에는 기본적으로 효과가 없다). */
     SEALED_TARGET,
+
+    /** 이 스테이지에서 쓸 수 있는 부스터가 남아 있지 않다. */
+    NO_BOOSTER_CHARGE,
+
+    /** 트레이 새로고침 직후에는 다시 사용할 수 없다(v2.7 §3.2). 다음 타일을 놓으면 풀린다. */
+    REFRESH_COOLDOWN,
 }
 
 /** 한 번의 `select`/`place`/`useSunflower` 호출 결과. */
@@ -66,6 +72,8 @@ data class MoveResult(
     val sunflowersGained: Int = 0,
     /** 태양꽃 타일로 실행한 행동인가. */
     val usedSunflower: Boolean = false,
+    /** 부스터(가위·새로고침)로 실행한 행동인가. */
+    val usedBooster: BoosterKind? = null,
 ) {
     val isChain: Boolean get() = explosionCount >= 2
 }
@@ -91,11 +99,15 @@ data class MoveResult(
  * @param config 스테이지 설정
  * @param seed 타일 생성 시드 (같은 시드 → 같은 타일 순서)
  * @param firstClear 이 스테이지의 최초 클리어인가 (물방울·씨앗 보상에 반영)
+ * @param initialScissors 스테이지 시작 시 들고 시작하는 가위 개수(기본: [StageConfig.scissorStart])
+ * @param initialRefreshes 스테이지 시작 시 들고 시작하는 새로고침 개수(기본: [StageConfig.refreshStart])
  */
 class GameEngine(
     val config: StageConfig,
     val seed: Long,
     val firstClear: Boolean = true,
+    initialScissors: Int = config.scissorStart,
+    initialRefreshes: Int = config.refreshStart,
 ) {
     private val generator = TileGenerator(seed, prismRate = config.prismRate)
 
@@ -150,6 +162,26 @@ class GameEngine(
     var prismTilesPlaced: Int = 0
         private set
 
+    /** 들고 있는 가위(부스터) 개수 (Phase 3). */
+    var scissorsCharges: Int = initialScissors
+        private set
+
+    /** 들고 있는 트레이 새로고침(부스터) 개수 (Phase 3). */
+    var refreshCharges: Int = initialRefreshes
+        private set
+
+    /** 이번 판에서 가위를 사용한 횟수. */
+    var scissorsUsed: Int = 0
+        private set
+
+    /** 이번 판에서 트레이 새로고침을 사용한 횟수. */
+    var refreshesUsed: Int = 0
+        private set
+
+    /** 트레이 새로고침 직후 잠금 상태(다음 타일을 놓으면 풀린다, v2.7 §3.2). */
+    var refreshLocked: Boolean = false
+        private set
+
     private val colorExplosionMap = IntArray(TileColor.entries.size)
 
     /** 최종 점수(클리어 전에는 null). */
@@ -170,6 +202,8 @@ class GameEngine(
         private set
 
     init {
+        require(initialScissors >= 0) { "가위 개수는 0 이상이어야 합니다: $initialScissors" }
+        require(initialRefreshes >= 0) { "새로고침 개수는 0 이상이어야 합니다: $initialRefreshes" }
         require(config.initialTray?.size.let { it == null || it == Rules.TRAY_SIZE }) {
             "initialTray 는 3칸이어야 합니다."
         }
@@ -202,6 +236,14 @@ class GameEngine(
     fun canUseSunflower(): Boolean =
         config.sunflowerEnabled && sunflowerCharges > 0 &&
             (state == GameState.IDLE || state == GameState.TILE_SELECTED)
+
+    /** 가위를 지금 쓸 수 있는가(들고 있는 가위 + 입력 가능 상태). */
+    fun canUseScissors(): Boolean =
+        scissorsCharges > 0 && (state == GameState.IDLE || state == GameState.TILE_SELECTED)
+
+    /** 트레이 새로고침을 지금 쓸 수 있는가(개수 + 잠금 해제 + 입력 가능 상태). */
+    fun canUseRefresh(): Boolean =
+        refreshCharges > 0 && !refreshLocked && (state == GameState.IDLE || state == GameState.TILE_SELECTED)
 
     /** 트레이 [slot] 타일을 고른다. 게임이 끝났으면 null. 같은 슬롯을 다시 고르면 선택 해제. */
     fun select(slot: Int): TileSelected? {
@@ -276,6 +318,8 @@ class GameEngine(
         selectedSlot = -1
         tray.consume(slot)
         movesUsed++
+        // 한 수를 두면 트레이 새로고침 잠금이 풀린다(v2.7 §3.2).
+        refreshLocked = false
         if (tile.isPrism) prismTilesPlaced++
 
         val events = ArrayList<GameEvent>()
@@ -361,6 +405,94 @@ class GameEngine(
         val sunflowerEnergyGained: Int,
         val sunflowersGained: Int,
     )
+
+    /**
+     * 가지치기 가위(부스터, v2.7 §3.1): [coord] 칸의 일반 스택 한 개를 통째로 제거한다.
+     *
+     * - 수량·색상과 관계없이 스택 전체를 제거하고 빈 칸으로 만든다. 폭발이 아니므로 점수·목표(폭발·연쇄·봉인) 진행은 없다.
+     * - 봉인된 유리 칸·빈 칸·보드 밖은 거부한다(장애물에는 사용할 수 없다). 거부 시 가위·이동을 소모하지 않는다.
+     * - 이동 횟수를 소모하지 않는다(무료 행동).
+     */
+    fun useScissors(coord: HexCoord): MoveResult {
+        if (state != GameState.IDLE && state != GameState.TILE_SELECTED) {
+            return MoveResult(false, RejectReason.STATE_NOT_PLAYABLE, state = state)
+        }
+        if (scissorsCharges <= 0) return MoveResult(false, RejectReason.NO_BOOSTER_CHARGE, state = state)
+        if (!board.contains(coord)) return MoveResult(false, RejectReason.OUT_OF_BOARD, state = state)
+        if (board.isEmpty(coord)) return MoveResult(false, RejectReason.NO_STACK, state = state)
+        if (board.isSealed(coord)) return MoveResult(false, RejectReason.SEALED_TARGET, state = state)
+
+        // ---- 여기부터 실제 처리 ----
+        state = GameState.RESOLVING
+        selectedSlot = -1
+        scissorsCharges--
+        scissorsUsed++
+
+        val idx = board.indexOf(coord)
+        val stack = board[coord]!!
+        board.setCell(idx, null, 0)
+
+        val events = ArrayList<GameEvent>()
+        events += BoosterUsed(
+            booster = BoosterKind.SCISSORS,
+            coord = coord,
+            removedColor = stack.color,
+            removedCount = stack.count,
+            scissorsLeft = scissorsCharges,
+            refreshesLeft = refreshCharges,
+        )
+
+        finishOrContinue(events, BurstOutcome(0, 0, 0), checkMoves = false)
+
+        return MoveResult(
+            accepted = true,
+            events = events,
+            state = state,
+            usedBooster = BoosterKind.SCISSORS,
+        )
+    }
+
+    /**
+     * 트레이 새로고침(부스터, v2.7 §3.2): 하단 3슬롯을 새 타일 3장으로 즉시 교체한다.
+     *
+     * - 교체 전 타일은 반환되지 않는다. 이동 횟수를 소모하지 않는다(무료 행동).
+     * - 새로고침 직후에는 잠겨 다시 사용할 수 없고, 다음 타일을 하나 놓으면 풀린다.
+     * - 교체 후 보드가 가득 차고 새 트레이 3장 모두 놓을 수 없으면 보드 막힘으로 실패한다(규칙 v1 8장).
+     */
+    fun useRefresh(): MoveResult {
+        if (state != GameState.IDLE && state != GameState.TILE_SELECTED) {
+            return MoveResult(false, RejectReason.STATE_NOT_PLAYABLE, state = state)
+        }
+        if (refreshCharges <= 0) return MoveResult(false, RejectReason.NO_BOOSTER_CHARGE, state = state)
+        if (refreshLocked) return MoveResult(false, RejectReason.REFRESH_COOLDOWN, state = state)
+
+        // ---- 여기부터 실제 처리 ----
+        state = GameState.RESOLVING
+        selectedSlot = -1
+        refreshCharges--
+        refreshesUsed++
+        refreshLocked = true
+
+        val present = board.presentColors()
+        val fresh = List(Rules.REFRESH_REPLACE_SLOTS) { generator.drawTile(present) }
+        tray.replaceAll(fresh)
+
+        val events = ArrayList<GameEvent>()
+        events += BoosterUsed(
+            booster = BoosterKind.REFRESH,
+            scissorsLeft = scissorsCharges,
+            refreshesLeft = refreshCharges,
+        )
+
+        finishOrContinue(events, BurstOutcome(0, 0, 0), checkMoves = false)
+
+        return MoveResult(
+            accepted = true,
+            events = events,
+            state = state,
+            usedBooster = BoosterKind.REFRESH,
+        )
+    }
 
     /** 폭발 묶음의 단계를 이벤트로 바꾸고 점수·목표·태양꽃 에너지·연쇄 집계를 갱신한다. */
     private fun applyBurst(burst: BurstResolver.Burst, events: MutableList<GameEvent>): BurstOutcome {
@@ -455,7 +587,15 @@ class GameEngine(
             (if (firstClear) Rules.DROPLETS_FIRST_CLEAR else 0) +
             (if (stars == Rules.MAX_STARS) Rules.DROPLETS_THREE_STAR else 0)
         seedsAwarded = if (firstClear) config.seedFirstClear else 0
-        events += RewardCollected(dropletsAwarded, seedsAwarded, firstClear)
+        val scissorsReward = if (firstClear) config.scissorReward else 0
+        val refreshReward = if (firstClear) config.refreshReward else 0
+        events += RewardCollected(
+            dropletsAwarded,
+            seedsAwarded,
+            firstClear,
+            scissors = scissorsReward,
+            refreshes = refreshReward,
+        )
         events += StageCleared(
             stage = config.stage,
             finalScore = fs,

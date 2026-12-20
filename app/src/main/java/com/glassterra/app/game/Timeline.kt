@@ -1,5 +1,7 @@
 package com.glassterra.app.game
 
+import com.glassterra.core.BoosterKind
+import com.glassterra.core.BoosterUsed
 import com.glassterra.core.ChainExploded
 import com.glassterra.core.GameEvent
 import com.glassterra.core.HexCoord
@@ -39,6 +41,12 @@ object Timing {
 
     /** 태양꽃 타일이 꽃잎을 펼쳐 대상을 감싸는 준비 시간(v2.9 §5.2). */
     const val SPECIAL_ACTIVATE_MS = 180L
+
+    /** 가지치기 가위 연출: 스택이 싹둑 정리되는 시간(Phase 3). */
+    const val SCISSORS_MS = 240L
+
+    /** 트레이 새로고침 연출: 세 장이 새 타일로 교체되는 시간(Phase 3). */
+    const val REFRESH_MS = 300L
 
     /** 마지막 폭발 뒤 결과 팝업이 뜨기까지의 여운. */
     const val RESULT_DELAY_MS = 240L
@@ -120,6 +128,20 @@ sealed interface Cue {
     /** 봉인된 유리가 완전히 해제되어 일반 칸이 됐다. */
     data class SealBreak(
         val coord: HexCoord,
+        override val timeMs: Long,
+    ) : Cue
+
+    /** 가지치기 가위 발동: [coord] 스택([color] × [count])이 통째로 비워진다(Phase 3). */
+    data class ScissorsRemove(
+        val coord: HexCoord,
+        val color: TileColor,
+        val count: Int,
+        override val timeMs: Long,
+    ) : Cue
+
+    /** 트레이 새로고침: 3칸이 [tiles] 로 교체된다(Phase 3). */
+    data class RefreshTray(
+        val tiles: List<TrayTile?>,
         override val timeMs: Long,
     ) : Cue
 
@@ -243,6 +265,23 @@ object MoveTimelineBuilder {
                     if (ev.kind != "PRISM") {
                         cues += Cue.SpecialActivated(ev.coord, ev.kind, t)
                         t += Timing.SPECIAL_ACTIVATE_MS
+                    }
+                }
+
+                is BoosterUsed -> {
+                    when (ev.booster) {
+                        BoosterKind.SCISSORS -> {
+                            val c = ev.coord
+                            val color = ev.removedColor
+                            if (c != null && color != null) {
+                                cues += Cue.ScissorsRemove(c, color, ev.removedCount, t)
+                                t += Timing.SCISSORS_MS
+                            }
+                        }
+                        BoosterKind.REFRESH -> {
+                            cues += Cue.RefreshTray(refillTiles, t)
+                            t += Timing.REFRESH_MS
+                        }
                     }
                 }
 

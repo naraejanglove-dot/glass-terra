@@ -9,24 +9,27 @@ import org.junit.Test
 class StageCatalogTest {
 
     @Test
-    fun `stages json 은 스테이지 1~15 를 순서대로 담는다`() {
+    fun `stages json 은 스테이지 1~20 을 순서대로 담는다`() {
         val stages = StageCatalog.loadDefault()
         assertEquals(StageCatalog.STAGE_COUNT, stages.size)
-        assertEquals(15, stages.size)
-        assertEquals((1..15).toList(), stages.map { it.stage })
+        assertEquals(20, stages.size)
+        assertEquals((1..20).toList(), stages.map { it.stage })
         assertEquals(
             listOf(
                 "첫 번째 정원", "같은 색의 힘", "세 가지 선택", "공간을 생각하자", "첫 번째 연쇄",
                 "새로운 목표", "선택과 판단", "연쇄를 노려라", "정원의 시험", "첫 번째 온실의 시작",
                 "프리즘의 빛", "햇살의 꽃", "봉인된 유리", "온실의 시험", "햇살 온실 완성",
+                "가위의 등장", "새로고침의 바람", "봉인의 정원", "수정의 연쇄", "달빛 온실의 문",
             ),
             stages.map { it.title },
         )
-        // 1~10 규칙 v1 스테이지는 Phase 2 기믹이 꺼져 있다.
+        // 1~10 규칙 v1 스테이지는 Phase 2·3 기믹이 꺼져 있다.
         for (s in stages.take(10)) {
             assertEquals("스테이지 ${s.stage}: 프리즘", 0.0, s.prismRate, 0.0)
             assertFalse("스테이지 ${s.stage}: 태양꽃", s.sunflowerEnabled)
             assertTrue("스테이지 ${s.stage}: 봉인", s.sealed.isEmpty())
+            assertEquals("스테이지 ${s.stage}: 가위", 0, s.scissorStart)
+            assertEquals("스테이지 ${s.stage}: 새로고침", 0, s.refreshStart)
         }
         // 11~15 Phase 2 스테이지: 프리즘·태양꽃·봉인이 자연스럽게 등장한다.
         val byStage = stages.associateBy { it.stage }
@@ -46,6 +49,28 @@ class StageCatalogTest {
         assertEquals(1, s15.seedFirstClear)
         assertTrue(s15.goals.any { it.type == GoalType.SEAL_BREAKS })
         assertTrue(s15.goals.any { it.type == GoalType.MAX_CHAIN && it.target == 3 })
+        // 16~20 Phase 3 스테이지: 부스터와 특수 타일이 어우러진다.
+        val s16 = byStage.getValue(16)
+        assertEquals(1, s16.scissorStart)
+        assertEquals(1, s16.scissorReward)
+        assertFalse(s16.isDaily)
+        val s17 = byStage.getValue(17)
+        assertEquals(1, s17.refreshStart)
+        assertEquals(1, s17.refreshReward)
+        val s18 = byStage.getValue(18)
+        assertEquals(1, s18.scissorStart)
+        assertEquals(1, s18.refreshStart)
+        assertEquals(2, s18.sealed.size)
+        val s19 = byStage.getValue(19)
+        assertTrue(s19.sunflowerEnabled && s19.hasPrism && s19.sealed.isNotEmpty())
+        assertTrue(s19.scissorStart >= 1 && s19.refreshStart >= 1)
+        val s20 = byStage.getValue(20)
+        assertTrue(s20.sunflowerEnabled && s20.hasPrism && s20.sealed.isNotEmpty())
+        assertTrue(s20.scissorStart >= 1 && s20.refreshStart >= 1)
+        assertEquals(1, s20.seedFirstClear)
+        assertTrue(s20.goals.any { it.type == GoalType.SEAL_BREAKS })
+        assertTrue(s20.goals.any { it.type == GoalType.MAX_CHAIN && it.target == 3 })
+        assertTrue(s20.goals.any { it.type == GoalType.CHAIN_BURSTS })
     }
 
     @Test
@@ -92,11 +117,12 @@ class StageCatalogTest {
             setOf(GoalType.COLOR_EXPLOSIONS, GoalType.MAX_CHAIN, GoalType.TOTAL_EXPLOSIONS),
             stages.getValue(10).goals.map { it.type }.toSet(),
         )
-        // 마일스톤(5·10·15)만 최초 클리어 씨앗 1개
+        // 마일스톤(5·10·15·20)만 최초 클리어 씨앗 1개
         assertEquals(1, stages.getValue(5).seedFirstClear)
         assertEquals(1, stages.getValue(10).seedFirstClear)
         assertEquals(1, stages.getValue(15).seedFirstClear)
-        for (i in 1..15) if (i != 5 && i != 10 && i != 15) assertEquals(0, stages.getValue(i).seedFirstClear)
+        assertEquals(1, stages.getValue(20).seedFirstClear)
+        for (i in 1..20) if (i != 5 && i != 10 && i != 15 && i != 20) assertEquals(0, stages.getValue(i).seedFirstClear)
     }
 
     @Test
