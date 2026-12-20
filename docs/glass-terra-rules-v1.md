@@ -1289,3 +1289,86 @@ Galaxy S21 실기기 녹화 영상(`v0.8.0-guide`)에서 확인된 UI 겹침·�
 ```
 - APK: `downloads/glass-terra-v10-debug.apk` (`versionCode 10`, `versionName 0.9.0-visual`, v2 서명 · 기존과 같은 Android Debug 인증서).
 - 실제 기기(에뮬레이터 포함) 실행·시각 확인은 이 작업 환경에 기기가 없어 **미확인**이다.
+
+## 42. v0.9.5-art — 퍼즐 화면 아트·보석 타일 업그레이드 (v11)
+
+`v10` 실기기 플레이에서 "퍼즐 1·2스테이지는 크게 달라진 걸 모르겠다"는 피드백을 반영한 업그레이드(`v11`).
+`v10`의 시각 변화가 `온실` 탭에 몰려 있었고, 가장 오래 보는 퍼즐 화면의 배경·보드 프레임·타일이 여전히 단색 청록 Canvas 위주였던 것을
+`v2.2`·`v2.10` 아트 방향에 맞춰 퍼즐 화면 첫 진입 순간부터 끌어올린다. 규칙·스테이지·점수 밸런스(`core/`)와 저장 키는 변경하지 않는다.
+
+### 42.1 퍼즐 화면 챕터별 온실 배경 레이어 (`ui/PuzzleBackdrop.kt` · `GlassTerraApp.kt`)
+
+- **챕터 매핑** (`PuzzleChapter` · `puzzleChapterOf(config)`):
+
+  | 챕터 | 대상 스테이지 | 배경 에셋(기존 재사용) | 딥 틴트 오버레이 | 빛줄기·빛가루 |
+  |---|---|---|---|---:|---|
+  | `SUNLIT` 햇살 온실 | 1~10 | `greenhouse_bg.webp` | `#04292B`, alpha **0.64** | `#FFE9B0` · 따뜻한 빛 + 청록 빛가루 |
+  | `AUTUMN` 가을 온실 | 11~15 | `autumn_greenhouse_bg.webp` | `#0B2A22`, alpha **0.66** | `#FFD9A0` · `#FFE2A8`/`#E8F6C8` |
+  | `MOONLIT` 달빛 온실 | 16~20 | `moon_greenhouse_bg.webp` | `#061D2C`, alpha **0.68** | `#C8DCFF` · `#D8E8FF`/`#B8FFF0` |
+  | `WINTER` 겨울 온실 | 21~30 | `winter_greenhouse_bg.webp` | `#07242F`, alpha **0.66** | `#DFF6FF` · `#EAF8FF`/`#C4FFF4` |
+
+  - **일일 도전**은 날짜(`YYYY-MM-DD`)의 epoch day 를 4로 나눈 나머지로 4온실 분위기를 하루씩 순환한다(`puzzleChapterForDailyDate`, 같은 날짜 = 같은 배경).
+  - 새 이미지 에셋은 만들지 않았다 — 기존 온실 배경 WebP 4종을 그대로 재사용해 **APK 용량 증가 없음**.
+- **합성 레이어**: `GlassTerraApp` 루트에서 `playing` 일 때 전체 화면(상태 표시줄까지 덮음)으로 `PuzzleBackdrop` 을 깐 뒤 그 위에 앱 내용을 올린다.
+  1. 온실 배경 이미지 — 온실 화면과 같은 `ContentScale.Crop` · `BiasAlignment(0.5, 0.42)`(위쪽 유리 돔 아치 + 가운데 정원).
+  2. **어두운 에메랄드/딥 틴트 오버레이** — 세로 그라디언트(위 `tintAlpha-0.02` → 중앙 `tintAlpha` → 아래 `+0.04`, 모두 **0.62~0.72 범위** 안). 타일·보드 가독성과 집중도를 지킨다.
+  3. `BlendMode.Plus` 가운데 위쪽(천창) 빛무리 → `drawGodRays`(4줄 · lean 0.26) → 가장자리 비네트(네 모서리 최대 alpha 0.34).
+  4. 은은하게 떠오르는 **부유 빛가루 26개** — 따뜻한/서늘한 두 색 교차, 천천히 위로 표류·반짝임, 7개마다 작은 십자 반짝임.
+- 보드 Canvas(`drawBoardAmbient`)의 기존 온실 빛무리·God rays·입자는 배경 위에 그대로 겹쳐 보드 주변을 환하게 만든다.
+
+### 42.2 육각 보드 프레임 · 3D 보석 유리 타일 · 트레이 받침 홈 (`ui/BoardArt.kt` · `ui/TrayCanvas.kt`)
+
+- **보드 프레임** (`drawBoardFrame`, `BoardArt.kt`):
+  - **유리 반사 광택**: 유리 판에 클립한 곡면 스펙큘러 아크 2겹(넓은 밴드 `stroke 0.46s` alpha 0.13 + 얇은 하이라이트 `0.075s` alpha 0.26, 왼쪽 아래 중심 `r=4.10s`, 188°~252°)과,
+    오크 나무 테두리 위 왼쪽 위 → 가운데로 사라지는 선형 그라디언트 하이라이트(흰색 alpha 0.46→0, 2.2dp)를 더했다.
+  - **네 모서리 보태니컬 장식** (`botanicalCornerVertices` · `drawBotanicalCorner` · `drawLeaf`): 볼록 껍질에서 대각 4방향(좌상·우상·우하·좌하) 꼭짓점을 골라
+    프레임 모서리에만 잎사귀·덩굴을 얹는다. 각 모서리에 ① 프레임 가장자리를 따라 붙는 잎 2장(길이 `0.34s`/`0.28s`, 오크 림 위에서 보임)
+    ② 안쪽으로 휘어 뻗는 덩굴 줄기(2차 베지어, 길이 `0.46s`)와 양쪽으로 번갈아 난 잎 3장 ③ 작은 덩굴손(curl) ④ 금빛 열매 구슬.
+    잎은 숲색→연두 그라디언트 · 어두운 테두리 · **금빛 중앙 잎맥 + 곁맥 2쌍** · 윗면 하이라이트. 프레임 다음에 칸 바닥·타일이 그려지므로 안쪽 줄기는 타일 뒤로 자연스럽게 가려진다.
+    황동 리벳은 장식 위에 그대로 남는다.
+- **3D 보석 유리 타일** (`drawGem`): 윗면을 `topPath` 로 클립한 한 블록에서 세 가지를 보강했다(숫자·색맹 문양·원판은 기존 그대로 맨 위에 선명하게 유지).
+  - **깊은 보석 내포물/빛 굴절**: 아래쪽에 고인 진한 색 그늘(radial, `pal.dark` 0.44) → 가운데 아래에서 차오르는 보석 심지 빛(pal.light 0.26) →
+    안쪽에서 일렁이는 밝은 카우스틱 물결 띠(2중 cubic) → 작은 내포물 빛 알갱이 2점.
+  - **상단 45도 곡면 스페큘러 아크(glossy specular arc)**: 왼쪽 아래(`top + (0.42R, 0.52R)`)를 중심으로 휜 반지름 `1.36R` 아크(190°~258°, `stroke 0.115R`,
+    흰색 0.58 그라디언트) + 바깥쪽 얇은 동반 아크(196°~248°, `0.042R`).
+  - **하단 반사 림라이트**: 아래 두 변을 안쪽으로 0.03~0.078R 옮긴 3점 폴리라인(`stroke 0.072R`, `pal.light`→흰색 0.90 세로 그라디언트)과
+    아래 꼭짓점 안쪽의 부드러운 굴절 빛무리(radial 0.36R).
+- **하단 3칸 트레이 오목한 유리 받침 홈** (`drawTraySocket`, `TrayCanvas.kt`): 슬롯마다 ① 바깥 홈(어두운 테두리) ② 위는 깊은 그늘·아래로 갈수록 빛이 고이는 오목한 유리 바닥 그라디언트
+  ③ 위쪽 벽 안쪽 그림자 ④ 안쪽 유리 베벨 ⑤ 바닥 가운데 굴절 빛무리 ⑥ 아래 두 변의 유리 림라이트(선택 시 밝아짐) ⑦ 홈 어두운 선 + 청록/강조 링 ⑧ 위쪽 크리스프 하이라이트.
+  선택된 슬롯은 바깥 빛무리가 은은하게 맥동한다.
+
+### 42.3 클리어 팝업 버튼 잘림 수정 · 온실 유입 안내 (`ui/ResultOverlay.kt` · `ui/Buttons.kt` · `ui/GameScreen.kt` · `GlassTerraApp.kt`)
+
+- **원인**: 클리어 팝업 하단 2버튼 행(`다시 하기` · `스테이지 목록`)이 같은 `weight(1f)` 에 16sp 굵은 글씨 + 좌우 16dp 패딩이라 실기기 기본 글씨에서 오른쪽 라벨이 `스테이지 ...` 로 말줄임됐다.
+- **수정**:
+  - `GlassButton` 에 `fontSize: TextUnit = 16.sp` · `horizontalPadding: Dp = 16.dp` 파라미터를 추가하고 본문을 `maxLines = 1, softWrap = false` 한 줄로 고정(기존 호출부는 기본값 그대로).
+  - 클리어 팝업 2버튼 행은 `다시 하기` weight **0.82** · `스테이지 목록` weight **1.18**, 둘 다 **14sp · 좌우 패딩 10dp · softWrap=false**. 라벨은 짧고 자연스러운 `스테이지 목록` 유지.
+    폭 계산(360dp 화면 기준 카드 안쪽 ≈ 292dp): `스테이지 목록` 약 170dp 배정 — 기본 글씨는 물론 큰 글씨(1.5×)에서도 말줄임 여유.
+- **온실 유입 안내** (`GreenhouseGuideChip`): 클리어로 물방울을 얻으면(`rewardDroplets > 0`) 팝업 안, 보상 알약 바로 아래에 작은 유리 칩을 보여 준다.
+  - 문구: `💧 얻은 물방울로 '온실' 탭에서 식물을 키우고 꾸며 보세요`
+  - 오른쪽 **`온실 가기`** 보조 버튼 → `GameScreen.onOpenGreenhouse` → `GlassTerraApp` 이 그 스테이지 챕터의 온실(`PuzzleChapter.greenhouseId`)을 선택한 채 `온실` 탭으로 이동한다.
+  - 기존 3버튼 레이아웃(다음 스테이지 / 다시 하기·스테이지 목록)은 그대로 두고 그 위에 한 줄 칩만 더했다.
+
+### 42.4 버전·문서·검증
+
+| 파일 | 변경·추가 |
+|---|---|
+| `app/.../ui/PuzzleBackdrop.kt` | **신규** — `PuzzleChapter` 4종(배경 리소스·틴트 0.64~0.68·빛줄기·빛가루 색), 스테이지/일일 날짜 → 챕터 매핑, 전체 화면 배경 레이어 Composable |
+| `app/.../GlassTerraApp.kt` | `playing` 일 때 루트에 `PuzzleBackdrop` 전체 화면으로 깔기 · `onOpenGreenhouse`로 챕터 온실 선택 + 온실 탭 이동 |
+| `app/.../ui/BoardArt.kt` | 보드 프레임 곡면 반사 광택·오크 하이라이트·네 모서리 보태니컬 장식(`drawLeaf`·`drawBotanicalCorner`·`botanicalCornerVertices`) · `drawGem` 내포물/카우스틱·45도 스페큘러 아크·하단 림라이트 |
+| `app/.../ui/TrayCanvas.kt` | 슬롯 오목한 유리 받침 홈 `drawTraySocket`(안쪽 그림자·오목 그라디언트·림라이트·빛무리) |
+| `app/.../ui/ResultOverlay.kt` | 하단 2버튼 14sp·가중치 0.82/1.18·softWrap=false(말줄임 제거) · `GreenhouseGuideChip`(안내 문구 + `온실 가기`) |
+| `app/.../ui/Buttons.kt` | `GlassButton` `fontSize`·`horizontalPadding` 파라미터, 본문 `softWrap = false` |
+| `app/.../ui/GameScreen.kt` | `onOpenGreenhouse` 파라미터 → `ResultOverlay` 로 전달 |
+| `app/.../ui/StageSelectScreen.kt` | 하단 버전 문구 `v0.9.5-art` |
+| `app/src/test/java/.../ui/PuzzleChapterTest.kt` | **신규** JUnit 5개 — 스테이지 경계·카탈로그 30개 분포·배경 리소스 4종 구분·일일 날짜 순환·틴트 알파 0.62~0.72 |
+| `app/build.gradle.kts` | `versionCode 11`, `versionName "0.9.5-art"` |
+
+검증 명령:
+```bash
+./gradlew :core:test                 # 102개 통과
+./gradlew :app:testDebugUnitTest     # 55개 통과 (기존 50 + PuzzleChapterTest 5)
+./gradlew :app:assembleDebug -Duser.home=$HOME   # BUILD SUCCESSFUL → 0.9.5-art (versionCode 11)
+```
+- APK: `downloads/glass-terra-v11-debug.apk` (`versionCode 11`, `versionName 0.9.5-art`, v2 서명 · 기존 v10 APK 와 같은 Android Debug 인증서).
+- 실제 기기(에뮬레이터 포함) 실행·시각 확인은 이 작업 환경에 기기가 없어 **미확인**이다.

@@ -469,6 +469,127 @@ fun DrawScope.drawGem(
             end = Offset(top.x + R * 0.75f, top.y + R * 0.95f),
         ),
     )
+
+    // ---- v11: 한 단계 깊어진 3D 투명 유리 보석 ----
+    // ① 안쪽 깊은 보석 내포물·빛 굴절 그라데이션 ② 상단 45도 유리 하이라이트 곡면(glossy specular arc)
+    // ③ 하단 반사 림라이트(rim light). 모두 육각 윗면(topPath) 안쪽으로 클립해 그린다.
+    clipPath(topPath) {
+        // ①-1 보석 아래쪽에 고여 있는 듯한 진한 색 깊이 그늘
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(pal.dark.copy(alpha = 0.44f * alpha), pal.dark.copy(alpha = 0.16f * alpha), Color.Transparent),
+                center = Offset(top.x + R * 0.16f, top.y + R * 0.66f),
+                radius = R * 1.02f,
+            ),
+            radius = R * 1.02f,
+            center = Offset(top.x + R * 0.16f, top.y + R * 0.66f),
+        )
+        // ①-2 가운데 아래쪽에서 은은하게 차오르는 보석 심지(core) 빛
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    lighten(pal.light, 0.25f).copy(alpha = 0.26f * alpha),
+                    pal.light.copy(alpha = 0.10f * alpha),
+                    Color.Transparent,
+                ),
+                center = Offset(top.x - R * 0.04f, top.y + R * 0.30f),
+                radius = R * 0.62f,
+            ),
+            radius = R * 0.62f,
+            center = Offset(top.x - R * 0.04f, top.y + R * 0.30f),
+        )
+        // ①-3 안쪽에서 일렁이는 빛 굴절 물결(카우스틱 띠)
+        val caustic = Path().apply {
+            moveTo(top.x - R * 0.84f, top.y + R * 0.12f)
+            cubicTo(top.x - R * 0.34f, top.y - R * 0.22f, top.x + R * 0.08f, top.y + R * 0.70f, top.x + R * 0.80f, top.y + R * 0.28f)
+            cubicTo(top.x + R * 0.34f, top.y + R * 0.92f, top.x - R * 0.30f, top.y + R * 0.24f, top.x - R * 0.84f, top.y + R * 0.12f)
+            close()
+        }
+        drawPath(
+            path = caustic,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    lighten(pal.light, 0.35f).copy(alpha = 0.24f * alpha),
+                    Color.White.copy(alpha = 0.18f * alpha),
+                    Color.Transparent,
+                ),
+                start = Offset(top.x - R * 0.84f, top.y + R * 0.10f),
+                end = Offset(top.x + R * 0.84f, top.y + R * 0.52f),
+            ),
+        )
+        // ①-4 보석 속 깊은 빛 알갱이(작은 내포물) 두 점
+        drawCircle(pal.light.copy(alpha = 0.30f * alpha), radius = R * 0.052f, center = Offset(top.x + R * 0.24f, top.y + R * 0.40f))
+        drawCircle(Color.White.copy(alpha = 0.30f * alpha), radius = R * 0.030f, center = Offset(top.x - R * 0.11f, top.y + R * 0.30f))
+
+        // ② 상단 45도 유리 하이라이트 곡면 — 왼쪽 아래를 중심으로 휜 밝은 아크 두 겹(굵은 곡면 + 얇은 선)
+        val arcCx = top.x + R * 0.42f
+        val arcCy = top.y + R * 0.52f
+        val arcR = R * 1.36f
+        drawArc(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    Color.White.copy(alpha = 0.16f * alpha),
+                    Color.White.copy(alpha = 0.58f * alpha),
+                    Color.White.copy(alpha = 0.22f * alpha),
+                    Color.Transparent,
+                ),
+                start = Offset(top.x - R * 0.95f, top.y + R * 0.45f),
+                end = Offset(top.x + R * 0.40f, top.y - R * 0.85f),
+            ),
+            startAngle = 190f,
+            sweepAngle = 68f,
+            useCenter = false,
+            topLeft = Offset(arcCx - arcR, arcCy - arcR),
+            size = Size(arcR * 2f, arcR * 2f),
+            style = Stroke(width = R * 0.115f, cap = StrokeCap.Round),
+        )
+        drawArc(
+            brush = Brush.linearGradient(
+                colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.34f * alpha), Color.Transparent),
+                start = Offset(top.x - R * 0.80f, top.y + R * 0.30f),
+                end = Offset(top.x + R * 0.20f, top.y - R * 0.85f),
+            ),
+            startAngle = 196f,
+            sweepAngle = 52f,
+            useCenter = false,
+            topLeft = Offset(arcCx - arcR * 1.075f, arcCy - arcR * 1.075f),
+            size = Size(arcR * 2.15f, arcR * 2.15f),
+            style = Stroke(width = R * 0.042f, cap = StrokeCap.Round),
+        )
+
+        // ③ 하단 반사 림라이트 — 아래 두 변을 따라 유리빛이 비스듬히 감돈다
+        val rimPath = Path().apply {
+            moveTo(v[2].x - R * 0.055f, v[2].y - R * 0.030f)
+            lineTo(v[3].x, v[3].y - R * 0.078f)
+            lineTo(v[4].x + R * 0.055f, v[4].y - R * 0.030f)
+        }
+        drawPath(
+            path = rimPath,
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    pal.light.copy(alpha = 0f),
+                    lighten(pal.light, 0.45f).copy(alpha = 0.72f * alpha),
+                    Color.White.copy(alpha = 0.90f * alpha),
+                ),
+                startY = top.y + R * 0.10f,
+                endY = top.y + R * 0.98f,
+            ),
+            style = Stroke(width = R * 0.072f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
+        // 아래 꼭짓점 안쪽의 부드러운 굴절 빛무리(rim light bloom)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color.White.copy(alpha = 0.36f * alpha), pal.light.copy(alpha = 0.17f * alpha), Color.Transparent),
+                center = Offset(v[3].x, v[3].y - R * 0.17f),
+                radius = R * 0.36f,
+            ),
+            radius = R * 0.36f,
+            center = Offset(v[3].x, v[3].y - R * 0.17f),
+        )
+    }
+
     // 보석 베벨(면): 안쪽 육각(0.70R)마다 꼭짓점에서 이어지는 가는 면 경계선
     val inner = hexVertices(top, R * 0.70f)
     val innerPath = Path().apply {
@@ -976,6 +1097,73 @@ fun DrawScope.drawBoardFrame(g: BoardGeom) {
     drawPath(scaledHullPath(hull, mcx, mcy, 0.998f), color = GT.Accent.copy(alpha = 0.14f), style = Stroke(width = 3.dp.toPx(), join = StrokeJoin.Round))
     drawPath(scaledHullPath(hull, mcx, mcy, 0.958f), color = Color(0xFFBFFAF4).copy(alpha = 0.10f), style = Stroke(width = 1.2.dp.toPx(), join = StrokeJoin.Round))
 
+    // ---- v11: 유리 판 위 은은한 곡면 반사 광택(스펙큘러 아크) ----
+    // 왼쪽 아래를 중심으로 휜 넓은 유리빛 밴드 + 그 바깥의 얇은 하이라이트가 상단 왼쪽을 가로지른다.
+    clipPath(glass) {
+        val glossCx = mcx + g.s * 0.55f
+        val glossCy = mcy + g.s * 0.70f
+        val glossR = g.s * 4.10f
+        drawArc(
+            brush = Brush.linearGradient(
+                colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.13f), Color.White.copy(alpha = 0.04f), Color.Transparent),
+                start = Offset(mcx - g.s * 3.1f, mcy - g.s * 0.4f),
+                end = Offset(mcx + g.s * 0.6f, mcy - g.s * 3.2f),
+            ),
+            startAngle = 188f,
+            sweepAngle = 64f,
+            useCenter = false,
+            topLeft = Offset(glossCx - glossR, glossCy - glossR),
+            size = Size(glossR * 2f, glossR * 2f),
+            style = Stroke(width = g.s * 0.46f, cap = StrokeCap.Round),
+        )
+        drawArc(
+            brush = Brush.linearGradient(
+                colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0.08f), Color.Transparent),
+                start = Offset(mcx - g.s * 3.0f, mcy - g.s * 0.2f),
+                end = Offset(mcx + g.s * 0.5f, mcy - g.s * 3.1f),
+            ),
+            startAngle = 192f,
+            sweepAngle = 54f,
+            useCenter = false,
+            topLeft = Offset(glossCx - glossR * 1.065f, glossCy - glossR * 1.065f),
+            size = Size(glossR * 2.13f, glossR * 2.13f),
+            style = Stroke(width = g.s * 0.075f, cap = StrokeCap.Round),
+        )
+    }
+    // 오크 나무 테두리 위 은은한 유리 반사 광택(왼쪽 위 → 가운데로 사라지는 하이라이트)
+    drawPath(
+        path = outer,
+        brush = Brush.linearGradient(
+            colors = listOf(Color.White.copy(alpha = 0.46f), Color.White.copy(alpha = 0.12f), Color.Transparent, Color.Transparent),
+            start = Offset(mcx - g.s * 2.4f, mcy - g.s * 3.3f),
+            end = Offset(mcx + g.s * 1.6f, mcy + g.s * 0.4f),
+        ),
+        style = Stroke(width = 2.2.dp.toPx(), join = StrokeJoin.Round, cap = StrokeCap.Round),
+    )
+
+    // ---- v11: 네 모서리 보태니컬 잎사귀·덩굴 장식 ----
+    // 프레임 모서리에만 과하지 않게: 프레임 가장자리를 따라 붙는 잎 + 안쪽으로 뻗는 덩굴(금빛 잎맥·열매).
+    // 프레임 다음에 칸 바닥·타일이 그려지므로 안쪽으로 뻗은 줄기는 타일 뒤로 자연스럽게 가려진다.
+    val corners = botanicalCornerVertices(hull, mcx, mcy)
+    for ((ci, cornerIdx) in corners.withIndex()) {
+        val c0 = hull[cornerIdx]
+        val anchor = Offset(mcx + (c0.x - mcx) * 1.036f, mcy + (c0.y - mcy) * 1.036f)
+        val inward = normalize(Offset(mcx - anchor.x, mcy - anchor.y))
+        val n = hull.size
+        val vA = Offset(hull[(cornerIdx + 1) % n].x - c0.x, hull[(cornerIdx + 1) % n].y - c0.y)
+        val vB = Offset(hull[(cornerIdx - 1 + n) % n].x - c0.x, hull[(cornerIdx - 1 + n) % n].y - c0.y)
+        drawBotanicalCorner(
+            anchor = anchor,
+            inward = inward,
+            rimDirA = normalize(vA),
+            rimDirB = normalize(vB),
+            rimLenA = minOf(g.s * 0.34f, vA.getDistance() * 0.55f),
+            rimLenB = minOf(g.s * 0.28f, vB.getDistance() * 0.55f),
+            scale = g.s,
+            mirror = ci % 2 == 1,
+        )
+    }
+
     // 3) 모서리 황동 리벳 (오크 테두리 위)
     for (h in hull) {
         val vx = mcx + (h.x - mcx) * 1.045f
@@ -1005,6 +1193,233 @@ private fun scaledHullPath(hull: List<Offset>, cx: Float, cy: Float, f: Float): 
     }
     p.close()
     return p
+}
+
+// ---------------------------------------------------------------------------
+// v11 보태니컬 프레임 장식 (모서리 잎사귀·덩굴)
+// ---------------------------------------------------------------------------
+
+/** 볼록 껍질에서 네 모퉁이(좌상·우상·우하·좌하)에 해당하는 꼭짓점 인덱스 4개. */
+private fun botanicalCornerVertices(hull: List<Offset>, cx: Float, cy: Float): List<Int> {
+    val dirs = listOf(Offset(-1f, -1f), Offset(1f, -1f), Offset(1f, 1f), Offset(-1f, 1f))
+    val used = HashSet<Int>()
+    val out = ArrayList<Int>(4)
+    for (d in dirs) {
+        var best = -1
+        var bestScore = -Float.MAX_VALUE
+        for (i in hull.indices) {
+            if (i in used) continue
+            val score = (hull[i].x - cx) * d.x + (hull[i].y - cy) * d.y
+            if (score > bestScore) {
+                bestScore = score
+                best = i
+            }
+        }
+        if (best >= 0) {
+            used += best
+            out += best
+        }
+    }
+    return out
+}
+
+private fun normalize(v: Offset): Offset {
+    val len = kotlin.math.sqrt(v.x * v.x + v.y * v.y)
+    return if (len < 1e-4f) Offset(0f, -1f) else Offset(v.x / len, v.y / len)
+}
+
+private fun angleDeg(v: Offset): Float =
+    Math.toDegrees(kotlin.math.atan2(v.y.toDouble(), v.x.toDouble())).toFloat()
+
+/**
+ * v11 잎 한 장 — 밑동에서 뾰족한 끝까지 두 번의 베지어 곡선으로 만든 잎사귀.
+ * 진한 숲색 → 밝은 연두 그라데이션, 어두운 테두리, 금빛 잎맥(중앙 + 곁맥), 윗면 하이라이트.
+ */
+private fun DrawScope.drawLeaf(
+    base: Offset,
+    angleDeg: Float,
+    length: Float,
+    width: Float,
+    alpha: Float = 1f,
+) {
+    if (length <= 0f || width <= 0f) return
+    val rad = Math.toRadians(angleDeg.toDouble())
+    val dx = cos(rad).toFloat()
+    val dy = sin(rad).toFloat()
+    val nx = -dy
+    val ny = dx
+    val tip = Offset(base.x + dx * length, base.y + dy * length)
+    val path = Path().apply {
+        moveTo(base.x, base.y)
+        cubicTo(
+            base.x + dx * length * 0.24f + nx * width * 0.95f, base.y + dy * length * 0.24f + ny * width * 0.95f,
+            base.x + dx * length * 0.72f + nx * width * 0.70f, base.y + dy * length * 0.72f + ny * width * 0.70f,
+            tip.x, tip.y,
+        )
+        cubicTo(
+            base.x + dx * length * 0.72f - nx * width * 0.70f, base.y + dy * length * 0.72f - ny * width * 0.70f,
+            base.x + dx * length * 0.24f - nx * width * 0.95f, base.y + dy * length * 0.24f - ny * width * 0.95f,
+            base.x, base.y,
+        )
+        close()
+    }
+    drawPath(
+        path = path,
+        brush = Brush.linearGradient(
+            colors = listOf(
+                Color(0xFF154A33).copy(alpha = 0.96f * alpha),
+                Color(0xFF2F7D52).copy(alpha = 0.95f * alpha),
+                Color(0xFF86CE86).copy(alpha = 0.93f * alpha),
+                Color(0xFFD8EFA6).copy(alpha = 0.90f * alpha),
+            ),
+            start = base,
+            end = tip,
+        ),
+    )
+    drawPath(
+        path = path,
+        color = Color(0xFF071F16).copy(alpha = 0.58f * alpha),
+        style = Stroke(width = (length * 0.030f).coerceAtLeast(0.8f), join = StrokeJoin.Round),
+    )
+    // 금빛 중앙 잎맥
+    val veinEnd = Offset(base.x + dx * length * 0.86f, base.y + dy * length * 0.86f)
+    drawLine(
+        brush = Brush.linearGradient(
+            colors = listOf(Color(0xFFC9A54A).copy(alpha = 0.62f * alpha), Color(0xFFFFE9A8).copy(alpha = 0.88f * alpha)),
+            start = base,
+            end = veinEnd,
+        ),
+        start = base,
+        end = veinEnd,
+        strokeWidth = (length * 0.036f).coerceAtLeast(0.9f),
+        cap = StrokeCap.Round,
+    )
+    // 곁맥 두 쌍
+    for (k in 1..2) {
+        val f = 0.30f + 0.22f * k
+        val p0 = Offset(base.x + dx * length * f, base.y + dy * length * f)
+        val spread = width * (0.60f - 0.12f * k)
+        val fwd = length * 0.15f
+        for (sgn in intArrayOf(-1, 1)) {
+            val p1 = Offset(p0.x + dx * fwd + sgn * nx * spread, p0.y + dy * fwd + sgn * ny * spread)
+            drawLine(
+                color = Color(0xFFFFE9A8).copy(alpha = 0.40f * alpha),
+                start = p0,
+                end = p1,
+                strokeWidth = (length * 0.018f).coerceAtLeast(0.6f),
+                cap = StrokeCap.Round,
+            )
+        }
+    }
+    // 윗면 하이라이트
+    drawLine(
+        color = Color.White.copy(alpha = 0.22f * alpha),
+        start = Offset(base.x + dx * length * 0.22f + nx * width * 0.26f, base.y + dy * length * 0.22f + ny * width * 0.26f),
+        end = Offset(base.x + dx * length * 0.68f + nx * width * 0.40f, base.y + dy * length * 0.68f + ny * width * 0.40f),
+        strokeWidth = (width * 0.13f).coerceAtLeast(0.7f),
+        cap = StrokeCap.Round,
+    )
+}
+
+/**
+ * v11 프레임 모서리 보태니컬 장식 하나.
+ * 프레임 가장자리를 따라 붙는 잎 두 장 + 안쪽으로 휘어 뻗는 덩굴 줄기와 잎 세 장 + 작은 덩굴손 + 금빛 열매.
+ * [anchor] 모서리 기준점, [inward] 보드 가운데 방향 단위 벡터, [rimDirA]/[rimDirB] 이웃 꼭짓점 방향 단위 벡터.
+ */
+private fun DrawScope.drawBotanicalCorner(
+    anchor: Offset,
+    inward: Offset,
+    rimDirA: Offset,
+    rimDirB: Offset,
+    rimLenA: Float,
+    rimLenB: Float,
+    scale: Float,
+    mirror: Boolean,
+) {
+    val side = if (mirror) -1f else 1f
+    // 1) 프레임 가장자리를 따라 미끄러지는 잎 (오크 림 위에서 또렷이 보인다)
+    drawLeaf(anchor, angleDeg(rimDirA), rimLenA, rimLenA * 0.44f)
+    drawLeaf(anchor, angleDeg(rimDirB), rimLenB, rimLenB * 0.40f)
+
+    // 2) 안쪽으로 뻗는 덩굴 줄기 — 살짝 휘는 곡선
+    val stemLen = scale * 0.46f
+    val perp = Offset(-inward.y, inward.x)
+    val ctrl = Offset(
+        anchor.x + inward.x * stemLen * 0.52f + perp.x * stemLen * 0.18f * side,
+        anchor.y + inward.y * stemLen * 0.52f + perp.y * stemLen * 0.18f * side,
+    )
+    val tip = Offset(anchor.x + inward.x * stemLen, anchor.y + inward.y * stemLen)
+    val stem = Path().apply {
+        moveTo(anchor.x, anchor.y)
+        quadraticBezierTo(ctrl.x, ctrl.y, tip.x, tip.y)
+    }
+    drawPath(stem, Color(0xFF071E15).copy(alpha = 0.82f), style = Stroke(width = scale * 0.050f, cap = StrokeCap.Round))
+    drawPath(
+        stem,
+        brush = Brush.linearGradient(
+            colors = listOf(Color(0xFF2C6E48), Color(0xFF5FA663), Color(0xFFC9E39A)),
+            start = anchor,
+            end = tip,
+        ),
+        style = Stroke(width = scale * 0.026f, cap = StrokeCap.Round),
+    )
+
+    fun bez(t: Float): Offset {
+        val u = 1f - t
+        return Offset(
+            u * u * anchor.x + 2f * u * t * ctrl.x + t * t * tip.x,
+            u * u * anchor.y + 2f * u * t * ctrl.y + t * t * tip.y,
+        )
+    }
+    fun tangentDeg(t: Float): Float {
+        val dx = 2f * (1f - t) * (ctrl.x - anchor.x) + 2f * t * (tip.x - ctrl.x)
+        val dy = 2f * (1f - t) * (ctrl.y - anchor.y) + 2f * t * (tip.y - ctrl.y)
+        return Math.toDegrees(kotlin.math.atan2(dy.toDouble(), dx.toDouble())).toFloat()
+    }
+
+    // 3) 줄기 위 잎 세 장 (양쪽으로 번갈아)
+    drawLeaf(bez(0.34f), tangentDeg(0.34f) + 44f * side, scale * 0.27f, scale * 0.115f)
+    drawLeaf(bez(0.62f), tangentDeg(0.62f) - 42f * side, scale * 0.24f, scale * 0.100f)
+    drawLeaf(tip, tangentDeg(1f) + 6f * side, scale * 0.26f, scale * 0.105f)
+
+    // 4) 작은 덩굴손(curl)
+    val curlC = Offset(
+        anchor.x + inward.x * scale * 0.22f - perp.x * scale * 0.11f * side,
+        anchor.y + inward.y * scale * 0.22f - perp.y * scale * 0.11f * side,
+    )
+    drawArc(
+        color = Color(0xFFB9DF8C).copy(alpha = 0.72f),
+        startAngle = 30f + side * 40f,
+        sweepAngle = 250f,
+        useCenter = false,
+        topLeft = Offset(curlC.x - scale * 0.075f, curlC.y - scale * 0.075f),
+        size = Size(scale * 0.15f, scale * 0.15f),
+        style = Stroke(width = scale * 0.020f, cap = StrokeCap.Round),
+    )
+
+    // 5) 작은 금빛 열매(구슬) — 황동 리벳 옆에 살짝 물려 있다
+    val berry = Offset(anchor.x + inward.x * scale * 0.085f, anchor.y + inward.y * scale * 0.085f)
+    drawCircle(Color(0xFF03110C).copy(alpha = 0.55f), radius = scale * 0.072f, center = Offset(berry.x, berry.y + scale * 0.014f))
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(GT.GoldLight, GT.Gold, Color(0xFF8A5A16)),
+            center = Offset(berry.x - scale * 0.020f, berry.y - scale * 0.020f),
+            radius = scale * 0.070f,
+        ),
+        radius = scale * 0.060f,
+        center = berry,
+    )
+    drawCircle(
+        color = Color(0xFF3A2408).copy(alpha = 0.60f),
+        radius = scale * 0.060f,
+        center = berry,
+        style = Stroke(width = scale * 0.012f),
+    )
+    drawCircle(
+        color = Color.White.copy(alpha = 0.88f),
+        radius = scale * 0.018f,
+        center = Offset(berry.x - scale * 0.021f, berry.y - scale * 0.021f),
+    )
 }
 
 /** 볼록 껍질(monotonic chain) — 보드 프레임 외곽선 계산용. */

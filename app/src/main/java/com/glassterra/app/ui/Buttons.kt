@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -283,6 +284,10 @@ fun GlassButton(
     sub: String? = null,
     height: Dp = if (sub != null) 58.dp else 48.dp,
     subMaxLines: Int = 1,
+    // v11: 반쪽 폭 2버튼 행처럼 좁게 쓰는 자리를 위해 글자 크기·좌우 여백을 조절하고,
+    // 본문은 softWrap=false 한 줄로 두어 큰 글씨 설정에서도 줄바꿈·말줄임이 생기지 않게 한다.
+    fontSize: TextUnit = 16.sp,
+    horizontalPadding: Dp = 16.dp,
     onClick: () -> Unit,
 ) {
     val fg = if (primary) Color(0xFF032125) else GT.Text
@@ -315,17 +320,18 @@ fun GlassButton(
             .heightIn(min = height)
             .then(glassMod)
             .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 7.dp),
+            .padding(horizontal = horizontalPadding, vertical = 7.dp),
         contentAlignment = Alignment.Center,
     ) {
         if (sub == null) {
             Text(
                 text = text,
                 color = fg,
-                fontSize = 16.sp,
+                fontSize = fontSize,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis,
             )
         } else {
@@ -333,9 +339,10 @@ fun GlassButton(
                 Text(
                     text = text,
                     color = fg,
-                    fontSize = 16.sp,
+                    fontSize = fontSize,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(2.dp))

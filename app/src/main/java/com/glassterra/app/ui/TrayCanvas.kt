@@ -11,7 +11,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
@@ -261,19 +264,9 @@ fun TrayCanvas(
             val isDragged = draggingSlot == slot
 
             translate(left = dx, top = 0f) {
-                // 빈 슬롯 패드 (오목한 유리 홈)
+                // 빈 슬롯 패드 (v11: 타일이 들어앉을 오목한 유리 받침 홈)
                 val padCenter = Offset(cx, cy)
-                drawPath(padCenter.let { hexPath(it, r * 0.95f) }, color = Color(0xFF03141A).copy(alpha = 0.85f))
-                drawPath(
-                    path = hexPath(padCenter, r * 0.95f),
-                    color = Color(0xFF9BF4EA).copy(alpha = 0.10f),
-                    style = Stroke(width = 1.dp.toPx()),
-                )
-                drawPath(
-                    path = hexPath(padCenter, r * 0.95f),
-                    color = if (isSel) GT.Accent.copy(alpha = 0.75f) else Color(0xFF4ADBD0).copy(alpha = 0.26f),
-                    style = Stroke(width = (if (isSel) 2.2.dp else 1.2.dp).toPx()),
-                )
+                drawTraySocket(padCenter, r, selected = isSel, pulse = 0.5f + 0.5f * sin(ambient * 5f))
 
                 if (tile != null && !isDragged) {
                     // 보충 직후 살짝 튀어나오는 팝
@@ -355,4 +348,94 @@ fun TrayCanvas(
             )
         }
     }
+}
+
+/**
+ * v11 하단 트레이 슬롯의 오목한 유리 받침 홈(socket).
+ * 위쪽 벽 안쪽 그림자, 아래로 갈수록 밝아지는 오목한 유리 바닥, 아래 두 변의 유리 림라이트,
+ * 바닥 가운데 은은한 굴절 빛무리, 바깥 홈+유리 테두리 링으로 "타일이 쏙 들어앉을 자리"를 보여 준다.
+ */
+private fun DrawScope.drawTraySocket(center: Offset, r: Float, selected: Boolean, pulse: Float) {
+    val accent = if (selected) GT.Accent else Color(0xFF4ADBD0)
+    // 선택된 슬롯 바깥 은은한 빛무리
+    if (selected) {
+        drawPath(hexPath(center, r * 1.06f), color = accent.copy(alpha = 0.10f + 0.10f * pulse))
+    }
+    // 바깥 홈(어두운 테두리)
+    drawPath(hexPath(center, r * 0.99f), color = Color(0xFF010A0D).copy(alpha = 0.80f))
+    // 오목한 유리 바닥: 위는 깊은 그늘, 아래로 갈수록 빛이 고인다(볼록 타일과 반대 방향 조명)
+    drawPath(
+        path = hexPath(center, r * 0.94f),
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFF010C10).copy(alpha = 0.96f),
+                Color(0xFF05212A).copy(alpha = 0.94f),
+                Color(0xFF0C3A45).copy(alpha = 0.92f),
+                Color(0xFF124C59).copy(alpha = 0.90f),
+            ),
+            startY = center.y - r * 0.94f,
+            endY = center.y + r * 0.94f,
+        ),
+    )
+    // 위쪽 벽에서 아래로 드리우는 안쪽 그림자 (위가 오목하게 꺼져 보이게)
+    drawPath(
+        path = hexPath(center, r * 0.94f),
+        brush = Brush.verticalGradient(
+            colors = listOf(Color(0xFF000506).copy(alpha = 0.58f), Color(0xFF000506).copy(alpha = 0.16f), Color.Transparent),
+            startY = center.y - r * 0.94f,
+            endY = center.y + r * 0.10f,
+        ),
+    )
+    // 바닥 안쪽 얇은 유리 베벨
+    drawPath(
+        path = hexPath(center, r * 0.84f),
+        color = Color(0xFF9BF4EA).copy(alpha = 0.075f),
+        style = Stroke(width = 1.dp.toPx(), join = StrokeJoin.Round),
+    )
+    // 바닥 가운데 은은한 굴절 빛무리(아래쪽에 고인 빛)
+    val glowCenter = Offset(center.x, center.y + r * 0.30f)
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(accent.copy(alpha = 0.16f + 0.08f * pulse), accent.copy(alpha = 0.05f), Color.Transparent),
+            center = glowCenter,
+            radius = r * 0.62f,
+        ),
+        radius = r * 0.62f,
+        center = glowCenter,
+    )
+    // 아래 두 변의 유리 림라이트 — 홈의 아래 턱이 빛을 받아 밝게 번들거린다
+    val v = hexVertices(center, r * 0.88f)
+    val rim = Path().apply {
+        moveTo(v[2].x, v[2].y)
+        lineTo(v[3].x, v[3].y)
+        lineTo(v[4].x, v[4].y)
+    }
+    drawPath(
+        path = rim,
+        brush = Brush.verticalGradient(
+            colors = listOf(accent.copy(alpha = 0.16f), Color(0xFFB6FFF4).copy(alpha = if (selected) 0.62f else 0.36f)),
+            startY = center.y + r * 0.25f,
+            endY = center.y + r * 0.92f,
+        ),
+        style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+    )
+    // 바깥 유리 테두리 링(홈 어두운 선 + 색 링)
+    drawPath(
+        path = hexPath(center, r * 0.95f),
+        color = Color(0xFF021014).copy(alpha = 0.85f),
+        style = Stroke(width = 2.0.dp.toPx(), join = StrokeJoin.Round),
+    )
+    drawPath(
+        path = hexPath(center, r * 0.935f),
+        color = accent.copy(alpha = if (selected) 0.78f + 0.18f * pulse else 0.28f),
+        style = Stroke(width = (if (selected) 2.2.dp else 1.3.dp).toPx(), join = StrokeJoin.Round),
+    )
+    // 위쪽 모서리 크리스프 하이라이트 (유리 홈 림)
+    drawLine(
+        color = Color.White.copy(alpha = if (selected) 0.55f else 0.26f),
+        start = Offset(v[5].x + (center.x - v[5].x) * 0.10f, v[5].y + r * 0.08f),
+        end = Offset(v[0].x, v[0].y + r * 0.10f),
+        strokeWidth = 1.2.dp.toPx(),
+        cap = StrokeCap.Round,
+    )
 }

@@ -41,6 +41,8 @@ import com.glassterra.app.ui.GreenhouseScreen
 import com.glassterra.app.ui.HomeScreen
 import com.glassterra.app.ui.HomeTab
 import com.glassterra.app.ui.HowToPlaySheet
+import com.glassterra.app.ui.PuzzleBackdrop
+import com.glassterra.app.ui.puzzleChapterOf
 import com.glassterra.app.ui.SettingsSheet
 import com.glassterra.app.ui.StageSelectScreen
 
@@ -163,6 +165,18 @@ fun GlassTerraApp() {
             .background(GT.BgBottom),
     ) {
         GreenhouseBackground(clock = clock, modifier = Modifier.fillMaxSize())
+        // v11: 퍼즐 화면에서는 스테이지 챕터(햇살·가을·달빛·겨울, 일일 도전은 날짜 테마)의 온실 배경을
+        // 딥 틴트·빛줄기·부유 빛가루와 함께 깔아 준다(상태 표시줄까지 덮도록 루트에서 전체 화면으로).
+        if (playing) {
+            val cfg = session.config
+            if (cfg != null) {
+                PuzzleBackdrop(
+                    chapter = puzzleChapterOf(cfg),
+                    clock = clock,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -180,6 +194,13 @@ fun GlassTerraApp() {
                     onToggleHaptics = toggleHaptics,
                     onExit = { playing = false },
                     onOpenHelp = openHowTo,
+                    // v11: 클리어 팝업의 "온실 가기" — 그 스테이지 챕터의 온실 탭으로 자연스럽게 이어진다.
+                    onOpenGreenhouse = {
+                        val cfg = session.config
+                        if (cfg != null) greenhouseId = puzzleChapterOf(cfg).greenhouseId
+                        playing = false
+                        tab = HomeTab.GREENHOUSE
+                    },
                 )
             } else {
                 HomeScreen(tab = tab, onTabChange = { tab = it }) {

@@ -3,6 +3,7 @@ package com.glassterra.app.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,6 +52,7 @@ fun ResultOverlay(
     onNext: () -> Unit,
     onRetry: () -> Unit,
     onExit: () -> Unit,
+    onOpenGreenhouse: (() -> Unit)? = null,
 ) {
     val shownAt = remember(result) { clock.nowMs }
     val now = clock.nowMs
@@ -91,7 +93,7 @@ fun ResultOverlay(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             when (result) {
-                is StageResult.Cleared -> ClearContent(result, el, shownAt, session, onNext, onRetry, onExit)
+                is StageResult.Cleared -> ClearContent(result, el, shownAt, session, onNext, onRetry, onExit, onOpenGreenhouse)
                 is StageResult.Failed -> FailContent(result, session, onRetry, onExit)
             }
         }
@@ -107,6 +109,7 @@ private fun ClearContent(
     onNext: () -> Unit,
     onRetry: () -> Unit,
     onExit: () -> Unit,
+    onOpenGreenhouse: (() -> Unit)?,
 ) {
     val data = r.data
     val stageTotal = session.stages.size
@@ -184,6 +187,11 @@ private fun ClearContent(
         StatPill("물방울 +$rewardDroplets", GT.Droplet)
         if (rewardSeeds > 0) StatPill("씨앗 +$rewardSeeds", GT.Seed)
         if (isDaily && daily != null) StatPill("연속 ${daily.streak}일", GT.Gold)
+    }
+    // v11: 물방울을 얻은 클리어라면 온실로 자연스럽게 이어지는 작은 안내 칩을 보여 준다.
+    if (rewardDroplets > 0) {
+        Spacer(Modifier.height(6.dp))
+        GreenhouseGuideChip(onOpenGreenhouse)
     }
     if (isDaily && daily != null) {
         Spacer(Modifier.height(4.dp))
@@ -304,8 +312,26 @@ private fun ClearContent(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GlassButton(text = "다시 하기", primary = false, height = 44.dp, modifier = Modifier.weight(1f), onClick = onRetry)
-            GlassButton(text = "스테이지 목록", primary = false, height = 44.dp, modifier = Modifier.weight(1f), onClick = onExit)
+            // v11: 실기기에서 '스테이지 ...'로 잘리던 하단 버튼 줄 — 긴 라벨에 폭을 더 주고,
+            // 14sp·좌우 여백 10dp·softWrap=false 한 줄로 한국어 기본 글씨에서도 말줄임이 생기지 않게 했다.
+            GlassButton(
+                text = "다시 하기",
+                primary = false,
+                height = 44.dp,
+                fontSize = 14.sp,
+                horizontalPadding = 10.dp,
+                modifier = Modifier.weight(0.82f),
+                onClick = onRetry,
+            )
+            GlassButton(
+                text = "스테이지 목록",
+                primary = false,
+                height = 44.dp,
+                fontSize = 14.sp,
+                horizontalPadding = 10.dp,
+                modifier = Modifier.weight(1.18f),
+                onClick = onExit,
+            )
         }
     } else {
         GlassButton(text = "스테이지 목록으로", onClick = onExit)
@@ -427,6 +453,62 @@ private fun FailContent(
         Spacer(Modifier.height(8.dp))
     }
     GlassButton(text = "스테이지 목록", primary = false, height = 44.dp, onClick = onExit)
+}
+
+/**
+ * v11: 클리어 팝업 안 작은 온실 안내 칩 — 획득한 물방울로 온실에서 식물을 키우고 꾸미도록 이끈다.
+ * [onOpenGreenhouse] 가 있으면 오른쪽에 작은 "온실 가기" 버튼을 붙인다(기존 3버튼 레이아웃은 그대로).
+ */
+@Composable
+private fun GreenhouseGuideChip(onOpenGreenhouse: (() -> Unit)?) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassChip(
+                corner = 14.dp,
+                accent = GT.Droplet,
+                top = Color(0xFF154754),
+                bottom = Color(0xFF082932),
+                accentAlpha = 0.55f,
+            )
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "💧 얻은 물방울로 '온실' 탭에서 식물을 키우고 꾸며 보세요",
+            color = GT.Text,
+            fontSize = 10.sp,
+            lineHeight = 12.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
+        )
+        if (onOpenGreenhouse != null) {
+            Spacer(Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .glassChip(
+                        corner = 50.dp,
+                        accent = GT.Droplet,
+                        top = Color(0xFF2A6E7E),
+                        bottom = Color(0xFF0E3743),
+                        accentAlpha = 0.80f,
+                    )
+                    .clickable { onOpenGreenhouse() }
+                    .padding(horizontal = 9.dp, vertical = 5.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "온실 가기",
+                    color = GT.Droplet,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+    }
 }
 
 /** 결과 팝업에 보여 주는 "새로 달성한 업적" 카드(Phase 4). */

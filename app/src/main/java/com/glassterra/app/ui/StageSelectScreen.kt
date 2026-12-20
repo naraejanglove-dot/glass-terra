@@ -273,7 +273,7 @@ fun StageSelectScreen(
                 )
             }
             Text(
-                text = "v0.9.0-visual 빌드 · 기록은 이 기기에 저장",
+                text = "v0.9.5-art 빌드 · 기록은 이 기기에 저장",
                 color = GT.TextDim.copy(alpha = 0.65f),
                 fontSize = 10.sp,
                 maxLines = 1,

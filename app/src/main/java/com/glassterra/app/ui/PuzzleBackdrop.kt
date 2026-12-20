@@ -1,0 +1,239 @@
+package com.glassterra.app.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import com.glassterra.app.R
+import com.glassterra.app.game.FrameClock
+import com.glassterra.app.meta.Garden
+import com.glassterra.core.DailyChallenge
+import com.glassterra.core.StageConfig
+import kotlin.math.sin
+
+/**
+ * 퍼즐 화면 배경의 온실 챕터(v11).
+ *
+ * 스테이지 번호(1~10 햇살 · 11~15 가을 · 16~20 달빛 · 21~30 겨울)와
+ * 일일 도전 날짜(4온실 분위기 순환)에 따라 퍼즐 화면 뒤에 깔리는 온실 배경과 딥 틴트를 고른다.
+ * 기존 온실 배경 에셋 4종(res/drawable-nodpi 의 *_greenhouse_bg.webp)을 그대로 재사용해 APK 용량은 늘지 않는다.
+ */
+enum class PuzzleChapter(
+    val labelKo: String,
+    /** 이 챕터에 대응하는 온실 id([Garden] 상수). 결과 팝업의 "온실 가기" 동선에서 쓴다. */
+    val greenhouseId: String,
+    /** 배경 위에 덮는 어두운 에메랄드/딥 틴트 색. */
+    val tintColor: Color,
+    /** 딥 틴트 오버레이 불투명도(0.62~0.72 범위 유지 — 타일 가독성·집중도 확보). */
+    val tintAlpha: Float,
+    /** 배경 위로 쏟아지는 부드러운 빛줄기 색. */
+    val rayTint: Color,
+    /** 떠다니는 빛가루 두 가지 색(따뜻한 빛 · 서늘한 빛). */
+    val dustWarm: Color,
+    val dustCool: Color,
+) {
+    SUNLIT(
+        labelKo = "햇살 온실",
+        greenhouseId = Garden.GREENHOUSE_SUNLIT,
+        tintColor = Color(0xFF04292B),
+        tintAlpha = 0.64f,
+        rayTint = Color(0xFFFFE9B0),
+        dustWarm = Color(0xFFFFF0B8),
+        dustCool = Color(0xFFC9FFF6),
+    ),
+    AUTUMN(
+        labelKo = "가을 온실",
+        greenhouseId = Garden.GREENHOUSE_AUTUMN,
+        tintColor = Color(0xFF0B2A22),
+        tintAlpha = 0.66f,
+        rayTint = Color(0xFFFFD9A0),
+        dustWarm = Color(0xFFFFE2A8),
+        dustCool = Color(0xFFE8F6C8),
+    ),
+    MOONLIT(
+        labelKo = "달빛 온실",
+        greenhouseId = Garden.GREENHOUSE_MOONLIT,
+        tintColor = Color(0xFF061D2C),
+        tintAlpha = 0.68f,
+        rayTint = Color(0xFFC8DCFF),
+        dustWarm = Color(0xFFD8E8FF),
+        dustCool = Color(0xFFB8FFF0),
+    ),
+    WINTER(
+        labelKo = "겨울 온실",
+        greenhouseId = Garden.GREENHOUSE_WINTER,
+        tintColor = Color(0xFF07242F),
+        tintAlpha = 0.66f,
+        rayTint = Color(0xFFDFF6FF),
+        dustWarm = Color(0xFFEAF8FF),
+        dustCool = Color(0xFFC4FFF4),
+    ),
+}
+
+/** 스테이지 번호 → 온실 챕터(1~10 햇살 · 11~15 가을 · 16~20 달빛 · 21~30 겨울). */
+fun puzzleChapterForStage(stage: Int): PuzzleChapter = when {
+    stage >= 21 -> PuzzleChapter.WINTER
+    stage >= 16 -> PuzzleChapter.MOONLIT
+    stage >= 11 -> PuzzleChapter.AUTUMN
+    else -> PuzzleChapter.SUNLIT
+}
+
+/**
+ * 일일 도전 날짜(YYYY-MM-DD) → 그날의 온실 분위기.
+ * 날짜의 epoch day 를 4로 나눈 나머지로 4온실을 하루씩 순환한다(같은 날짜는 항상 같은 배경).
+ */
+fun puzzleChapterForDailyDate(date: String): PuzzleChapter {
+    val day = Math.floorMod(DailyChallenge.epochDay(date), PuzzleChapter.entries.size.toLong()).toInt()
+    return PuzzleChapter.entries[day]
+}
+
+/** 스테이지·일일 도전 설정 → 퍼즐 배경 챕터. 일일 도전은 날짜별 테마(실패 시 햇살). */
+fun puzzleChapterOf(config: StageConfig): PuzzleChapter {
+    if (config.isDaily) {
+        val date = config.dailyDate ?: return PuzzleChapter.SUNLIT
+        return runCatching { puzzleChapterForDailyDate(date) }.getOrDefault(PuzzleChapter.SUNLIT)
+    }
+    return puzzleChapterForStage(config.stage)
+}
+
+/** 챕터 → 온실 배경 이미지 리소스(기존 온실 배경 4종 재사용). */
+fun puzzleChapterBgRes(chapter: PuzzleChapter): Int = when (chapter) {
+    PuzzleChapter.SUNLIT -> R.drawable.greenhouse_bg
+    PuzzleChapter.AUTUMN -> R.drawable.autumn_greenhouse_bg
+    PuzzleChapter.MOONLIT -> R.drawable.moon_greenhouse_bg
+    PuzzleChapter.WINTER -> R.drawable.winter_greenhouse_bg
+}
+
+/**
+ * 퍼즐 화면 전체 배경(v11): 챕터별 온실 배경 이미지 + 어두운 에메랄드/딥 틴트 오버레이(alpha 0.62~0.72)
+ * + 부드러운 빛줄기(God rays) + 은은하게 떠다니는 빛가루 + 가장자리 비네트.
+ *
+ * 배경 이미지는 온실 화면과 같은 방식(ContentScale.Crop · 위쪽 42% 기준)으로 잘라 채우고,
+ * 타일·보드가 한눈에 들어오도록 딥 틴트로 한 겹 눌러 준다.
+ */
+@Composable
+fun PuzzleBackdrop(
+    chapter: PuzzleChapter,
+    clock: FrameClock,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier) {
+        Image(
+            painter = painterResource(puzzleChapterBgRes(chapter)),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alignment = BiasAlignment(horizontalBias = 0.5f, verticalBias = 0.42f),
+            modifier = Modifier.fillMaxSize(),
+        )
+        // 어두운 에메랄드/딥 틴트 오버레이 — 중앙은 지정 알파, 위·아래 가장자리는 아주 조금 더 짙게(전체 0.62~0.72 유지)
+        val tintTop = chapter.tintColor.copy(alpha = (chapter.tintAlpha - 0.02f).coerceAtLeast(0.62f))
+        val tintMid = chapter.tintColor.copy(alpha = chapter.tintAlpha)
+        val tintBottom = Color(0xFF021417).copy(alpha = (chapter.tintAlpha + 0.04f).coerceAtMost(0.72f))
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to tintTop,
+                        0.42f to tintMid,
+                        1f to tintBottom,
+                    ),
+                ),
+        )
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val t = clock.nowMs / 1000f
+
+            // 가운데 위쪽(유리 돔 천창)에서 내려앉는 은은한 빛무리
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        chapter.rayTint.copy(alpha = 0.12f),
+                        chapter.rayTint.copy(alpha = 0.04f),
+                        Color.Transparent,
+                    ),
+                    center = Offset(w * 0.5f, h * 0.16f),
+                    radius = w * 0.85f,
+                ),
+                radius = w * 0.85f,
+                center = Offset(w * 0.5f, h * 0.16f),
+                blendMode = BlendMode.Plus,
+            )
+
+            // 부드러운 햇살·달빛 줄기 (v2.2 God rays)
+            drawGodRays(
+                w = w,
+                h = h,
+                t = t,
+                tint = chapter.rayTint,
+                alpha = 0.95f,
+                rays = 4,
+                lean = 0.26f,
+            )
+
+            // 가장자리 비네트 — 보드와 타일에 시선이 모이도록 네 모서리를 살짝 어둡게
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.Transparent, Color.Transparent, Color(0xFF010C10).copy(alpha = 0.34f)),
+                    center = Offset(w * 0.5f, h * 0.46f),
+                    radius = maxOf(w, h) * 0.72f,
+                ),
+            )
+
+            // 은은한 부유 빛가루(반딧불) — 천천히 위로 떠오르며 반짝인다
+            for (i in 0 until 26) {
+                val a = i * 2.399963f
+                val bx = (sin(a * 3.7f + i * 0.9f) * 0.5f + 0.5f)
+                val by = (sin(a * 2.3f + i * 1.37f) * 0.5f + 0.5f)
+                val drift = 0.010f + 0.008f * (i % 5)
+                val yy = ((by - t * drift + 1f).mod(1f)) * h
+                val xx = bx * w + sin(t * 0.42f + i * 1.3f) * w * 0.028f
+                val tw = 0.5f + 0.5f * sin(t * (0.6f + 0.13f * (i % 6)) + i * 1.9f)
+                val radius = (1.5f + (i % 4) * 0.8f) * density * (0.6f + 0.6f * tw)
+                val col = if (i % 3 == 0) chapter.dustWarm else chapter.dustCool
+                drawCircle(
+                    color = col.copy(alpha = 0.10f + 0.34f * tw),
+                    radius = radius * 2.6f,
+                    center = Offset(xx, yy),
+                    blendMode = BlendMode.Plus,
+                )
+                drawCircle(
+                    color = col.copy(alpha = 0.22f + 0.52f * tw),
+                    radius = radius,
+                    center = Offset(xx, yy),
+                    blendMode = BlendMode.Plus,
+                )
+                // 가끔 작은 십자 반짝임
+                if (i % 7 == 0 && tw > 0.72f) {
+                    val gl = radius * 4.2f
+                    drawLine(
+                        color = Color.White.copy(alpha = 0.36f * tw),
+                        start = Offset(xx - gl, yy),
+                        end = Offset(xx + gl, yy),
+                        strokeWidth = radius * 0.42f,
+                        blendMode = BlendMode.Plus,
+                    )
+                    drawLine(
+                        color = Color.White.copy(alpha = 0.36f * tw),
+                        start = Offset(xx, yy - gl),
+                        end = Offset(xx, yy + gl),
+                        strokeWidth = radius * 0.42f,
+                        blendMode = BlendMode.Plus,
+                    )
+                }
+            }
+        }
+    }
+}

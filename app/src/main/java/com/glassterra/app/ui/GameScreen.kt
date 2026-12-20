@@ -75,6 +75,7 @@ fun GameScreen(
     onToggleHaptics: () -> Unit,
     onExit: () -> Unit,
     onOpenHelp: () -> Unit = {},
+    onOpenGreenhouse: () -> Unit = {},
 ) {
     val config = session.config ?: return
 
@@ -500,6 +501,10 @@ fun GameScreen(
                 onExit = {
                     session.clickSound()
                     onExit()
+                },
+                onOpenGreenhouse = {
+                    session.clickSound()
+                    onOpenGreenhouse()
                 },
             )
         }
