@@ -1,11 +1,11 @@
 package com.glassterra.app.meta
 
 /**
- * 온실 메타 콘텐츠 데이터 — 온실 3곳(햇살 온실 · 달빛 온실 · 겨울 온실)과 식물 9종, 온실 복원(v2.3 + Phase 3·4).
+ * 온실 메타 콘텐츠 데이터 — 온실 4곳(햇살 온실 · 가을 온실 · 달빛 온실 · 겨울 온실)과 식물 12종, 온실 복원(v2.3 + Phase 3·4·5).
  *
  * Android 의존이 없는 순수 Kotlin 이라 단위 테스트(`GardenTest`)로 성장 비용·복원 단계·해금 조건을 검증한다.
  * 식물 이미지는 `ui/PlantArt.kt` 가 단계별로 코드 드로잉한다(미소녀 캐릭터 없음, 식물·화분만).
- * v2.3 테마 순서: 기본(햇살) → 달빛 → 겨울(눈과 얼음, 크리스털 장식).
+ * v2.0·v2.3 테마 순서(4온실): 햇살 → 가을(단풍·호박빛) → 달빛 → 겨울(눈과 얼음, 크리스털 장식).
  */
 enum class PlantRarity(val labelKo: String) {
     COMMON("일반"),
@@ -24,7 +24,7 @@ data class PlantDef(
     val growthCosts: List<Int>,
     /** 온실에 처음부터 자리 잡고 있는 식물인가(나머지는 씨앗으로 깨운다). */
     val startsUnlocked: Boolean,
-    /** 자라나는 온실 id ([Garden.GREENHOUSE_SUNLIT] · [Garden.GREENHOUSE_MOONLIT] · [Garden.GREENHOUSE_WINTER]). */
+    /** 자라나는 온실 id ([Garden.GREENHOUSE_SUNLIT] · [Garden.GREENHOUSE_AUTUMN] · [Garden.GREENHOUSE_MOONLIT] · [Garden.GREENHOUSE_WINTER]). */
     val greenhouseId: String = Garden.GREENHOUSE_SUNLIT,
     /** 온실에서 식물을 탭했을 때 보여 주는 도감 한 줄 코멘트(Phase 4, 여러 개를 돌아가며 보여 준다). */
     val tapComments: List<String> = emptyList(),
@@ -33,7 +33,7 @@ data class PlantDef(
 /**
  * 온실 한 곳의 정의.
  *
- * @param id 내부 id (`sunlit` · `moonlit` · `winter`)
+ * @param id 내부 id (`sunlit` · `autumn` · `moonlit` · `winter`)
  * @param name 화면 제목
  * @param englishSubtitle 헤더 보조 문구
  * @param tagline 한 줄 소개
@@ -42,6 +42,7 @@ data class PlantDef(
  * @param restoreStepNames 복원 단계 이름(0~4, 5개)
  * @param unlockedByDefault 처음부터 열려 있는가
  * @param prereqId 이 온실을 열려면 복원을 끝내야 하는 앞 온실 id (처음부터 열려 있으면 null)
+ * @param restorePointsPerStep 복원 1단계에 필요한 포인트(Phase 5: 챕터 스테이지 수에 맞춰 10스테이지 챕터 8점 · 5스테이지 챕터 4점)
  */
 data class GreenhouseDef(
     val id: String,
@@ -53,14 +54,24 @@ data class GreenhouseDef(
     val restoreStepNames: List<String>,
     val unlockedByDefault: Boolean,
     val prereqId: String? = null,
+    val restorePointsPerStep: Int = 8,
 )
 
 object Garden {
 
     // ---- 온실 id ----
     const val GREENHOUSE_SUNLIT = "sunlit"
+    const val GREENHOUSE_AUTUMN = "autumn"
     const val GREENHOUSE_MOONLIT = "moonlit"
     const val GREENHOUSE_WINTER = "winter"
+
+    // ---- 온실 복원 상수 (GREENHOUSES 초기화에서 쓰므로 앞에 둔다) ----
+    const val RESTORE_POINTS_PER_STEP = 8
+    const val RESTORE_MAX_STEPS = 4
+    const val RESTORE_REWARD_DROPLETS = 10
+
+    /** 5스테이지짜리 짧은 챕터(11~15 가을 온실 · 16~20 달빛 온실)의 복원 1단계 포인트(Phase 5). */
+    const val RESTORE_POINTS_PER_STEP_SHORT = 4
 
     // ---- 성장 단계 ----
     const val STAGE_SEED = 0
@@ -90,13 +101,21 @@ object Garden {
         return droplets >= cost
     }
 
-    // ---- 온실 3곳 ----
+    // ---- 온실 4곳 (햇살 → 가을 → 달빛 → 겨울) ----
     val SUNLIT_RESTORE_STEP_NAMES: List<String> = listOf(
         "잠든 온실",
         "바닥과 통로 정리",
         "유리창에 스민 빛",
         "분수와 등불",
         "완전히 깨어난 햇살 온실",
+    )
+
+    val AUTUMN_RESTORE_STEP_NAMES: List<String> = listOf(
+        "잠든 가을 온실",
+        "낙엽 쓸어낸 돌바닥",
+        "단풍빛 스민 유리창",
+        "호박등과 등불",
+        "단풍 아래 피어난 가을 온실",
     )
 
     val MOONLIT_RESTORE_STEP_NAMES: List<String> = listOf(
@@ -125,17 +144,31 @@ object Garden {
             plantIds = listOf("sunfern", "dewbell", "glasslily"),
             restoreStepNames = SUNLIT_RESTORE_STEP_NAMES,
             unlockedByDefault = true,
+            restorePointsPerStep = RESTORE_POINTS_PER_STEP,
+        ),
+        GreenhouseDef(
+            id = GREENHOUSE_AUTUMN,
+            name = "가을 온실",
+            englishSubtitle = "Autumn Conservatory · 단풍과 호박빛이 머무는 가을 정원",
+            tagline = "단풍과 호박빛, 따뜻한 햇살의 정원",
+            unlockHint = "햇살 온실을 모두 복원하면 열려요",
+            plantIds = listOf("maplebonsai", "pumpkinlantern", "goldchrys"),
+            restoreStepNames = AUTUMN_RESTORE_STEP_NAMES,
+            unlockedByDefault = false,
+            prereqId = GREENHOUSE_SUNLIT,
+            restorePointsPerStep = RESTORE_POINTS_PER_STEP_SHORT,
         ),
         GreenhouseDef(
             id = GREENHOUSE_MOONLIT,
             name = "달빛 온실",
             englishSubtitle = "Moonlit Conservatory · 은빛 달빛 아래 피어나는 식물",
             tagline = "남색과 은빛, 신비로운 밤의 정원",
-            unlockHint = "햇살 온실을 모두 복원하면 열려요",
+            unlockHint = "가을 온실을 모두 복원하면 열려요",
             plantIds = listOf("moonmoss", "starorchid", "crystalfern"),
             restoreStepNames = MOONLIT_RESTORE_STEP_NAMES,
             unlockedByDefault = false,
-            prereqId = GREENHOUSE_SUNLIT,
+            prereqId = GREENHOUSE_AUTUMN,
+            restorePointsPerStep = RESTORE_POINTS_PER_STEP_SHORT,
         ),
         GreenhouseDef(
             id = GREENHOUSE_WINTER,
@@ -147,6 +180,7 @@ object Garden {
             restoreStepNames = WINTER_RESTORE_STEP_NAMES,
             unlockedByDefault = false,
             prereqId = GREENHOUSE_MOONLIT,
+            restorePointsPerStep = RESTORE_POINTS_PER_STEP,
         ),
     )
 
@@ -157,11 +191,12 @@ object Garden {
     fun prerequisiteOf(id: String): GreenhouseDef? = greenhouse(id).prereqId?.let { greenhouse(it) }
 
     /**
-     * 온실 [id] 가 열려 있는가(Phase 4: 온실 3곳 체인).
+     * 온실 [id] 가 열려 있는가(Phase 5: 온실 4곳 체인 — 햇살 → 가을 → 달빛 → 겨울).
      * - 햇살 온실: 처음부터 열림
-     * - 달빛 온실: 햇살 온실 복원 4단계(완전 복원)
+     * - 가을 온실: 햇살 온실 복원 4단계(완전 복원)
+     * - 달빛 온실: 가을 온실 복원 4단계(완전 복원)
      * - 겨울 온실: 달빛 온실 복원 4단계(완전 복원)
-     * 테스트용 전체 열기([unlockAll])로도 열린다.
+     * 테스트용 전체 열기([unlockAll])로도 4개 모두 열린다.
      */
     fun isGreenhouseUnlocked(id: String, restoreStepOf: (String) -> Int, unlockAll: Boolean): Boolean {
         val def = greenhouse(id)
@@ -171,7 +206,7 @@ object Garden {
         return restoreStepOf(pre) >= RESTORE_MAX_STEPS
     }
 
-    // ---- 식물 9종 (햇살 3종 + 달빛 3종 + 겨울 3종) ----
+    // ---- 식물 12종 (햇살 3종 + 가을 3종 + 달빛 3종 + 겨울 3종) ----
     val PLANTS: List<PlantDef> = listOf(
         PlantDef(
             id = "sunfern",
@@ -219,6 +254,54 @@ object Garden {
                 "꽃잎마다 무지갯빛이 흘러요.",
                 "유리처럼 맑은 향기가 느껴져요.",
                 "햇살이 꽃잎을 통과해 반짝여요.",
+            ),
+        ),
+        PlantDef(
+            id = "maplebonsai",
+            name = "단풍 분재",
+            rarity = PlantRarity.COMMON,
+            tagline = "단풍빛을 머금은 작은 분재",
+            description = "가을 온실의 따뜻한 햇살을 머금고 붉게 물든 작은 단풍 분재예요. 가지마다 봉오리가 맺히면 잎 사이로 호박빛 꽃송이가 피어나 가을 공기를 한층 더 따스하게 채워 줍니다.",
+            source = "가을 온실이 열리면 처음부터 자리 잡은 씨앗",
+            growthCosts = GROWTH_COSTS,
+            startsUnlocked = true,
+            greenhouseId = GREENHOUSE_AUTUMN,
+            tapComments = listOf(
+                "단풍잎이 햇살에 반짝 붉어요.",
+                "잎 하나가 살랑하고 내려앉았어요.",
+                "호박빛 향기가 은은하게 풍겨요.",
+            ),
+        ),
+        PlantDef(
+            id = "pumpkinlantern",
+            name = "호박등 꽃",
+            rarity = PlantRarity.RARE,
+            tagline = "호박등처럼 반짝이는 주황 꽃",
+            description = "둥근 주황 꽃잎이 작은 호박 등불처럼 벌어지는 희귀 식물이에요. 꽃 한가운데의 황금빛이 어스름한 가을 저녁 온실을 포근하게 밝혀 줍니다.",
+            source = "씨앗 1개로 깨우기 (가을 온실을 연 뒤)",
+            growthCosts = GROWTH_COSTS,
+            startsUnlocked = false,
+            greenhouseId = GREENHOUSE_AUTUMN,
+            tapComments = listOf(
+                "호박등 안쪽에서 주황빛이 새어 나와요.",
+                "둥근 꽃잎이 등불처럼 반짝여요.",
+                "가을 저녁이 떠오르는 따뜻한 빛이에요.",
+            ),
+        ),
+        PlantDef(
+            id = "goldchrys",
+            name = "황금 국화",
+            rarity = PlantRarity.EPIC,
+            tagline = "가을의 마지막 햇살을 모은 국화",
+            description = "가을 햇살을 한 겹 한 겹 모아 피어난 전설 같은 국화예요. 겹겹이 터지는 황금 꽃잎에서 쏟아지는 빛가루가 가을 온실을 가장 화사하게 물들입니다.",
+            source = "씨앗 1개로 깨우기 (가을 온실 복원 보상)",
+            growthCosts = GROWTH_COSTS,
+            startsUnlocked = false,
+            greenhouseId = GREENHOUSE_AUTUMN,
+            tapComments = listOf(
+                "겹겹이 핀 꽃잎마다 황금빛이 흘러요.",
+                "국화 향이 가을 햇살처럼 따뜻해요.",
+                "꽃가루가 금빛으로 반짝 흩날려요.",
             ),
         ),
         PlantDef(
@@ -335,19 +418,18 @@ object Garden {
     }
 
     // ---- 온실 복원 (별도 화폐 없이 스테이지 클리어로 진행도 누적, v2.3 §8-2 / v2.4 §2.3) ----
-    const val RESTORE_POINTS_PER_STEP = 8
-    const val RESTORE_MAX_STEPS = 4
-    const val RESTORE_REWARD_DROPLETS = 10
-
     /** 햇살 온실 복원 단계 이름(기존 API 유지). */
     val RESTORE_STEP_NAMES: List<String> = SUNLIT_RESTORE_STEP_NAMES
 
     /** 클리어 1회로 쌓이는 온실 복원 포인트: 첫 클리어 2점, 재클리어 1점. */
     fun restorePointsForClear(firstClear: Boolean): Int = if (firstClear) 2 else 1
 
-    /** 점수 → 온실 복원 단계(0~4). */
-    fun restoreStep(points: Int): Int =
-        (points / RESTORE_POINTS_PER_STEP).coerceIn(0, RESTORE_MAX_STEPS)
+    /** [greenhouseId] 온실의 점수 → 복원 단계(0~4). 온실마다 1단계 포인트가 다르다(10스테이지 챕터 8점 · 5스테이지 챕터 4점). */
+    fun restoreStep(greenhouseId: String, points: Int): Int =
+        (points / greenhouse(greenhouseId).restorePointsPerStep).coerceIn(0, RESTORE_MAX_STEPS)
+
+    /** 햇살 온실 기준 점수 → 복원 단계(0~4). 기존 API 유지. */
+    fun restoreStep(points: Int): Int = restoreStep(GREENHOUSE_SUNLIT, points)
 
     /** 햇살 온실 복원 단계 이름(기존 API 유지). */
     fun restoreStepName(step: Int): String = restoreStepName(GREENHOUSE_SUNLIT, step)
@@ -358,21 +440,25 @@ object Garden {
         return names[step.coerceIn(0, names.lastIndex)]
     }
 
-    /** 다음 복원 단계까지 남은 포인트(이미 최대면 0). */
-    fun pointsToNextRestore(points: Int): Int {
-        val step = restoreStep(points)
+    /** 다음 복원 단계까지 남은 포인트(이미 최대면 0) — 햇살 온실 기준(기존 API 유지). */
+    fun pointsToNextRestore(points: Int): Int = pointsToNextRestore(GREENHOUSE_SUNLIT, points)
+
+    /** [greenhouseId] 온실의 다음 복원 단계까지 남은 포인트(이미 최대면 0). */
+    fun pointsToNextRestore(greenhouseId: String, points: Int): Int {
+        val step = restoreStep(greenhouseId, points)
         if (step >= RESTORE_MAX_STEPS) return 0
-        return (step + 1) * RESTORE_POINTS_PER_STEP - points
+        return (step + 1) * greenhouse(greenhouseId).restorePointsPerStep - points
     }
 
-    /** 어느 스테이지 클리어가 어느 온실의 복원 포인트가 되는지 (1~15 햇살 · 16~20 달빛 · 21~30 겨울). */
+    /** 어느 스테이지 클리어가 어느 온실의 복원 포인트가 되는지 (1~10 햇살 · 11~15 가을 · 16~20 달빛 · 21~30 겨울). */
     fun greenhouseForStage(stage: Int): String = when {
         stage >= 21 -> GREENHOUSE_WINTER
         stage >= 16 -> GREENHOUSE_MOONLIT
+        stage >= 11 -> GREENHOUSE_AUTUMN
         else -> GREENHOUSE_SUNLIT
     }
 
-    /** 도감 수집 현황(발견 수, 개화 수) — 전체 9종 기준. */
+    /** 도감 수집 현황(발견 수, 개화 수) — 전체 12종 기준. */
     fun foundCount(unlocked: (String) -> Boolean): Int = PLANTS.count { unlocked(it.id) }
 
     fun bloomedCount(stageOf: (String) -> Int): Int = PLANTS.count { stageOf(it.id) >= MAX_STAGE }

@@ -242,13 +242,13 @@ fun StageSelectScreen(
                 Spacer(Modifier.width(6.dp))
             }
             Text(
-                text = "Phase 4 빌드 · 기록은 이 기기에 저장",
+                text = "Phase 5 빌드 · 기록은 이 기기에 저장",
                 color = GT.TextDim.copy(alpha = 0.65f),
                 fontSize = 10.sp,
                 modifier = Modifier.weight(1f),
             )
             GlassTextButton(
-                text = if (unlockAll) "전체 열기 끄기" else "모든 스테이지 열기",
+                text = if (unlockAll) "전체 열기 끄기" else "모든 스테이지·온실 열기",
                 color = GT.Accent,
                 onClick = {
                     sfx.play(Sfx.SELECT)

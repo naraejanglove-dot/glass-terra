@@ -10,22 +10,23 @@ data class AchievementState(
     val maxClearedStage: Int = 0,
     /** 모은 별 개수 합계(최대 90). */
     val totalStars: Int = 0,
-    /** 발견한 식물 수(0~9). */
+    /** 발견한 식물 수(0~12). */
     val foundPlants: Int = 0,
-    /** 개화까지 키운 식물 수(0~9). */
+    /** 개화까지 키운 식물 수(0~12). */
     val bloomedPlants: Int = 0,
     val sunlitStep: Int = 0,
+    val autumnStep: Int = 0,
     val moonlitStep: Int = 0,
     val winterStep: Int = 0,
     /** 일일 도전 최고 연속 클리어 일수. */
     val dailyBestStreak: Int = 0,
 ) {
     /** 가장 높이 복원한 온실 단계(0~4). */
-    val bestRestoreStep: Int get() = maxOf(sunlitStep, moonlitStep, winterStep)
+    val bestRestoreStep: Int get() = maxOf(sunlitStep, autumnStep, moonlitStep, winterStep)
 
-    /** 완전히 복원한 온실 수. */
+    /** 완전히 복원한 온실 수(4곳 중). */
     val fullyRestoredGreenhouses: Int
-        get() = listOf(sunlitStep, moonlitStep, winterStep).count { it >= Garden.RESTORE_MAX_STEPS }
+        get() = listOf(sunlitStep, autumnStep, moonlitStep, winterStep).count { it >= Garden.RESTORE_MAX_STEPS }
 }
 
 enum class AchievementCategory(val labelKo: String) {
@@ -106,18 +107,18 @@ object Achievements {
         AchievementDef(
             id = "codex_half",
             title = "도감의 절반",
-            description = "식물 5종을 발견해 도감에 기록하기",
+            description = "식물 6종을 발견해 도감에 기록하기",
             category = AchievementCategory.GARDEN,
-            target = 5,
+            target = 6,
             progress = { it.foundPlants },
             rewardDroplets = 20,
         ),
         AchievementDef(
             id = "codex_complete",
             title = "식물 도감 완성",
-            description = "식물 9종을 모두 개화시키기",
+            description = "식물 12종을 모두 개화시키기",
             category = AchievementCategory.GARDEN,
-            target = 9,
+            target = 12,
             progress = { it.bloomedPlants },
             rewardDroplets = 30,
             rewardSeeds = 1,

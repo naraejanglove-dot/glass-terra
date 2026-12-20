@@ -232,6 +232,7 @@ private fun ClearContent(
         val ghName = when {
             data.stage >= 21 -> "겨울 온실"
             data.stage >= 16 -> "달빛 온실"
+            data.stage >= 11 -> "가을 온실"
             else -> "햇살 온실"
         }
         Spacer(Modifier.height(4.dp))
@@ -250,7 +251,7 @@ private fun ClearContent(
     if (!isDaily && data.stage == 10) {
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "챕터 1을 완주했어요. 이제 프리즘·태양꽃·봉인된 유리의 챕터 2가 열립니다.",
+            text = "챕터 1을 완주했어요. 이제 프리즘·태양꽃·봉인된 유리의 챕터 2가 열립니다. 햇살 온실 복원을 마치면 가을 온실로 이어져요.",
             color = GT.Accent,
             fontSize = 11.sp,
             textAlign = TextAlign.Center,
@@ -259,7 +260,7 @@ private fun ClearContent(
     if (!isDaily && data.stage == 15) {
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "챕터 2를 완주했어요. 햇살 온실 복원을 모두 마치면 달빛 온실과 새 식물이 열립니다.",
+            text = "챕터 2를 완주했어요. 가을 온실 복원을 모두 마치면 달빛 온실과 새 식물이 열립니다.",
             color = GT.Accent,
             fontSize = 11.sp,
             textAlign = TextAlign.Center,

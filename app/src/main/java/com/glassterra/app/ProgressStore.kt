@@ -16,12 +16,14 @@ import com.glassterra.core.BoosterKind
 import com.glassterra.core.StageCatalog
 
 /**
- * 스테이지 1~30 진행 상황(별·최고 점수·누적 물방울/씨앗), 온실 3곳(햇살·달빛·겨울) 복원 진행도,
- * 식물 9종 성장, 부스터 재고, 일일 도전 기록(연속 클리어), 업적(Phase 4), 사운드 설정(켜기·끄기·볼륨)을
+ * 스테이지 1~30 진행 상황(별·최고 점수·누적 물방울/씨앗), 온실 4곳(햇살·가을·달빛·겨울) 복원 진행도,
+ * 식물 12종 성장, 부스터 재고, 일일 도전 기록(연속 클리어), 업적(Phase 4), 사운드 설정(켜기·끄기·볼륨)을
  * SharedPreferences 에 저장한다.
  *
  * 기존 Phase 1·2·3 저장 키(`glass_terra_p1` 저장소의 `stars_*`, `best_*`, `droplets`, `seeds`,
  * `restore_points`, `moon_restore_points`, `plant_*`, `sfx_enabled`, `haptics_enabled`, `unlock_all` 등)를 그대로 이어 쓴다.
+ * Phase 5에서 가을 온실 복원 포인트 키 `autumn_restore_points` 를 추가했다. 달빛 온실 키는
+ * 기존에 저장된 진행도를 잃지 않도록 `moon_restore_points` 를 그대로 쓴다.
  *
  * [version] 은 Compose 상태로, 값을 바꿀 때마다 올라 화면이 즉시 새 값을 읽게 한다.
  */
@@ -30,6 +32,9 @@ class ProgressStore(context: Context) {
     companion object {
         const val STAGE_COUNT = StageCatalog.STAGE_COUNT
         private const val MAX_STARS_TOTAL = STAGE_COUNT * 3
+
+        /** 가을 온실 복원 포인트가 쌓이는 스테이지 번호 범위(11~15). */
+        const val AUTUMN_STAGE_FROM = 11
 
         /** 달빛 온실 복원 포인트가 쌓이는 스테이지 번호 범위(16~20). */
         const val MOONLIT_STAGE_FROM = 16
@@ -125,8 +130,9 @@ class ProgressStore(context: Context) {
     /**
      * 클리어 기록: 별은 최고값, 점수는 최고 기록, 물방울·씨앗·부스터 보상은 누적한다.
      *
-     * - 스테이지 1~15 클리어는 햇살 온실, 16~20은 달빛 온실, 21~30은 겨울 온실 복원 포인트가 쌓인다
-     *   (첫 클리어 2점·재클리어 1점, 8점마다 1단계). 새 복원 단계에 도달하면 보너스 물방울([Garden.RESTORE_REWARD_DROPLETS]).
+     * - 스테이지 1~10 클리어는 햇살 온실, 11~15는 가을 온실, 16~20은 달빛 온실, 21~30은 겨울 온실 복원 포인트가 쌓인다
+     *   (첫 클리어 2점·재클리어 1점, 단계별 포인트는 온실마다 다르다 — 10스테이지 챕터 8점 · 5스테이지 챕터 4점).
+     *   새 복원 단계에 도달하면 보너스 물방울([Garden.RESTORE_REWARD_DROPLETS]).
      * - [bonusScissors]·[bonusRefreshes] 는 스테이지 최초 클리어 부스터 보상이다.
      *
      * @return 이 클리어로 해당 온실의 복원 단계가 올라갔으면 새 단계, 아니면 -1
@@ -146,9 +152,9 @@ class ProgressStore(context: Context) {
         val greenhouseId = Garden.greenhouseForStage(stage)
         val gain = Garden.restorePointsForClear(firstClear)
         val oldPoints = restorePointsOf(greenhouseId)
-        val oldStep = Garden.restoreStep(oldPoints)
+        val oldStep = Garden.restoreStep(greenhouseId, oldPoints)
         val newPoints = oldPoints + gain
-        val newStep = Garden.restoreStep(newPoints)
+        val newStep = Garden.restoreStep(greenhouseId, newPoints)
         val bonus = if (newStep > oldStep) (newStep - oldStep) * Garden.RESTORE_REWARD_DROPLETS else 0
         val edit = prefs.edit()
             .putInt("stars_$stage", maxOf(oldStars, stars))
@@ -247,10 +253,11 @@ class ProgressStore(context: Context) {
     }
 
     // ------------------------------------------------------------------
-    // 온실 3곳 — 복원 진행도·해금 (Phase 3: 달빛 · Phase 4: 겨울)
+    // 온실 4곳 — 복원 진행도·해금 (Phase 3: 달빛 · Phase 4: 겨울 · Phase 5: 가을)
     // ------------------------------------------------------------------
 
     private fun restorePointsKey(greenhouseId: String): String = when (greenhouseId) {
+        Garden.GREENHOUSE_AUTUMN -> "autumn_restore_points"
         Garden.GREENHOUSE_MOONLIT -> "moon_restore_points"
         Garden.GREENHOUSE_WINTER -> "winter_restore_points"
         else -> "restore_points"
@@ -260,34 +267,40 @@ class ProgressStore(context: Context) {
     fun restorePoints(): Int = prefs.getInt("restore_points", 0)
 
     /** 햇살 온실 복원 단계(0~4). */
-    fun restoreStep(): Int = Garden.restoreStep(restorePoints())
+    fun restoreStep(): Int = Garden.restoreStep(Garden.GREENHOUSE_SUNLIT, restorePoints())
+
+    /** 가을 온실 복원 포인트(Phase 5). */
+    fun autumnRestorePoints(): Int = prefs.getInt("autumn_restore_points", 0)
+
+    /** 가을 온실 복원 단계(0~4). */
+    fun autumnRestoreStep(): Int = Garden.restoreStep(Garden.GREENHOUSE_AUTUMN, autumnRestorePoints())
 
     /** 달빛 온실 복원 포인트. */
     fun moonRestorePoints(): Int = prefs.getInt("moon_restore_points", 0)
 
     /** 달빛 온실 복원 단계(0~4). */
-    fun moonRestoreStep(): Int = Garden.restoreStep(moonRestorePoints())
+    fun moonRestoreStep(): Int = Garden.restoreStep(Garden.GREENHOUSE_MOONLIT, moonRestorePoints())
 
     /** 겨울 온실 복원 포인트(Phase 4). */
     fun winterRestorePoints(): Int = prefs.getInt("winter_restore_points", 0)
 
     /** 겨울 온실 복원 단계(0~4). */
-    fun winterRestoreStep(): Int = Garden.restoreStep(winterRestorePoints())
+    fun winterRestoreStep(): Int = Garden.restoreStep(Garden.GREENHOUSE_WINTER, winterRestorePoints())
 
     fun restorePointsOf(greenhouseId: String): Int =
         prefs.getInt(restorePointsKey(greenhouseId), 0)
 
-    fun restoreStepOf(greenhouseId: String): Int = Garden.restoreStep(restorePointsOf(greenhouseId))
+    fun restoreStepOf(greenhouseId: String): Int = Garden.restoreStep(greenhouseId, restorePointsOf(greenhouseId))
 
     /**
-     * 온실이 열려 있는가 (Phase 4 체인): 햇살은 처음부터, 달빛은 햇살 복원 4단계,
-     * 겨울은 달빛 복원 4단계(또는 테스트용 전체 열기).
+     * 온실이 열려 있는가 (Phase 5 체인): 햇살은 처음부터, 가을은 햇살 복원 4단계,
+     * 달빛은 가을 복원 4단계, 겨울은 달빛 복원 4단계(또는 테스트용 전체 열기).
      */
     fun isGreenhouseUnlocked(greenhouseId: String): Boolean =
         Garden.isGreenhouseUnlocked(greenhouseId, { restoreStepOf(it) }, unlockAll)
 
     // ------------------------------------------------------------------
-    // 식물 성장·도감 (온실 3곳 · 식물 9종)
+    // 식물 성장·도감 (온실 4곳 · 식물 12종)
     // ------------------------------------------------------------------
 
     fun isPlantUnlocked(id: String): Boolean {
@@ -408,6 +421,7 @@ class ProgressStore(context: Context) {
         foundPlants = Garden.foundCount { isPlantUnlocked(it) },
         bloomedPlants = Garden.bloomedCount { plantStage(it) },
         sunlitStep = restoreStepOf(Garden.GREENHOUSE_SUNLIT),
+        autumnStep = restoreStepOf(Garden.GREENHOUSE_AUTUMN),
         moonlitStep = restoreStepOf(Garden.GREENHOUSE_MOONLIT),
         winterStep = restoreStepOf(Garden.GREENHOUSE_WINTER),
         dailyBestStreak = dailyBestStreak(),

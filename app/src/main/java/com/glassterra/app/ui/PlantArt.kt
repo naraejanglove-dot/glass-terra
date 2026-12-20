@@ -20,7 +20,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * 햇살 온실 식물 3종 × 4단계(씨앗→새싹→봉오리→개화) 벡터 드로잉.
+ * 햇살·가을·달빛·겨울 온실 식물 12종 × 4단계(씨앗→새싹→봉오리→개화) 벡터 드로잉.
  *
  * 화분(테라코타) 위에 식물을 단계별로 그리고, 개화 단계에는 빛무리·꽃가루를 띄운다.
  * 미소녀 캐릭터·인물은 전혀 그리지 않는다(v2.2 아트 디렉션: 식물·유리·자연광).
@@ -95,6 +95,9 @@ fun DrawScope.drawPlantPot(
             "frostpine" -> drawFrostPine(cx, soilY, size, stage, ambient, bloom, dim)
             "iciclebell" -> drawIcicleBell(cx, soilY, size, stage, ambient, bloom, dim)
             "icelily" -> drawIceLily(cx, soilY, size, stage, ambient, bloom, dim)
+            "maplebonsai" -> drawMapleBonsai(cx, soilY, size, stage, ambient, bloom, dim)
+            "pumpkinlantern" -> drawPumpkinLantern(cx, soilY, size, stage, ambient, bloom, dim)
+            "goldchrys" -> drawGoldChrysanthemum(cx, soilY, size, stage, ambient, bloom, dim)
             else -> drawSunfern(cx, soilY, size, stage, ambient, bloom, dim)
         }
     }
@@ -1282,6 +1285,412 @@ private fun DrawScope.drawIceLilyBloom(center: Offset, radius: Float, ambient: F
         val ty = center.y + sin(ang) * radius * 0.30f
         drawLine(Color(0xFFF0F8FF).copy(alpha = 0.9f * a), center, Offset(tx, ty), strokeWidth = radius * 0.022f, cap = StrokeCap.Round)
         drawCircle(Color(0xFFFFFFFF), radius = radius * 0.042f, center = Offset(tx, ty))
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 식물 10 — 단풍 분재 (maplebonsai, 일반) — 가을 온실 (Phase 5)
+// ---------------------------------------------------------------------------
+private fun DrawScope.drawMapleBonsai(cx: Float, soilY: Float, size: Float, stage: Int, ambient: Float, bloom: Float, dim: Boolean) {
+    val s = size
+    when (stage) {
+        0 -> {
+            drawGlow(Offset(cx, soilY - s * 0.03f), s * 0.12f, Color(0xFFFFB65C), 0.34f + 0.15f * sin(ambient * 2.2f), dim)
+            // 단풍 시과(날개 달린 씨앗): 둥근 씨앗 + 날개 한 쌍
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFFFD9A0), Color(0xFFE0762B), Color(0xFF8A3A12)),
+                    center = Offset(cx - s * 0.015f, soilY - s * 0.05f),
+                    radius = s * 0.06f,
+                ),
+                topLeft = Offset(cx - s * 0.048f, soilY - s * 0.082f),
+                size = Size(s * 0.096f, s * 0.074f),
+            )
+            drawLeaf(Offset(cx + s * 0.012f, soilY - s * 0.052f), Offset(cx + s * 0.095f, soilY - s * 0.098f), s * 0.022f, Color(0xFFF2A24A), Color(0xFFFFD9A0), dim)
+            drawLeaf(Offset(cx - s * 0.012f, soilY - s * 0.052f), Offset(cx - s * 0.088f, soilY - s * 0.10f), s * 0.022f, Color(0xFFE0762B), Color(0xFFF2A24A), dim)
+            drawCircle(Color.White.copy(alpha = 0.55f), radius = s * 0.011f, center = Offset(cx - s * 0.02f, soilY - s * 0.06f))
+        }
+        1 -> {
+            // 어린 단풍 싹: 짧은 갈색 줄기 + 붉은 단풍잎 두 장
+            drawLine(Color(0xFF7A4A2A), Offset(cx, soilY), Offset(cx, soilY - s * 0.13f), strokeWidth = s * 0.022f, cap = StrokeCap.Round)
+            drawMapleLeaf(Offset(cx - s * 0.10f, soilY - s * 0.185f), s * 0.085f, -24f + sin(ambient * 1.2f) * 4f, Color(0xFFE8602B), Color(0xFFFFB65C), dim)
+            drawMapleLeaf(Offset(cx + s * 0.10f, soilY - s * 0.205f), s * 0.090f, 22f + sin(ambient * 1.2f + 1f) * 4f, Color(0xFFE8602B), Color(0xFFF7A03E), dim)
+            drawCircle(Color(0xFFFFE08A).copy(alpha = 0.8f), radius = s * 0.016f, center = Offset(cx, soilY - s * 0.145f))
+        }
+        else -> {
+            val full = stage >= Garden.MAX_STAGE
+            val trunkTop = soilY - s * (if (full) 0.34f else 0.27f)
+            if (full) drawGlow(Offset(cx, soilY - s * 0.34f), s * 0.48f, Color(0xFFFFB65C), 0.32f + 0.13f * sin(ambient * 1.8f), dim)
+            // 굽은 분재 줄기 (밑동이 굵고 위로 갈수록 가늘게)
+            val trunk = Path().apply {
+                moveTo(cx - s * 0.045f, soilY)
+                cubicTo(cx - s * 0.020f, soilY - s * 0.10f, cx - s * 0.075f, soilY - s * 0.19f, cx - s * 0.020f, trunkTop)
+                lineTo(cx + s * 0.030f, trunkTop)
+                cubicTo(cx - s * 0.020f, soilY - s * 0.18f, cx + s * 0.060f, soilY - s * 0.10f, cx + s * 0.050f, soilY)
+                close()
+            }
+            drawPath(trunk, brush = Brush.horizontalGradient(listOf(Color(0xFF4E2A16), Color(0xFF8A5230), Color(0xFF5E321A)), startX = cx - s * 0.06f, endX = cx + s * 0.06f))
+            drawPath(trunk, color = Color(0xFF2E160A).copy(alpha = 0.55f), style = Stroke(width = s * 0.008f, join = StrokeJoin.Round))
+            // 가지 뻗기 (왼쪽·오른쪽·위)
+            val branches = if (full) 4 else 3
+            val spread = s * (if (full) 0.24f else 0.17f)
+            val clusterY = trunkTop - s * 0.02f
+            for (i in 0 until branches) {
+                val t = if (branches == 1) 0.5f else i / (branches - 1f)
+                val bx = cx + (t - 0.5f) * 2f * spread + sin(ambient * 1.1f + i * 0.9f) * s * 0.008f
+                val by = clusterY - s * (0.10f + 0.05f * (1f - kotlin.math.abs(t - 0.5f) * 2f))
+                val branch = Path().apply {
+                    moveTo(cx, trunkTop + s * 0.04f)
+                    quadraticBezierTo((cx + bx) * 0.5f, trunkTop - s * 0.06f, bx, by)
+                }
+                drawPath(branch, Color(0xFF6A3A1E), style = Stroke(width = s * 0.016f, cap = StrokeCap.Round))
+                if (full) {
+                    drawMapleLeaf(Offset(bx, by - s * 0.02f), s * 0.105f, (t - 0.5f) * 60f + sin(ambient * 1.3f + i) * 5f, Color(0xFFD9482A), Color(0xFFFFC55A), dim)
+                    drawMapleLeaf(Offset(bx - s * 0.035f, by + s * 0.03f), s * 0.082f, (t - 0.5f) * 60f - 28f, Color(0xFFE86A2B), Color(0xFFFFD27A), dim)
+                    drawMapleLeaf(Offset(bx + s * 0.040f, by + s * 0.02f), s * 0.078f, (t - 0.5f) * 60f + 30f, Color(0xFFC73A22), Color(0xFFF2913A), dim)
+                } else {
+                    // 봉오리 단계: 작은 붉은 잎 몇 장 + 맺히기 시작한 호박빛 봉오리
+                    drawMapleLeaf(Offset(bx, by), s * 0.070f, (t - 0.5f) * 55f, Color(0xFFD9482A), Color(0xFFFFB65C), dim)
+                    drawCircle(Color(0xFFFFE08A).copy(alpha = 0.9f), radius = s * 0.026f, center = Offset(bx + s * 0.01f, by - s * 0.035f))
+                    drawCircle(Color(0xFFFFF3C4).copy(alpha = 0.8f), radius = s * 0.012f, center = Offset(bx + s * 0.004f, by - s * 0.042f))
+                }
+            }
+            if (full) {
+                // 꼭대기 단풍잎 관 + 호박빛 꽃가루
+                drawMapleLeaf(Offset(cx, clusterY - s * 0.155f), s * 0.115f, sin(ambient * 0.9f) * 6f, Color(0xFFD9482A), Color(0xFFFFD27A), dim)
+                for (i in 0 until 7) {
+                    val a = i * 0.95f + ambient * 0.35f
+                    val px = cx + cos(a) * s * (0.20f + 0.04f * (i % 3))
+                    val py = soilY - s * 0.34f + sin(a * 1.35f) * s * 0.14f
+                    val tw = 0.5f + 0.5f * sin(ambient * 2.8f + i * 1.5f)
+                    drawPath(starPath(Offset(px, py), s * 0.020f * (0.7f + 0.5f * tw), s * 0.006f, points = 4, rotationDeg = 0f), Color(0xFFFFE7B0).copy(alpha = 0.85f * tw))
+                }
+                // 천천히 흩날리는 작은 단풍잎 두 장
+                for (k in 0 until 2) {
+                    val falling = ((ambient * 0.16f + k * 0.5f) % 1f)
+                    val fx = cx + (if (k == 0) -1f else 1f) * s * (0.16f + 0.08f * falling)
+                    val fy = soilY - s * (0.30f - 0.26f * falling)
+                    drawMapleLeaf(Offset(fx, fy), s * 0.042f, ambient * 40f * (if (k == 0) 1f else -1f), Color(0xFFE8602B), Color(0xFFFFC55A), dim, alphaMul = (1f - falling).coerceIn(0.2f, 1f))
+                }
+            }
+        }
+    }
+}
+
+/** 단풍잎 한 장: 다섯 갈래 잎과 잎자루. */
+private fun DrawScope.drawMapleLeaf(center: Offset, r: Float, rotDeg: Float, colA: Color, colB: Color, dim: Boolean, alphaMul: Float = 1f) {
+    val a = (if (dim) 0.72f else 1f) * alphaMul
+    // 잎자루
+    val stemAng = Math.toRadians((90f + rotDeg).toDouble()).toFloat()
+    drawLine(Color(0xFF7A3A1C).copy(alpha = a), center, Offset(center.x + cos(stemAng) * r * 0.62f, center.y + sin(stemAng) * r * 0.62f), strokeWidth = r * 0.085f, cap = StrokeCap.Round)
+    // 5갈래 잎: 바깥 갈래 끝(±72°)과 사이 홈(안쪽 44%)을 번갈아 연결
+    val p = Path()
+    for (i in 0..4) {
+        val lobe = -90f + i * 72f + rotDeg
+        val notchA1 = Math.toRadians((lobe - 36f).toDouble()).toFloat()
+        val tipA = Math.toRadians(lobe.toDouble()).toFloat()
+        val notchA2 = Math.toRadians((lobe + 36f).toDouble()).toFloat()
+        val n1 = Offset(center.x + cos(notchA1) * r * 0.44f, center.y + sin(notchA1) * r * 0.44f)
+        val tip = Offset(center.x + cos(tipA) * r, center.y + sin(tipA) * r)
+        val n2 = Offset(center.x + cos(notchA2) * r * 0.44f, center.y + sin(notchA2) * r * 0.44f)
+        if (i == 0) p.moveTo(n1.x, n1.y) else p.lineTo(n1.x, n1.y)
+        p.lineTo(tip.x, tip.y)
+        p.lineTo(n2.x, n2.y)
+    }
+    p.close()
+    drawPath(p, brush = Brush.linearGradient(listOf(colB.copy(alpha = 0.96f * a), colA.copy(alpha = 0.94f * a)), start = Offset(center.x - r * 0.3f, center.y - r), end = Offset(center.x + r * 0.3f, center.y + r * 0.6f)))
+    drawPath(p, color = Color(0xFF7A2410).copy(alpha = 0.5f * a), style = Stroke(width = r * 0.045f, join = StrokeJoin.Round))
+    // 가운데 잎맥
+    val tipA = Math.toRadians((-90f + rotDeg).toDouble()).toFloat()
+    drawLine(Color(0xFFFFE0A0).copy(alpha = 0.5f * a), center, Offset(center.x + cos(tipA) * r * 0.8f, center.y + sin(tipA) * r * 0.8f), strokeWidth = r * 0.055f, cap = StrokeCap.Round)
+}
+
+// ---------------------------------------------------------------------------
+// 식물 11 — 호박등 꽃 (pumpkinlantern, 희귀) — 가을 온실 (Phase 5)
+// ---------------------------------------------------------------------------
+private fun DrawScope.drawPumpkinLantern(cx: Float, soilY: Float, size: Float, stage: Int, ambient: Float, bloom: Float, dim: Boolean) {
+    val s = size
+    when (stage) {
+        0 -> {
+            drawGlow(Offset(cx, soilY - s * 0.03f), s * 0.13f, Color(0xFFFFA94D), 0.36f + 0.16f * sin(ambient * 2.4f), dim)
+            // 납작한 호박 씨앗
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFFFF3DA), Color(0xFFF2A24A), Color(0xFF8A5016)),
+                    center = Offset(cx - s * 0.012f, soilY - s * 0.048f),
+                    radius = s * 0.07f,
+                ),
+                topLeft = Offset(cx - s * 0.055f, soilY - s * 0.080f),
+                size = Size(s * 0.110f, s * 0.068f),
+            )
+            drawOval(color = Color.White.copy(alpha = 0.45f), topLeft = Offset(cx - s * 0.030f, soilY - s * 0.070f), size = Size(s * 0.036f, s * 0.018f))
+        }
+        1 -> {
+            // 휘어 오르는 덩굴 줄기 + 둥근 호박잎 두 장
+            val stem = Path().apply {
+                moveTo(cx, soilY)
+                cubicTo(cx - s * 0.035f, soilY - s * 0.07f, cx + s * 0.045f, soilY - s * 0.10f, cx, soilY - s * 0.15f)
+            }
+            drawPath(stem, Color(0xFF4E8C3A), style = Stroke(width = s * 0.020f, cap = StrokeCap.Round))
+            drawLeaf(Offset(cx, soilY - s * 0.075f), Offset(cx - s * 0.16f, soilY - s * 0.135f), s * 0.095f, Color(0xFF6FB24A), Color(0xFFC9E88A), dim)
+            drawLeaf(Offset(cx, soilY - s * 0.105f), Offset(cx + s * 0.16f, soilY - s * 0.165f), s * 0.095f, Color(0xFF6FB24A), Color(0xFFD9F09A), dim)
+            drawCircle(Color(0xFFFFD27A).copy(alpha = 0.85f), radius = s * 0.016f, center = Offset(cx, soilY - s * 0.16f))
+        }
+        else -> {
+            val full = stage >= Garden.MAX_STAGE
+            val stemH = s * (if (full) 0.30f else 0.25f)
+            val top = Offset(cx + sin(ambient * 1.0f) * s * 0.010f, soilY - stemH)
+            if (full) drawGlow(Offset(cx, soilY - s * 0.34f), s * 0.52f, Color(0xFFFFA94D), 0.38f + 0.15f * sin(ambient * 1.9f), dim)
+            // 아치형 덩굴 줄기
+            val stem = Path().apply {
+                moveTo(cx, soilY)
+                cubicTo(cx - s * 0.05f, soilY - stemH * 0.45f, cx + s * 0.04f, soilY - stemH * 0.75f, top.x, top.y)
+            }
+            drawPath(stem, Color(0xFF4E8C3A), style = Stroke(width = s * 0.022f, cap = StrokeCap.Round))
+            drawPath(stem, Color(0xFFB9E07A).copy(alpha = 0.45f), style = Stroke(width = s * 0.007f, cap = StrokeCap.Round))
+            // 덩굴 잎 두 장 + 나선 덩굴손
+            drawLeaf(Offset(cx, soilY - stemH * 0.34f), Offset(cx - s * 0.17f, soilY - stemH * 0.50f), s * 0.090f, Color(0xFF5FA844), Color(0xFFC9E88A), dim)
+            drawLeaf(Offset(cx, soilY - stemH * 0.55f), Offset(cx + s * 0.16f, soilY - stemH * 0.68f), s * 0.085f, Color(0xFF5FA844), Color(0xFFD9F09A), dim)
+            drawCircle(Color(0xFF6FB24A), radius = s * 0.014f, center = Offset(cx + s * 0.20f, soilY - stemH * 0.74f))
+            drawCircle(Color(0xFF8CCB5A), radius = s * 0.010f, center = Offset(cx + s * 0.225f, soilY - stemH * 0.70f))
+            if (full) {
+                // 메인 호박등 꽃
+                val lanternC = Offset(top.x, top.y - s * 0.08f)
+                // 꼭지(초록 꽃받침 별 + 짧은 덩굴 꼭지)
+                drawPath(starPath(Offset(lanternC.x, lanternC.y - s * 0.045f), s * 0.085f, s * 0.032f, points = 5, rotationDeg = 18f), Color(0xFF4E8C3A))
+                drawLine(Color(0xFF3E7330), Offset(lanternC.x, lanternC.y - s * 0.05f), Offset(lanternC.x + s * 0.012f, lanternC.y - s * 0.11f), strokeWidth = s * 0.024f, cap = StrokeCap.Round)
+                drawPumpkinLanternBloom(lanternC, s * 0.185f, ambient, bloom, dim)
+                // 곁 호박등 봉오리 두 개
+                for (k in 0 until 2) {
+                    val side = if (k == 0) -1f else 1f
+                    val bx = top.x + side * s * 0.20f + sin(ambient * 1.3f + k) * s * 0.010f
+                    val by = top.y + s * 0.09f
+                    val sideStem = Path().apply {
+                        moveTo(top.x, top.y + s * 0.02f)
+                        quadraticBezierTo(top.x + side * s * 0.10f, top.y + s * 0.01f, bx, by)
+                    }
+                    drawPath(sideStem, Color(0xFF4E8C3A), style = Stroke(width = s * 0.012f, cap = StrokeCap.Round))
+                    drawPumpkinBud(Offset(bx, by), s * 0.070f, ambient + k * 1.1f, dim)
+                }
+                // 떠오르는 호박빛 불티
+                for (i in 0 until 8) {
+                    val a = i * 0.85f + ambient * 0.4f
+                    val px = cx + cos(a) * s * (0.22f + 0.06f * (i % 3))
+                    val py = soilY - s * 0.34f + sin(a * 1.3f) * s * 0.16f
+                    val tw = 0.5f + 0.5f * sin(ambient * 3.0f + i * 1.4f)
+                    drawCircle(Color(0xFFFFD27A).copy(alpha = 0.75f * tw), radius = s * 0.014f * (0.7f + 0.6f * tw), center = Offset(px, py))
+                }
+            } else {
+                // 봉오리 단계: 작은 주황 호박 봉오리 + 초록 꽃받침
+                drawPumpkinBud(Offset(top.x, top.y - s * 0.03f), s * 0.135f, ambient, dim)
+            }
+        }
+    }
+}
+
+/** 닫힌 호박등 꽃봉오리: 골이 진 둥근 주황 봉오리 + 초록 꽃받침. */
+private fun DrawScope.drawPumpkinBud(center: Offset, r: Float, ambient: Float, dim: Boolean) {
+    val a = if (dim) 0.72f else 1f
+    val pulse = 0.5f + 0.5f * sin(ambient * 1.8f)
+    drawGlow(center, r * 1.7f, Color(0xFFFFA94D), 0.28f + 0.12f * pulse, dim)
+    drawOval(
+        brush = Brush.radialGradient(listOf(Color(0xFFFFC46B).copy(alpha = 0.96f * a), Color(0xFFF28A2E).copy(alpha = 0.94f * a), Color(0xFFC4521A).copy(alpha = 0.94f * a)), center = Offset(center.x - r * 0.25f, center.y - r * 0.30f), radius = r * 1.5f),
+        topLeft = Offset(center.x - r * 0.95f, center.y - r * 0.78f),
+        size = Size(r * 1.90f, r * 1.62f),
+    )
+    // 호박 골 3줄
+    for (k in -1..1) {
+        val rib = Path().apply {
+            moveTo(center.x + k * r * 0.42f, center.y - r * 0.72f)
+            quadraticBezierTo(center.x + k * r * 0.62f, center.y, center.x + k * r * 0.36f, center.y + r * 0.76f)
+        }
+        drawPath(rib, Color(0xFFB54410).copy(alpha = 0.40f * a), style = Stroke(width = r * 0.09f, cap = StrokeCap.Round))
+    }
+    drawOval(color = Color(0xFFFFE0A0).copy(alpha = 0.65f * a), topLeft = Offset(center.x - r * 0.95f, center.y - r * 0.78f), size = Size(r * 1.90f, r * 1.62f), style = Stroke(width = r * 0.08f))
+    // 빛이 스며 나오는 결 (+ 모양 홈)
+    drawCircle(Color(0xFFFFF3C4).copy(alpha = 0.75f * a), radius = r * 0.13f, center = Offset(center.x, center.y + r * 0.02f))
+    // 초록 꽃받침 별
+    drawPath(starPath(Offset(center.x, center.y - r * 0.72f), r * 0.52f, r * 0.20f, points = 5, rotationDeg = 18f), Color(0xFF4E8C3A).copy(alpha = a))
+    drawCircle(Color(0xFFFFE7B0).copy(alpha = 0.8f * a), radius = r * 0.08f, center = Offset(center.x - r * 0.28f, center.y - r * 0.30f))
+}
+
+/** 개화한 호박등 꽃: 등불처럼 벌어진 주황 꽃잎 8장 + 안쪽에서 새어 나오는 황금빛. */
+private fun DrawScope.drawPumpkinLanternBloom(center: Offset, radius: Float, ambient: Float, bloom: Float, dim: Boolean) {
+    val a = if (dim) 0.72f else 1f
+    val open = 0.6f + 0.4f * bloom
+    val pulse = 0.5f + 0.5f * sin(ambient * 1.9f)
+    drawGlow(center, radius * 2.0f, Color(0xFFFFA94D), 0.40f + 0.18f * pulse, dim)
+    val petals = 8
+    for (i in 0 until petals) {
+        val ang = i * (360f / petals) + sin(ambient * 0.7f + i) * 2.5f
+        rotate(degrees = ang, pivot = center) {
+            val len = radius * (0.86f + 0.14f * open)
+            val w = radius * 0.40f * (0.75f + 0.25f * open)
+            val petal = Path().apply {
+                moveTo(center.x, center.y - radius * 0.10f)
+                cubicTo(center.x + w, center.y - len * 0.32f, center.x + w * 0.92f, center.y - len * 0.86f, center.x, center.y - len)
+                cubicTo(center.x - w * 0.92f, center.y - len * 0.86f, center.x - w, center.y - len * 0.32f, center.x, center.y - radius * 0.10f)
+                close()
+            }
+            drawPath(petal, brush = Brush.linearGradient(listOf(Color(0xFFFFC46B).copy(alpha = 0.97f * a), Color(0xFFFF922E).copy(alpha = 0.95f * a), Color(0xFFD85A16).copy(alpha = 0.92f * a)), start = center, end = Offset(center.x, center.y - len)))
+            drawPath(petal, color = Color(0xFFFFE0A0).copy(alpha = 0.7f * a), style = Stroke(width = radius * 0.030f, join = StrokeJoin.Round))
+            drawLine(Color(0xFFB54410).copy(alpha = 0.45f * a), Offset(center.x, center.y - radius * 0.16f), Offset(center.x, center.y - len * 0.84f), strokeWidth = radius * 0.028f, cap = StrokeCap.Round)
+        }
+    }
+    // 가운데 호박등 불빛 (황금 심지 + 별 모양 빛구멍)
+    drawCircle(brush = Brush.radialGradient(listOf(Color(0xFFFFFBE0).copy(alpha = 0.98f * a), Color(0xFFFFD24A).copy(alpha = 0.92f * a), Color(0xFFFF8A1E).copy(alpha = 0.85f * a)), center = center, radius = radius * 0.44f), radius = radius * 0.36f, center = center)
+    drawPath(starPath(center, radius * 0.30f * open, radius * 0.14f, points = 6, rotationDeg = ambient * 10f + 15f), Color(0xFFFFF6D0).copy(alpha = 0.9f * a))
+    drawCircle(Color(0xFFFFB347).copy(alpha = 0.95f * a), radius = radius * 0.08f, center = center)
+}
+
+// ---------------------------------------------------------------------------
+// 식물 12 — 황금 국화 (goldchrys, 에픽) — 가을 온실 (Phase 5)
+// ---------------------------------------------------------------------------
+private fun DrawScope.drawGoldChrysanthemum(cx: Float, soilY: Float, size: Float, stage: Int, ambient: Float, bloom: Float, dim: Boolean) {
+    val s = size
+    when (stage) {
+        0 -> {
+            drawGlow(Offset(cx, soilY - s * 0.03f), s * 0.14f, Color(0xFFFFD24A), 0.38f + 0.16f * sin(ambient * 2.6f), dim)
+            // 황금빛 물방울 씨앗
+            val p = Path().apply {
+                moveTo(cx, soilY - s * 0.095f)
+                cubicTo(cx + s * 0.040f, soilY - s * 0.055f, cx + s * 0.034f, soilY - s * 0.012f, cx, soilY - s * 0.008f)
+                cubicTo(cx - s * 0.034f, soilY - s * 0.012f, cx - s * 0.040f, soilY - s * 0.055f, cx, soilY - s * 0.095f)
+                close()
+            }
+            drawPath(p, brush = Brush.linearGradient(listOf(Color(0xFFFFF6CC), Color(0xFFFFD24A), Color(0xFFD98A16)), start = Offset(cx - s * 0.04f, soilY - s * 0.09f), end = Offset(cx + s * 0.04f, soilY - s * 0.01f)))
+            drawPath(p, color = Color(0xFFFFF3B0).copy(alpha = 0.75f), style = Stroke(width = s * 0.008f))
+            drawCircle(Color.White.copy(alpha = 0.75f), radius = s * 0.011f, center = Offset(cx - s * 0.014f, soilY - s * 0.06f))
+        }
+        1 -> {
+            // 어린 국화 싹: 줄기 + 깊게 갈라진 잎 두 장
+            drawLine(Color(0xFF4E8C3A), Offset(cx, soilY), Offset(cx, soilY - s * 0.13f), strokeWidth = s * 0.022f, cap = StrokeCap.Round)
+            drawChrysLeaf(Offset(cx, soilY - s * 0.06f), Offset(cx - s * 0.15f, soilY - s * 0.15f), s * 0.070f, dim)
+            drawChrysLeaf(Offset(cx, soilY - s * 0.095f), Offset(cx + s * 0.15f, soilY - s * 0.19f), s * 0.070f, dim)
+            drawCircle(Color(0xFFFFE08A).copy(alpha = 0.85f), radius = s * 0.017f, center = Offset(cx, soilY - s * 0.145f))
+        }
+        else -> {
+            val full = stage >= Garden.MAX_STAGE
+            val stemH = s * (if (full) 0.36f else 0.28f)
+            val top = Offset(cx + sin(ambient * 1.0f) * s * 0.010f, soilY - stemH)
+            if (full) drawGlow(Offset(cx, soilY - s * 0.34f), s * 0.56f, Color(0xFFFFD24A), 0.40f + 0.16f * sin(ambient * 1.8f), dim)
+            // 곧게 뻗은 줄기
+            val stem = Path().apply {
+                moveTo(cx, soilY)
+                cubicTo(cx - s * 0.020f, soilY - stemH * 0.45f, cx - s * 0.015f, soilY - stemH * 0.75f, top.x, top.y)
+            }
+            drawPath(stem, Color(0xFF4E8C3A), style = Stroke(width = s * 0.024f, cap = StrokeCap.Round))
+            drawPath(stem, Color(0xFFB9E07A).copy(alpha = 0.45f), style = Stroke(width = s * 0.007f, cap = StrokeCap.Round))
+            // 줄기를 따라 달린 국화 잎 4장
+            drawChrysLeaf(Offset(cx - s * 0.01f, soilY - stemH * 0.26f), Offset(cx - s * 0.20f, soilY - stemH * 0.40f), s * 0.085f, dim)
+            drawChrysLeaf(Offset(cx + s * 0.01f, soilY - stemH * 0.40f), Offset(cx + s * 0.19f, soilY - stemH * 0.53f), s * 0.082f, dim)
+            drawChrysLeaf(Offset(cx - s * 0.01f, soilY - stemH * 0.56f), Offset(cx - s * 0.16f, soilY - stemH * 0.68f), s * 0.072f, dim)
+            drawChrysLeaf(Offset(cx + s * 0.01f, soilY - stemH * 0.70f), Offset(cx + s * 0.14f, soilY - stemH * 0.80f), s * 0.064f, dim)
+            if (full) {
+                val flowerC = Offset(top.x, top.y - s * 0.075f)
+                // 곁 황금 봉오리 두 개
+                for (k in 0 until 2) {
+                    val side = if (k == 0) -1f else 1f
+                    val bx = top.x + side * s * 0.19f + sin(ambient * 1.3f + k) * s * 0.010f
+                    val by = top.y + s * 0.045f
+                    val sideStem = Path().apply {
+                        moveTo(top.x, top.y + s * 0.02f)
+                        quadraticBezierTo(top.x + side * s * 0.11f, top.y - s * 0.01f, bx, by)
+                    }
+                    drawPath(sideStem, Color(0xFF4E8C3A), style = Stroke(width = s * 0.012f, cap = StrokeCap.Round))
+                    drawChrysBud(Offset(bx, by), s * 0.060f, ambient + k, dim)
+                }
+                drawChrysBloom(flowerC, s * 0.215f, ambient, bloom, dim)
+                // 황금 꽃가루·반짝임
+                for (i in 0 until 10) {
+                    val a = i * 0.70f + ambient * 0.35f
+                    val px = cx + cos(a) * s * (0.22f + 0.06f * (i % 3))
+                    val py = soilY - s * 0.36f + sin(a * 1.3f) * s * 0.17f
+                    val tw = 0.5f + 0.5f * sin(ambient * 3.1f + i * 1.4f)
+                    drawPath(starPath(Offset(px, py), s * 0.022f * (0.7f + 0.5f * tw), s * 0.006f, points = 4, rotationDeg = 0f), Color(0xFFFFF3B0).copy(alpha = 0.9f * tw))
+                }
+            } else {
+                // 봉오리 단계: 초록 꽃받침에 싸인 황금빛 둥근 봉오리
+                drawChrysBud(Offset(top.x, top.y - s * 0.03f), s * 0.115f, ambient, dim)
+            }
+        }
+    }
+}
+
+/** 국화의 깊게 갈라진 잎 한 장(두 갈래 잎으로 표현). */
+private fun DrawScope.drawChrysLeaf(base: Offset, tip: Offset, width: Float, dim: Boolean) {
+    drawLeaf(base, tip, width, Color(0xFF4E8C3A), Color(0xFF9FD45A), dim)
+    val dx = tip.x - base.x
+    val dy = tip.y - base.y
+    val mid = Offset(base.x + dx * 0.58f, base.y + dy * 0.58f)
+    drawLeaf(mid, Offset(mid.x + dx * 0.42f, mid.y + dy * 0.42f + width * 0.9f), width * 0.55f, Color(0xFF4E8C3A), Color(0xFFC9E88A), dim)
+    drawLeaf(mid, Offset(mid.x + dx * 0.34f, mid.y + dy * 0.34f - width * 0.9f), width * 0.50f, Color(0xFF4E8C3A), Color(0xFFD9F09A), dim)
+}
+
+/** 닫힌 황금 국화 봉오리: 둥근 황금빛 봉오리 + 초록 꽃받침. */
+private fun DrawScope.drawChrysBud(center: Offset, r: Float, ambient: Float, dim: Boolean) {
+    val a = if (dim) 0.72f else 1f
+    val pulse = 0.5f + 0.5f * sin(ambient * 1.8f)
+    drawGlow(center, r * 1.7f, Color(0xFFFFD24A), 0.28f + 0.12f * pulse, dim)
+    drawCircle(brush = Brush.radialGradient(listOf(Color(0xFFFFF6CC).copy(alpha = 0.96f * a), Color(0xFFFFD24A).copy(alpha = 0.94f * a), Color(0xFFD18A1A).copy(alpha = 0.94f * a)), center = Offset(center.x - r * 0.25f, center.y - r * 0.30f), radius = r * 1.5f), radius = r * 0.85f, center = center)
+    // 겹겹이 감긴 꽃잎 결
+    for (k in 0 until 3) {
+        val rr = r * (0.78f - 0.18f * k)
+        drawArc(color = Color(0xFFC47A12).copy(alpha = 0.45f * a), startAngle = 200f + k * 40f, sweepAngle = 220f, useCenter = false, topLeft = Offset(center.x - rr, center.y - rr), size = Size(rr * 2f, rr * 2f), style = Stroke(width = r * 0.09f, cap = StrokeCap.Round))
+    }
+    // 초록 꽃받침
+    for (i in 0 until 5) {
+        val ang = -90f + (i - 2) * 44f
+        val rad = Math.toRadians(ang.toDouble()).toFloat()
+        val tip = Offset(center.x + cos(rad) * r * 1.25f, center.y + sin(rad) * r * 1.25f + r * 0.25f)
+        drawLeaf(Offset(center.x, center.y + r * 0.55f), tip, r * 0.24f, Color(0xFF4E8C3A), Color(0xFF9FD45A), dim)
+    }
+    drawCircle(Color(0xFFFFF3C4).copy(alpha = 0.8f * a), radius = r * 0.09f, center = Offset(center.x - r * 0.26f, center.y - r * 0.26f))
+}
+
+/** 개화한 황금 국화: 세 겹으로 겹겹이 터진 황금 꽃잎 + 불꽃 같은 꽃술. */
+private fun DrawScope.drawChrysBloom(center: Offset, radius: Float, ambient: Float, bloom: Float, dim: Boolean) {
+    val a = if (dim) 0.72f else 1f
+    val open = 0.55f + 0.45f * bloom
+    val pulse = 0.5f + 0.5f * sin(ambient * 1.8f)
+    drawGlow(center, radius * 1.9f, Color(0xFFFFD24A), 0.40f + 0.18f * pulse, dim)
+    drawChrysPetalRing(center, radius, 18, 1.00f * open, 0.115f, Color(0xFFFFE27A), Color(0xFFE89A1E), ambient, a, 0)
+    drawChrysPetalRing(center, radius * 0.78f, 14, 0.86f * open, 0.115f, Color(0xFFFFF0A0), Color(0xFFF2AE2E), ambient, a, 1)
+    drawChrysPetalRing(center, radius * 0.56f, 10, 0.70f * open, 0.110f, Color(0xFFFFFAD0), Color(0xFFF7C24A), ambient, a, 2)
+    // 꽃 중심: 빛나는 황금 심지 + 불꽃 수술
+    drawCircle(brush = Brush.radialGradient(listOf(Color(0xFFFFFBEA).copy(alpha = 0.98f * a), Color(0xFFFFD24A).copy(alpha = 0.95f * a), Color(0xFFE08A16).copy(alpha = 0.9f * a)), center = center, radius = radius * 0.30f), radius = radius * 0.24f, center = center)
+    for (i in 0 until 8) {
+        val ang = i * 0.785f + ambient * 0.15f
+        val tx = center.x + cos(ang) * radius * 0.34f
+        val ty = center.y + sin(ang) * radius * 0.34f
+        drawLine(Color(0xFFFFF6CC).copy(alpha = 0.9f * a), center, Offset(tx, ty), strokeWidth = radius * 0.024f, cap = StrokeCap.Round)
+        drawCircle(Color(0xFFFFFBE0).copy(alpha = 0.95f * a), radius = radius * 0.040f, center = Offset(tx, ty))
+    }
+    // 꽃잎 사이로 퍼지는 황금빛 광선
+    for (i in 0 until 6) {
+        val ang = i * 1.047f + ambient * 0.3f
+        val r0 = radius * 1.05f
+        val r1 = radius * (1.30f + 0.10f * pulse)
+        drawLine(Color(0xFFFFE98A).copy(alpha = 0.35f * a), Offset(center.x + cos(ang) * r0, center.y + sin(ang) * r0), Offset(center.x + cos(ang) * r1, center.y + sin(ang) * r1), strokeWidth = radius * 0.035f, cap = StrokeCap.Round)
+    }
+}
+
+/** 국화 꽃잎 한 겹: 얇고 긴 꽃잎 [count]장을 원형으로 배치. */
+private fun DrawScope.drawChrysPetalRing(center: Offset, radius: Float, count: Int, len: Float, widthFrac: Float, colA: Color, colB: Color, ambient: Float, a: Float, ringIndex: Int) {
+    for (i in 0 until count) {
+        val ang = i * (360f / count) + ringIndex * (180f / count) + sin(ambient * 0.8f + i + ringIndex) * 2.2f
+        rotate(degrees = ang, pivot = center) {
+            val w = radius * widthFrac
+            val petal = Path().apply {
+                moveTo(center.x, center.y - radius * 0.10f)
+                cubicTo(center.x + w, center.y - len * 0.36f, center.x + w * 0.70f, center.y - len * 0.88f, center.x, center.y - len)
+                cubicTo(center.x - w * 0.70f, center.y - len * 0.88f, center.x - w, center.y - len * 0.36f, center.x, center.y - radius * 0.10f)
+                close()
+            }
+            drawPath(petal, brush = Brush.linearGradient(listOf(colA.copy(alpha = 0.97f * a), colB.copy(alpha = 0.94f * a)), start = center, end = Offset(center.x, center.y - len)))
+            drawPath(petal, color = Color(0xFFC47A12).copy(alpha = 0.55f * a), style = Stroke(width = radius * 0.018f, join = StrokeJoin.Round))
+            drawLine(Color(0xFFFFFBE0).copy(alpha = 0.55f * a), Offset(center.x, center.y - radius * 0.20f), Offset(center.x, center.y - len * 0.82f), strokeWidth = radius * 0.020f, cap = StrokeCap.Round)
+        }
     }
 }
 

@@ -73,7 +73,7 @@ fun CodexScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("식물 도감", color = GT.Text, fontSize = 24.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                Text("햇살·달빛·겨울 온실에서 만나는 식물 기록", color = GT.TextDim, fontSize = 10.5.sp)
+                Text("햇살·가을·달빛·겨울 온실에서 만나는 식물 기록", color = GT.TextDim, fontSize = 10.5.sp)
             }
             SoundToggles(
                 bgmOn = bgmOn, sfxOn = sfxOn, hapticsOn = hapticsOn,
@@ -121,7 +121,7 @@ fun CodexScreen(
         }
         Spacer(Modifier.height(8.dp))
 
-        // ---- 식물 카드 목록 (온실별 묶음: 햇살 온실 3종 · 달빛 온실 3종) ----
+        // ---- 식물 카드 목록 (온실별 묶음: 햇살 3종 · 가을 3종 · 달빛 3종 · 겨울 3종 = 12종) ----
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -134,6 +134,7 @@ fun CodexScreen(
                 val ghFound = Garden.foundCountIn(gh.id) { unlocked[it] == true }
                 val ghBloomed = Garden.bloomedCountIn(gh.id) { stages[it] ?: 0 }
                 val ghColor = when (gh.id) {
+                    Garden.GREENHOUSE_AUTUMN -> Color(0xFFFFD0A0)
                     Garden.GREENHOUSE_MOONLIT -> Color(0xFFBEE3FF)
                     Garden.GREENHOUSE_WINTER -> Color(0xFFE2F6FF)
                     else -> GT.GoldLight

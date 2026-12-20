@@ -5,9 +5,10 @@
 이 저장소는 **Phase 0 (규칙 v1 확정 + 순수 Kotlin 코어 엔진 + JUnit + 1,000판 시뮬레이터)**,
 **Phase 1 (손맛 확인용 P0 Android 앱 `app/`)**, **Phase 2 (드래그 앤 드롭 배치 · v2.2 유리 그래픽 고도화 · 앰비언트 BGM 2곡 + SFX 19종 · v2.7 특수 타일 3종(프리즘·태양꽃·봉인된 유리) · 햇살 온실 + 식물 3종 4단계 + 도감 · 스테이지 11~15)**,
 **Phase 3 (v2.7 부스터 2종(가지치기 가위·트레이 새로고침) + 전용 SFX 2종 · 날짜 시드 일일 도전 + 연속 클리어 보상 · 달빛 온실 + 식물 3종 추가(총 6종) + 도감 확장 · 스테이지 16~20)**,
-**Phase 4 (겨울 온실 + 식물 3종 추가(총 9종, 도감 완성) + 탭 인터랙션 · 스테이지 21~30 + 30,000판 시뮬레이션 · 업적 12종 + 물방울/씨앗 보상 · 실패 이어하기(+3이동, 물방울 15개, 판당 1회) · 설정 시트(BGM/SFX 켜기·끄기·볼륨) + SFX 3종)** 결과물이다.
+**Phase 4 (겨울 온실 + 식물 3종 추가(총 9종, 도감 완성) + 탭 인터랙션 · 스테이지 21~30 + 30,000판 시뮬레이션 · 업적 12종 + 물방울/씨앗 보상 · 실패 이어하기(+3이동, 물방울 15개, 판당 1회) · 설정 시트(BGM/SFX 켜기·끄기·볼륨) + SFX 3종)**,
+**Phase 5 (v2.3 4온실 순서 햇살 → 가을 → 달빛 → 겨울 — 가을 온실 배경·식물 3종 추가로 총 12종 도감 완성 · 스테이지별 복원 포인트 매핑 1~10 햇살 · 11~15 가을 · 16~20 달빛 · 21~30 겨울 · 업적 "도감의 절반" 6종·"도감 완성" 12종 기준 갱신)** 결과물이다.
 
-- 규칙 전문(1~17장 규칙 v1 + 18~22장 Phase 2 + 23~27장 Phase 3 + 28~32장 Phase 4): [`docs/glass-terra-rules-v1.md`](docs/glass-terra-rules-v1.md)
+- 규칙 전문(1~17장 규칙 v1 + 18~22장 Phase 2 + 23~27장 Phase 3 + 28~32장 Phase 4 + 33~36장 Phase 5): [`docs/glass-terra-rules-v1.md`](docs/glass-terra-rules-v1.md)
 - 스테이지 1~30 데이터: [`core/src/main/resources/stages.json`](core/src/main/resources/stages.json)
 - 앱: [`app/`](app/)
 - CI 워크플로 예시(복사용): [`docs/ci-build.yml`](docs/ci-build.yml)
@@ -39,8 +40,8 @@ core/                                       순수 Kotlin 모듈 (Android 의존
 app/                                        Android 모듈 (Kotlin + Jetpack Compose + Material3)
   src/main/java/com/glassterra/app/
     MainActivity.kt / GlassTerraApp.kt      진입점, 홈 탭(퍼즐·온실·도감)·플레이 전환, BGM 전환, 토글, 설정/업적 시트, 업적 토스트
-    ProgressStore.kt                        별·점수·물방울/씨앗·식물 9종 성장·온실 3곳 복원·부스터 재고·일일 기록·업적·볼륨 설정 (SharedPreferences)
-    meta/Garden.kt                          온실 3곳(햇살·달빛·겨울) 정의·식물 9종·성장 비용(10/20/30)·복원 단계(8pt/단계)·해금 체인·탭 코멘트
+    ProgressStore.kt                        별·점수·물방울/씨앗·식물 12종 성장·온실 4곳 복원·부스터 재고·일일 기록·업적·볼륨 설정 (SharedPreferences)
+    meta/Garden.kt                          온실 4곳(햇살·가을·달빛·겨울) 정의·식물 12종·성장 비용(10/20/30)·복원 단계(10스테이지 챕터 8pt·5스테이지 챕터 4pt/단계)·해금 체인·탭 코멘트
     meta/DailyProgress.kt                   일일 도전 연속 클리어·보상 규칙 (순수 Kotlin, DailyProgressTest)
     meta/Boosters.kt                        부스터 표시 정보·물방울 충전 비용(10)·재고 상한(9)
     meta/Achievements.kt                    Phase 4 업적 12종 정의·진행도 판정·보상 합계 (순수 Kotlin, AchievementsTest)
@@ -56,24 +57,25 @@ app/                                        Android 모듈 (Kotlin + Jetpack Com
     ui/GameScreen.kt / ResultOverlay.kt     HUD·힌트·태양꽃 버튼·부스터 바·가위 확인 바·프리즘 색 선택·일일/클리어/실패 팝업·이어하기 버튼·새 업적
     ui/StageSelectScreen.kt                 스테이지 1~30 선택 / 이어하기 / 오늘의 일일 도전 카드 / 부스터 충전 칩 / 업적·설정 버튼
     ui/HomeScreen.kt                        하단 탭(퍼즐·온실·도감)
-    ui/GreenhouseScreen.kt / PlantArt.kt    온실 3곳(햇살·달빛·겨울 전환, 잠금 안내, 탭 반짝임·한줄 코멘트) + 식물 9종 4단계 Canvas + 물 주기·해금·복원
-    ui/CodexScreen.kt                       식물 도감 (온실별 묶음 3+3+3, 발견/개화·단계·설명·획득 경로, 총 9종)
+    ui/GreenhouseScreen.kt / PlantArt.kt    온실 4곳(햇살·가을·달빛·겨울 전환, 잠금 안내, 탭 반짝임·한줄 코멘트) + 식물 12종 4단계 Canvas + 물 주기·해금·복원
+    ui/CodexScreen.kt                       식물 도감 (온실별 묶음 3+3+3+3, 발견/개화·단계·설명·획득 경로, 총 12종)
     ui/SettingsSheet.kt                     Phase 4 설정 시트 (배경음악·효과음 켜기/끄기 + 볼륨 슬라이더, 햅틱)
     ui/AchievementsSheet.kt                 Phase 4 업적 시트(12종 진행도·보상) + 업적 토스트
     ui/Buttons.kt / Theme.kt / Labels.kt    유리 버튼·아이콘(트로피·톱니 포함)·테마·목표 문구
   src/main/res/raw/*.ogg                    유리 ASMR 효과음 키트 SFX 24개 + BGM 루프 2곡 (tools/render_kit_sfx.py · generate_bgm.py)
   src/main/res/drawable-nodpi/greenhouse_bg.webp         햇살 온실 배경 (AI 생성, tools/art/greenhouse_bg_raw.png)
+  src/main/res/drawable-nodpi/autumn_greenhouse_bg.webp  가을 온실 배경 (AI 생성, tools/art/autumn_greenhouse_bg_raw.png, 인물 없음)
   src/main/res/drawable-nodpi/moon_greenhouse_bg.webp    달빛 온실 배경 (AI 생성, tools/art/moon_greenhouse_bg_raw.png)
   src/main/res/drawable-nodpi/winter_greenhouse_bg.webp  겨울 온실 배경 (AI 생성, tools/art/winter_greenhouse_bg_raw.png, 인물 없음)
   src/test/java/.../MoveTimelineTest.kt     연출 타이밍·큐 재생 일치·부스터 큐 JUnit 12개
-  src/test/java/.../meta/GardenTest.kt      온실 3곳·식물 9종 성장 비용·복원 단계·해금 체인 JUnit 8개
+  src/test/java/.../meta/GardenTest.kt      온실 4곳·식물 12종 성장 비용·복원 단계·해금 체인 JUnit 9개
   src/test/java/.../meta/DailyProgressTest.kt 일일 연속 클리어·보상·부스터 상수 JUnit 6개
   src/test/java/.../meta/AchievementsTest.kt  업적 12종 판정·보상 JUnit 5개
 tools/render_kit_sfx.py                     유리 ASMR 효과음 키트 HTML 의 Web Audio 합성 엔진을 헤드리스 Chromium OfflineAudioContext 로 렌더링 → SFX 24종 OGG (kit 에 없는 슬롯은 키트 음색으로 파생)
 tools/generate_sfx.py                       (이전) numpy 합성 + 스테레오 리버브 SFX 생성 스크립트 — 현재 raw SFX 는 render_kit_sfx.py 결과물
 tools/generate_bgm.py                       tools/bgm_src/*.mp3 → 54초 무한 루프 OGG (eq-power 크로스페이드)
-tools/bgm_src/*.mp3 · tools/art/*.png       BGM 원본(60초 인스트루멘탈) · 온실 배경 원본 이미지 3장
-docs/glass-terra-rules-v1.md               규칙 v1(1~17장) + Phase 2(18~22장) + Phase 3(23~27장) + Phase 4(28~32장)
+tools/bgm_src/*.mp3 · tools/art/*.png       BGM 원본(60초 인스트루멘탈) · 온실 배경 원본 이미지 4장
+docs/glass-terra-rules-v1.md               규칙 v1(1~17장) + Phase 2(18~22장) + Phase 3(23~27장) + Phase 4(28~32장) + Phase 5(33~36장)
 docs/ci-build.yml                          `.github/workflows/build.yml` 로 복사해 쓰는 CI 워크플로 예시
 ```
 
@@ -90,9 +92,9 @@ JDK 17과 Android SDK(플랫폼 android-36, build-tools 35.0.0)가 필요하다
 ./gradlew :core:simulate
 ./gradlew :core:simulate -Pgames="500 2026 16"
 
-# Phase 4: 코어 테스트 + 앱 타임라인/가든/일일/업적 테스트(31개) + 디버그 APK 빌드
+# Phase 5: 코어 테스트 + 앱 타임라인/가든/일일/업적 테스트(32개) + 디버그 APK 빌드
 ./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug -Duser.home=$HOME
-# → app/build/outputs/apk/debug/app-debug.apk  (0.4.0-p4)
+# → app/build/outputs/apk/debug/app-debug.apk  (0.5.0-p4)
 
 # SFX(유리 ASMR 효과음 키트 HTML) · BGM 루프 다시 만들기
 # (SFX: playwright + chromium + numpy + ffmpeg 필요)
@@ -139,14 +141,14 @@ python3 tools/generate_bgm.py
   - 하루 첫 클리어에만 보상: 물방울 20 + 3★ +5 + 연속 보너스(2일째 +5, 3일째 +10, 4일째부터 +15 상한),
     **3일 연속마다 씨앗 1개**. 같은 날 재도전은 최고 점수·별만 갱신. 빠진 날 페널티 없음.
 - **달빛 온실 + 식물 3종**
-  - 하단 탭이 **"온실"** 로 바뀌고, 화면 상단에서 온실을 오간다. 달빛 온실은 햇살 온실 복원 4단계(완전 복원)를 마치면 열린다(테스트용 "모든 스테이지 열기" 로도 열림).
+  - 하단 탭이 **"온실"** 로 바뀌고, 화면 상단에서 온실을 오간다. 달빛 온실은 햇살 온실 복원 4단계(완전 복원)를 마치면 열린다(테스트용 "모든 스테이지 열기" 로도 열림). **Phase 5에서 가을 온실이 사이에 추가되어 해금 순서·복원 포인트는 햇살 → 가을 → 달빛 → 겨울 기준으로 바뀌었다(아래 Phase 5 참고).**
   - 달빛 온실 전용 배경 `moon_greenhouse_bg.webp`(AI 생성, 인물 없음) + 식물 3종 Canvas 벡터 아트:
     **달빛 이끼**(일반, 열리면 바로) · **별빛 난초**(희귀, 씨앗 1개) · **수정 양치**(에픽, 씨앗 1개) — 모두 4단계 성장.
   - 스테이지 16~20 클리어로 달빛 온실 복원 포인트가 쌓이고(첫 클리어 2·재클리어 1, 8점마다 1단계, 최대 4단계), 단계마다 물방울 +10.
 
 ## Phase 4 앱
 
-- **겨울 온실 + 식물 9종 도감 완성 (v2.3 테마: 눈과 얼음, 크리스털 장식)**
+- **겨울 온실 + 식물 9종 도감 완성 (v2.3 테마: 눈과 얼음, 크리스털 장식)** (Phase 5에서 가을 온실이 사이에 추가되어 온실 순서·해금 체인은 아래 Phase 5 참고)
   - 온실 화면 상단 탭이 **햇살 온실 / 달빛 온실 / 겨울 온실** 3곳이 된다. **겨울 온실**은 달빛 온실 복원 4단계(완전 복원)를 마치면 열린다
     (테스트용 "모든 스테이지 열기" 로도 열림). 잠겨 있으면 해금 조건과 앞 온실의 복원 진행 바를 보여 준다.
   - 겨울 온실 배경 `winter_greenhouse_bg.webp`(AI 생성, 인물 없음) + 식물 3종 Canvas 벡터 아트:
@@ -157,7 +159,7 @@ python3 tools/generate_bgm.py
   - 온실의 식물을 탭하면 탭한 자리에서 **별·빛 입자 16개**가 1.5초 동안 퍼져 오르고, **유리 차임 `sfx_chime`**(탭마다 음높이가 조금씩 달라짐)과 함께
     장면 위쪽에 **도감 한 줄 코멘트** 말풍선이 2.6초 동안 뜬다(식물마다 3개 코멘트를 돌아가며 보여 줌).
 - **업적 12종 + 보상**
-  - 첫 폭발 · 첫 연쇄 · 3연쇄 · 첫 개화 · 도감의 절반(5종 발견) · 식물 도감 완성(9종 개화, 씨앗 +1) · 온실 첫 복원 · 온실 한 곳 완전 복원 ·
+  - 첫 폭발 · 첫 연쇄 · 3연쇄 · 첫 개화 · 도감의 절반(Phase 5 기준 6종 발견) · 식물 도감 완성(Phase 5 기준 12종 개화, 씨앗 +1) · 온실 첫 복원 · 온실 한 곳 완전 복원 ·
     일일 도전 3일 연속(씨앗 +1) · 스테이지 20 클리어 · 스테이지 30 클리어(씨앗 +1) · 별 수집가(별 30개).
     달성하면 물방울(+10~30)·씨앗 보상을 **한 번만** 지급한다.
   - 스테이지 선택 화면 헤더의 **트로피 버튼**으로 업적 시트(달성 n/12, 진행도·보상)를 열 수 있고,
@@ -172,6 +174,22 @@ python3 tools/generate_bgm.py
   프리즘·태양꽃·봉인 유리·가위·새로고침이 단계적으로 조합되고, 30번이 챕터 4 마일스톤(최초 클리어 가위+1·새로고침+1·씨앗 1).
 - **SFX 3종 추가(총 24종)**: `sfx_chime`(식물 탭 유리 차임) · `sfx_achieve`(업적 달성 아르페지오) · `sfx_revive`(이어하기 차임).
 - 외부 광고 SDK 없음 · 미소녀 캐릭터·인물 없음 · 로컬 완결형.
+
+## Phase 5 앱
+
+- **4온실 순서 (v2.3): 햇살 → 가을 → 달빛 → 겨울**
+  - `Garden.GREENHOUSES` 순서와 해금 체인이 **햇살(처음부터) → 가을(햇살 복원 4단계) → 달빛(가을 복원 4단계) → 겨울(달빛 복원 4단계)** 로 바뀌었다.
+    온실 화면 상단 칩은 4개(햇살·가을·달빛·겨울 온실 · 열림/잠김), 테스트용 **"모든 스테이지·온실 열기"** 는 4개 온실을 모두 연다.
+  - 스테이지별 복원 포인트 매핑: **1~10 햇살**, **11~15 가을**(`autumn_restore_points`), **16~20 달빛**(`moon_restore_points`), **21~30 겨울**(`winter_restore_points`).
+    단계 포인트는 챕터 길이에 맞춰 **10스테이지 챕터(햇살·겨울) 8점/단계**, **5스테이지 챕터(가을·달빛) 4점/단계** — 11~15 첫 클리어(10점)와 재클리어 6점이면 4단계에 닿는다(기존 달빛도 같은 기준으로 맞췄다).
+  - 달빛 온실 저장 키는 기존 진행도를 잃지 않도록 `moon_restore_points` 를 그대로 쓴다(`moonlit_restore_points` 로 바꾸지 않음).
+  - 챕터 클리어 안내(결과 팝업)도 10 → "햇살 복원 후 가을 온실", 15 → "가을 복원 후 달빛 온실" 로 맞췄다.
+- **가을 온실 + 식물 3종 추가 (총 12종, 도감 완성)**
+  - 가을 온실 배경 `autumn_greenhouse_bg.webp`(AI 생성 756×1344, 단풍·호박·호박등·따뜻한 햇살, **인물·미소녀 없음**) + 식물 3종 Canvas 벡터 아트:
+    **단풍 분재**(`maplebonsai`, 일반, 열리면 바로) · **호박등 꽃**(`pumpkinlantern`, 희귀, 씨앗 1개) · **황금 국화**(`goldchrys`, 에픽, 씨앗 1개) — 모두 4단계 성장(10/20/30 물방울).
+  - 도감은 **햇살 3 · 가을 3 · 달빛 3 · 겨울 3 = 총 12종**(발견/개화 n/12, 온실별 n/3).
+  - 업적 기준 갱신: **"도감의 절반" = 식물 6종 발견**, **"식물 도감 완성" = 식물 12종 개화**(씨앗 +1). `AchievementState` 에 `autumnStep` 추가로 가을 온실 복원도 업적·완전 복원 수에 포함된다.
+- 버전: `versionCode 5`, `versionName 0.5.0-p4`. BGM·SFX 구조는 현행 유지.
 
 `./gradlew :core:test` 는 `SimulatorTest` 에서 스테이지 1~30 각 1,000판(30,000판)을 자동 플레이해
 클리어율·평균 이동 수·막힘률·연쇄 발생률·Phase 2·3·4 기믹 지표를 표로 출력하고, 목표 커브 안에 들어오는지 검증한다.
@@ -195,7 +213,7 @@ python3 tools/generate_bgm.py
   25 봉인 2.00·태양꽃 1.00·새로고침 1.00 / 26 봉인 1.97 / 27 프리즘 2.03·태양꽃 1.00 / 28 봉인 2.00·연쇄 100% /
   29 가위 1.00·봉인 1.99 / 30 봉인 2.00·태양꽃 1.06·새로고침 0.24·프리즘 1.10.
 
-자세한 Phase 2·3·4 규칙·수치·밸런스 판단은 [`docs/glass-terra-rules-v1.md`](docs/glass-terra-rules-v1.md) 18~32장을 본다.
+자세한 Phase 2·3·4·5 규칙·수치·밸런스 판단은 [`docs/glass-terra-rules-v1.md`](docs/glass-terra-rules-v1.md) 18~36장을 본다.
 
 ## 규칙 v1 요약
 
@@ -211,7 +229,8 @@ python3 tools/generate_bgm.py
 - **부스터(Phase 3)**: 가위 = 스택 통째로 제거(봉인 불가·이동 소모 없음) / 새로고침 = 트레이 3장 교체(연달아 사용 불가·이동 소모 없음). 물방울 10개로 충전, 최초 클리어 보상.
 - **일일 도전(Phase 3)**: 날짜 고정 시드·템플릿 4종, 하루 첫 클리어 물방울 20(+3★ 5·연속 보너스 최대 +15), 3일 연속마다 씨앗 1개.
 - **이어하기(Phase 4)**: 이동 소진 실패 시 물방울 15개로 이동 +3회(판당 1회, 보드 막힘 실패는 불가).
-- **업적(Phase 4)**: 12종, 달성 시 물방울·씨앗 보상을 1회만 지급.
+- **업적(Phase 4)**: 12종, 달성 시 물방울·씨앗 보상을 1회만 지급(Phase 5: 도감의 절반 6종 발견 · 도감 완성 12종 개화).
+- **온실 4곳(Phase 5)**: 햇살 → 가을 → 달빛 → 겨울 순서, 앞 온실 복원 4단계로 다음 온실 해금. 복원 포인트 1~10 햇살 · 11~15 가을 · 16~20 달빛 · 21~30 겨울, 10스테이지 챕터 8점/단계 · 5스테이지 챕터 4점/단계.
 - **물방울·씨앗**: 클리어 10 + 최초 클리어 10 + 별 3개 5 · 씨앗: 마일스톤(5·10·15·20·30) 최초 클리어 각 1 + 업적 보상
 
 자세한 내용과 스테이지 1~30 최종 수치는 [`docs/glass-terra-rules-v1.md`](docs/glass-terra-rules-v1.md) 를 본다.

@@ -41,7 +41,7 @@ import com.glassterra.app.ui.SettingsSheet
 import com.glassterra.app.ui.StageSelectScreen
 
 /**
- * 앱 루트: [퍼즐 / 햇살 온실 / 도감] 탭 + 플레이 화면 전환, 프레임 시계, 사운드·햅틱 토글,
+ * 앱 루트: [퍼즐 / 온실 / 도감] 탭 + 플레이 화면 전환, 프레임 시계, 사운드·햅틱 토글,
  * 화면에 맞는 앰비언트 BGM 전환.
  */
 @OptIn(ExperimentalLayoutApi::class)

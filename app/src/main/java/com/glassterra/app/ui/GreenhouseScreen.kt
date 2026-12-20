@@ -54,8 +54,9 @@ import com.glassterra.app.meta.PlantDef
 import com.glassterra.app.meta.PlantRarity
 import kotlin.math.sin
 
-/** 온실 id → 배경 이미지 리소스(햇살 · 달빛 · 겨울 온실). */
+/** 온실 id → 배경 이미지 리소스(햇살 · 가을 · 달빛 · 겨울 온실). */
 private fun greenhouseBgRes(id: String): Int = when (id) {
+    Garden.GREENHOUSE_AUTUMN -> R.drawable.autumn_greenhouse_bg
     Garden.GREENHOUSE_MOONLIT -> R.drawable.moon_greenhouse_bg
     Garden.GREENHOUSE_WINTER -> R.drawable.winter_greenhouse_bg
     else -> R.drawable.greenhouse_bg
@@ -63,6 +64,7 @@ private fun greenhouseBgRes(id: String): Int = when (id) {
 
 /** 온실별 포인트 색(테두리·강조). */
 private fun greenhouseAccent(id: String): Color = when (id) {
+    Garden.GREENHOUSE_AUTUMN -> Color(0xFFFFB65C)
     Garden.GREENHOUSE_MOONLIT -> Color(0xFF9BC8FF)
     Garden.GREENHOUSE_WINTER -> Color(0xFFBFEAFF)
     else -> GT.Gold
@@ -70,6 +72,7 @@ private fun greenhouseAccent(id: String): Color = when (id) {
 
 /** 온실별 밝은 포인트 색(제목·강조 글자). */
 private fun greenhouseSoft(id: String): Color = when (id) {
+    Garden.GREENHOUSE_AUTUMN -> Color(0xFFFFD9A0)
     Garden.GREENHOUSE_MOONLIT -> Color(0xFFBEE3FF)
     Garden.GREENHOUSE_WINTER -> Color(0xFFE2F6FF)
     else -> GT.GoldLight
@@ -77,20 +80,22 @@ private fun greenhouseSoft(id: String): Color = when (id) {
 
 /** 온실별 패널 그라디언트 첫 색. */
 private fun greenhousePanelTop(id: String): Color = when (id) {
+    Garden.GREENHOUSE_AUTUMN -> Color(0xFF4A2A18)
     Garden.GREENHOUSE_MOONLIT -> Color(0xFF122A45)
     Garden.GREENHOUSE_WINTER -> Color(0xFF16344A)
     else -> Color(0xFF123E47)
 }
 
 /**
- * 온실 화면 — v2.3 식물 수집·성장·온실 복원 + Phase 3 달빛 온실 + Phase 4 겨울 온실·탭 인터랙션.
+ * 온실 화면 — v2.3 식물 수집·성장·온실 복원 + Phase 3 달빛 온실 + Phase 4 겨울 온실·탭 인터랙션 + Phase 5 가을 온실.
  *
- * - 상단에서 햇살 온실 / 달빛 온실 / 겨울 온실을 오간다. 달빛은 햇살 복원 4단계, 겨울은 달빛 복원 4단계에 열린다.
- * - AI 로 그린 유리 온실 배경 위에 그 온실의 식물 3종을 Canvas 로 그린다(햇살·달빛·겨울 3종씩 = 총 9종).
+ * - 상단에서 햇살 온실 / 가을 온실 / 달빛 온실 / 겨울 온실을 오간다. 가을은 햇살 복원 4단계, 달빛은 가을 복원 4단계,
+ *   겨울은 달빛 복원 4단계에 열린다(햇살 → 가을 → 달빛 → 겨울).
+ * - AI 로 그린 유리 온실 배경 위에 그 온실의 식물 3종을 Canvas 로 그린다(햇살·가을·달빛·겨울 3종씩 = 총 12종).
  * - 물방울로 식물에 물을 주면 씨앗→새싹→봉오리→개화 4단계로 자란다(즉시 성장, 대기 없음).
  * - 잠긴 식물은 스테이지 첫 클리어로 얻는 씨앗으로 깨운다.
- * - 스테이지 클리어로 쌓은 복원 포인트(8점마다 1단계)로 각 온실이 4단계까지 복원된다.
- *   스테이지 1~15는 햇살 온실, 16~20은 달빛 온실, 21~30은 겨울 온실 복원 포인트가 쌓인다.
+ * - 스테이지 클리어로 쌓은 복원 포인트(온실마다 8점 또는 4점마다 1단계)로 각 온실이 4단계까지 복원된다.
+ *   스테이지 1~10은 햇살 온실, 11~15는 가을 온실, 16~20은 달빛 온실, 21~30은 겨울 온실 복원 포인트가 쌓인다.
  * - Phase 4: 식물을 탭하면 반짝임 입자 + 유리 차임 + 도감 한줄 코멘트가 나온다.
  */
 @Composable
@@ -124,6 +129,7 @@ fun GreenhouseScreen(
     val ghUnlocked = greenhouseUnlocked[gh.id] == true
     val ghPlants = remember(gh.id) { Garden.plantsFor(gh.id) }
     val restoreStep = ghSteps[gh.id] ?: 0
+    val isAutumn = gh.id == Garden.GREENHOUSE_AUTUMN
     val isMoonlit = gh.id == Garden.GREENHOUSE_MOONLIT
     val isWinter = gh.id == Garden.GREENHOUSE_WINTER
     val ghAccent = greenhouseAccent(gh.id)
@@ -198,16 +204,16 @@ fun GreenhouseScreen(
         }
         Spacer(Modifier.height(6.dp))
 
-        // ---- 온실 선택 (햇살 온실 · 달빛 온실) ----
+        // ---- 온실 선택 (햇살 · 가을 · 달빛 · 겨울 온실 — 4개 칩) ----
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             for (def in Garden.GREENHOUSES) {
                 val sel = def.id == selectedGhId
                 val open = greenhouseUnlocked[def.id] == true
                 val shape = RoundedCornerShape(12.dp)
-                Row(
+                Column(
                     modifier = Modifier
                         .weight(1f)
                         .clip(shape)
@@ -215,6 +221,7 @@ fun GreenhouseScreen(
                             if (sel) {
                                 Brush.horizontalGradient(
                                     when (def.id) {
+                                        Garden.GREENHOUSE_AUTUMN -> listOf(Color(0xFF5E3316), Color(0xFF3A1D0C))
                                         Garden.GREENHOUSE_MOONLIT -> listOf(Color(0xFF233B63), Color(0xFF13233F))
                                         Garden.GREENHOUSE_WINTER -> listOf(Color(0xFF234B63), Color(0xFF102C40))
                                         else -> listOf(Color(0xFF1A4B4E), Color(0xFF0D3034))
@@ -239,22 +246,20 @@ fun GreenhouseScreen(
                                 sfx.play(Sfx.SELECT, volume = 0.65f)
                             }
                         }
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
+                        .padding(horizontal = 3.dp, vertical = 5.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
                         text = def.name,
                         color = if (open) GT.Text else GT.TextDim.copy(alpha = 0.75f),
-                        fontSize = 11.5.sp,
+                        fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                     )
-                    Spacer(Modifier.width(4.dp))
                     Text(
                         text = if (open) "열림" else "잠김",
                         color = if (open) greenhouseSoft(def.id) else GT.Warning.copy(alpha = 0.85f),
-                        fontSize = 9.sp,
+                        fontSize = 8.5.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                     )
@@ -300,6 +305,12 @@ fun GreenhouseScreen(
                                 0.62f to Color.Transparent,
                                 1f to Color(0xCC071226),
                             )
+                            isAutumn -> Brush.verticalGradient(
+                                0f to Color(0xAA2B1406),
+                                0.28f to Color.Transparent,
+                                0.62f to Color.Transparent,
+                                1f to Color(0xCC2A1408),
+                            )
                             else -> Brush.verticalGradient(
                                 0f to Color(0x66041418),
                                 0.28f to Color.Transparent,
@@ -326,6 +337,7 @@ fun GreenhouseScreen(
                         val col = when {
                             isWinter -> if (warm) Color(0xFFF2FBFF) else Color(0xFFA6DCFF)
                             isMoonlit -> if (warm) Color(0xFFE6F0FF) else Color(0xFF9BD8FF)
+                            isAutumn -> if (warm) Color(0xFFFFE7B8) else Color(0xFFFFB45C)
                             else -> if (warm) Color(0xFFFFF0B8) else Color(0xFFC9FFF6)
                         }
                         drawCircle(
@@ -339,6 +351,7 @@ fun GreenhouseScreen(
                     val glowCol = when {
                         isWinter -> Color(0xFFD6F2FF)
                         isMoonlit -> Color(0xFFB8D8FF)
+                        isAutumn -> Color(0xFFFFD48A)
                         else -> Color(0xFFFFE9A8)
                     }
                     drawRect(
@@ -355,6 +368,7 @@ fun GreenhouseScreen(
                         val dropCol = when {
                             isWinter -> Color(0xFFE6FAFF)
                             isMoonlit -> Color(0xFFD8E6FF)
+                            isAutumn -> Color(0xFFFFE2B0)
                             else -> Color(0xFFBFEFFF)
                         }
                         for (k in 0 until 7) {
@@ -581,7 +595,7 @@ fun GreenhouseScreen(
                     .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
                 Text(
-                    text = if (gh.id == Garden.GREENHOUSE_WINTER) "겨울 온실 열기" else "달빛 온실 열기",
+                    text = "${gh.name} 열기",
                     color = ghSoft,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Black,
@@ -591,8 +605,10 @@ fun GreenhouseScreen(
                     text = when (gh.id) {
                         Garden.GREENHOUSE_WINTER ->
                             "달빛 온실 복원을 4단계까지 마치면 겨울 온실이 열리고, 그 안에서 새로운 식물 3종을 키울 수 있어요. 스테이지 21~30 클리어로 겨울 온실을 복원하세요."
+                        Garden.GREENHOUSE_MOONLIT ->
+                            "가을 온실 복원을 4단계까지 마치면 달빛 온실이 열리고, 그 안에서 새로운 식물 3종을 키울 수 있어요. 스테이지 16~20 클리어로 달빛 온실을 복원하세요."
                         else ->
-                            "햇살 온실 복원을 4단계까지 마치면 달빛 온실이 열리고, 그 안에서 새로운 식물 3종을 키울 수 있어요. 스테이지 16~20 클리어로 달빛 온실을 복원하세요."
+                            "햇살 온실 복원을 4단계까지 마치면 가을 온실이 열리고, 그 안에서 새로운 식물 3종을 키울 수 있어요. 스테이지 11~15 클리어로 가을 온실을 복원하세요."
                     },
                     color = GT.Text.copy(alpha = 0.9f),
                     fontSize = 11.5.sp,
@@ -676,7 +692,7 @@ fun GreenhouseScreen(
                         modifier = Modifier
                             .size(86.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(if (isWinter) Color(0xFF16344A) else if (isMoonlit) Color(0xFF14233F) else Color(0xFF0A2A32)),
+                            .background(if (isWinter) Color(0xFF16344A) else if (isMoonlit) Color(0xFF14233F) else if (isAutumn) Color(0xFF3A2012) else Color(0xFF0A2A32)),
                         contentAlignment = Alignment.Center,
                     ) {
                         PlantCanvas(

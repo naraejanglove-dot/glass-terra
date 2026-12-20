@@ -629,6 +629,8 @@ v2.5·v2.8의 학습 순서(기본 → 색 → 공간 → 연쇄 → 특정 색 
 
 # Phase 4 확장 (2026-12-20) — 겨울 온실·식물 9종 도감 · 스테이지 21~30 · 업적 · 이어하기 · 설정
 
+> Phase 5 갱신: 아래 29·31장의 온실 3곳·식물 9종·업적 기준은 Phase 5(33~36장)에서 **4온실(햇살 → 가을 → 달빛 → 겨울) · 식물 12종 · 도감의 절반 6종 / 도감 완성 12종**으로 갱신되었다. Phase 4 당시 기록으로 남긴다.
+
 > 기반: v2.3 테마 온실(기본 햇살 → 달빛 → 겨울: 눈과 얼음, 크리스털 장식)·식물, v2.4 경제·업적, v2.5 스테이지, v2.9 설정(사운드), v2.2 화면·아트.
 > 구현: `core/` (순수 Kotlin, JUnit **101개**) · `app/` (겨울 온실 배경·식물 3종·도감 9종·탭 인터랙션·업적 12종·설정 시트(볼륨)·이어하기·SFX 3종 추가).
 > 1~20 스테이지의 규칙·수치·시뮬레이션 결과는 Phase 0~3과 **완전히 같다**. 외부 광고 SDK 없음, 미소녀 캐릭터·인물 없음.
@@ -729,8 +731,8 @@ v2.5·v2.8의 학습 순서(기본 → 색 → 공간 → 연쇄 → 특정 색 
 | `first_chain` | 첫 연쇄 폭발 | 최고 연쇄 2 이상 | 물방울 +15 |
 | `triple_chain` | 3연쇄 폭발 | 최고 연쇄 3 | 물방울 +20 |
 | `first_bloom` | 첫 개화 | 식물 1종 개화 | 물방울 +15 |
-| `codex_half` | 도감의 절반 | 식물 5종 발견 | 물방울 +20 |
-| `codex_complete` | 식물 도감 완성 | 식물 9종 모두 개화 | 물방울 +30 · 씨앗 +1 |
+| `codex_half` | 도감의 절반 | 식물 5종 발견 (Phase 5: **6종**) | 물방울 +20 |
+| `codex_complete` | 식물 도감 완성 | 식물 9종 모두 개화 (Phase 5: **12종**) | 물방울 +30 · 씨앗 +1 |
 | `first_restore` | 온실 첫 복원 | 어느 온실이든 복원 1단계 | 물방울 +10 |
 | `restore_one` | 온실 한 곳 완전 복원 | 온실 1곳 복원 4단계 | 물방울 +30 |
 | `daily_streak_3` | 일일 도전 3일 연속 | 일일 최고 연속 3일 | 물방울 +20 · 씨앗 +1 |
@@ -775,4 +777,87 @@ v2.5·v2.8의 학습 순서(기본 → 색 → 공간 → 연쇄 → 특정 색 
 ./gradlew :core:simulate             # 30개 스테이지 시뮬레이션 표 + Phase 2·3·4 기믹 지표
 ```
 - APK: `downloads/glass-terra-p4-debug.apk` (`versionCode 4`, `versionName 0.4.0-p4`).
+- 컨테이너 메모가 작아 `user.home` 이 비면 debug keystore 를 못 찾으므로 `./gradlew :app:assembleDebug -Duser.home=$HOME` 로 실행한다.
+
+# Phase 5 확장 (2026-12-20) — 가을 온실 · 4온실 순서(햇살 → 가을 → 달빛 → 겨울) · 식물 12종 도감
+
+> 기반: v2.0/v2.3 온실 테마 4종(햇살 → 가을 → 달빛 → 겨울)·식물 12종 목표, v2.4 복원 진행도(별도 화폐 없이 스테이지 클리어 누적).
+> 구현: `app/` (`meta/Garden.kt` · `ProgressStore.kt` · `meta/Achievements.kt` · `ui/GreenhouseScreen.kt` · `ui/CodexScreen.kt` · `ui/PlantArt.kt` · `ui/ResultOverlay.kt`) · 배경 `autumn_greenhouse_bg.webp`.
+> 1~30 스테이지의 규칙·수치·시뮬레이션 결과는 Phase 0~4와 **완전히 같다**(`core/` 변경 없음). BGM·SFX 구조도 현행 유지. 외부 광고 SDK 없음, 미소녀 캐릭터·인물 없음.
+
+## 33. 4온실 순서와 스테이지별 복원 포인트 매핑
+
+### 33.1 온실 4곳 해금 체인 (v2.0/v2.3 순서)
+
+| 순서 | 온실 | id | 해금 | 복원 포인트 출처 | 1단계 포인트 | 식물 3종 |
+|---:|---|---|---|---|---:|---|
+| 1 | 햇살 온실 | `sunlit` | 처음부터 | 스테이지 **1~10** 클리어 | 8점 | 햇살 고사리 · 이슬방울 종 · 유리 백합 |
+| 2 | 가을 온실 | `autumn` | **햇살 온실 복원 4단계(완전 복원)** 또는 테스트용 전체 열기 | 스테이지 **11~15** 클리어 | 4점 | 단풍 분재 · 호박등 꽃 · 황금 국화 |
+| 3 | 달빛 온실 | `moonlit` | **가을 온실 복원 4단계(완전 복원)** 또는 테스트용 전체 열기 | 스테이지 **16~20** 클리어 | 4점 | 달빛 이끼 · 별빛 난초 · 수정 양치 |
+| 4 | 겨울 온실 | `winter` | **달빛 온실 복원 4단계(완전 복원)** 또는 테스트용 전체 열기 | 스테이지 **21~30** 클리어 | 8점 | 서리 소나무 · 고드름 초롱 · 얼음 수련 |
+
+- `Garden.GREENHOUSES` 순서가 곧 화면의 온실 칩 순서(햇살·가을·달빛·겨울)이며, `Garden.isGreenhouseUnlocked(id, restoreStepOf, unlockAll)` 는 각 온실의 `prereqId` 체인(가을←햇살, 달빛←가을, 겨울←달빛)을 확인한다.
+- 테스트용 `unlockAll`("모든 스테이지·온실 열기")은 **4개 온실을 모두** 연다(`unlockedByDefault` 가 아닌 온실도 `unlockAll=true` 면 열림).
+- `Garden.greenhouseForStage(stage)`: `1~10` → `sunlit`, `11~15` → `autumn`, `16~20` → `moonlit`, `21~30` → `winter`.
+- `ProgressStore` 저장 키: 햇살 `restore_points` · 가을 **`autumn_restore_points`** (신규) · 달빛 **`moon_restore_points`** (기존 키 유지 — Phase 3·4 진행도를 잃지 않도록 이름을 바꾸지 않았다) · 겨울 `winter_restore_points`. 복원 단계마다 보너스 물방울 +10(기존과 동일).
+
+### 33.2 복원 1단계 포인트 — 챕터 길이에 맞춘 8점/4점
+
+- 클리어 1회 포인트는 기존과 같다: 첫 클리어 **2점**, 재클리어 **1점**.
+- 10스테이지 챕터(햇살 1~10 · 겨울 21~30)는 **8점/단계**(`RESTORE_POINTS_PER_STEP = 8`), 5스테이지 챕터(가을 11~15 · 달빛 16~20)는 **4점/단계**(`RESTORE_POINTS_PER_STEP_SHORT = 4`, `GreenhouseDef.restorePointsPerStep`).
+- 근거: v2.4의 8점/단계는 "약 20스테이지로 4단계" 기준인데, 5스테이지짜리 11~15에 그대로 쓰면 첫 클리어 합계 10점(1단계)에서 멈춰 완전 복원까지 재클리어 22회가 필요하다. 4점/단계로 두면 **11~15 첫 클리어 10점(2단계) + 재클리어 6점 = 16점 = 4단계**로 별점 재도전을 하다 보면 자연스럽게 닿는다. 10스테이지 챕터도 첫 클리어 20점(2단계) + 재클리어 12점 = 32점 = 4단계로 같은 비율(스테이지당 약 2.2회 클리어)이다.
+- 기존 달빛 온실(16~20)도 같은 이유로 4점/단계로 맞췄다. 기존에 저장된 달빛 복원 포인트(16~20 첫 클리어 최대 10점)는 그대로 읽으며, 4점/단계 기준에서는 2단계로 계산된다(진행도 손실 없음).
+- `Garden.restoreStep(greenhouseId, points)` · `pointsToNextRestore(greenhouseId, points)` 가 온실별 기준을 쓰고, 기존 `restoreStep(points)` · `pointsToNextRestore(points)` 는 햇살 온실 기준으로 남아 있다.
+- 결과 팝업의 복원 달성 문구와 챕터 완주 안내도 매핑에 맞춰 바꿨다: 10 → "햇살 온실 복원을 마치면 가을 온실", 15 → "가을 온실 복원을 모두 마치면 달빛 온실", 20 → "달빛 온실 복원을 모두 마치면 겨울 온실".
+
+## 34. 가을 온실 · 식물 12종 도감 (v2.3)
+
+### 34.1 가을 온실 배경
+- AI 생성 이미지 `app/src/main/res/drawable-nodpi/autumn_greenhouse_bg.webp` (756×1344, 원본 `tools/art/autumn_greenhouse_bg_raw.png`, **인물·미소녀 없음**).
+- 구도: 단풍잎이 유리 돔 너머로 물든 빈 가을 온실, 호박등·호박과 단풍 소품이 놓인 나무 선반, 따뜻한 호박빛 햇살과 바닥의 낙엽. 온실 복원 단계 이름: 잠든 가을 온실 → 낙엽 쓸어낸 돌바닥 → 단풍빛 스민 유리창 → 호박등과 등불 → 단풍 아래 피어난 가을 온실.
+
+### 34.2 식물 12종 (모두 씨앗→새싹→봉오리→개화 4단계, 성장 비용 10/20/30 물방울)
+| 온실 | id | 이름 | 희귀도 | 해금 |
+|---|---|---|---|---|
+| 가을 | `maplebonsai` | 단풍 분재 | 일반 | 가을 온실이 열리면 처음부터 |
+| 가을 | `pumpkinlantern` | 호박등 꽃 | 희귀 | 씨앗 1개 (가을 온실을 연 뒤) |
+| 가을 | `goldchrys` | 황금 국화 | 에픽 | 씨앗 1개 (가을 온실을 연 뒤) |
+
+- 가을 식물 3종 아트는 `ui/PlantArt.kt` Canvas 벡터(다섯 갈래 단풍잎과 굽은 분재 줄기의 단풍 분재 · 등불처럼 벌어진 주황 꽃잎과 황금 심지의 호박등 꽃 · 세 겹으로 겹겹이 핀 황금 꽃잎의 황금 국화). 미소녀 캐릭터·인물 없음.
+- 씨앗 획득: 마일스톤 스테이지(5·10·15·20·30) 최초 클리어 각 1개 + 일일 도전 3일 연속 보너스 + 업적 보상(가을 식물 2종은 씨앗 1개씩).
+- **도감**: 온실별 묶음이 햇살 3종 · 가을 3종 · 달빛 3종 · 겨울 3종(**총 12종**)으로 늘어나고, 전체 발견/개화 n/12·온실별 n/3 을 보여 준다. 12종을 모두 개화하면 "도감 완성!".
+
+### 34.3 가을 온실 UI
+- 온실 화면 상단 온실 칩은 4개(햇살·가을·달빛·겨울 온실)이며, 4개가 한 줄에 들어가도록 이름과 열림/잠김 상태를 두 줄로 쌓은 칩으로 바꿨다.
+- 잠긴 가을 온실은 햇살 온실 복원 진행 바와 "햇살 온실 복원을 4단계까지 마치면 가을 온실이 열린다" 안내를 보여 준다(달빛은 가을, 겨울은 달빛이 앞 온실).
+- 가을 온실 테마 색: 포인트 `0xFFFFB65C` · 밝은 강조 `0xFFFFD9A0` · 패널 `0xFF4A2A18`, 반딧불·빛무리·분수 물줄기는 호박빛 계열.
+- 도감 화면 부제·온실 묶음 제목도 가을 온실 색으로 표시한다.
+
+## 35. 업적 기준 갱신 (12종 유지)
+- `codex_half` "도감의 절반": 식물 **6종** 발견(기존 5종) — 12종의 절반.
+- `codex_complete` "식물 도감 완성": 식물 **12종** 모두 개화(기존 9종), 보상 물방울 +30 · 씨앗 +1.
+- `AchievementState` 에 `autumnStep` 추가: `bestRestoreStep` 과 `fullyRestoredGreenhouses` 가 온실 4곳(햇살·가을·달빛·겨울)을 모두 센다. `ProgressStore.achievementState()` 가 `restoreStepOf(Garden.GREENHOUSE_AUTUMN)` 를 채운다.
+- 나머지 업적 10종의 조건·보상은 Phase 4와 같다.
+
+## 36. Phase 5 구현 모듈·검증
+| 파일 | 변경·추가 |
+|---|---|
+| `app/.../meta/Garden.kt` | `GREENHOUSE_AUTUMN` · 가을 온실 정의 · `restorePointsPerStep`(8/4) · 식물 3종(총 12종) · `restoreStep(greenhouseId, points)` · `greenhouseForStage` 11~15 가을 매핑 |
+| `app/.../ProgressStore.kt` | `autumn_restore_points` 키 · `autumnRestorePoints/Step` · 온실별 `restoreStepOf` · `achievementState.autumnStep` |
+| `app/.../meta/Achievements.kt` | `AchievementState.autumnStep` · 완전 복원 4곳 · 도감 절반 6종 / 도감 완성 12종 |
+| `app/.../ui/GreenhouseScreen.kt` | 가을 배경·테마 색·호박빛 입자/빛무리/분수 · 4개 온실 칩(2줄) · 잠금 안내(가을←햇살, 달빛←가을) |
+| `app/.../ui/PlantArt.kt` | 가을 식물 3종(단풍 분재·호박등 꽃·황금 국화) × 4단계 Canvas 벡터 아트 + 단풍잎/국화 꽃잎 도우미 |
+| `app/.../ui/CodexScreen.kt` · `ui/ResultOverlay.kt` · `ui/StageSelectScreen.kt` | 4온실 도감 색·부제 · 복원 문구/챕터 안내 · "모든 스테이지·온실 열기" 문구 |
+| `app/src/main/res/drawable-nodpi/autumn_greenhouse_bg.webp` · `tools/art/autumn_greenhouse_bg_raw.png` | 가을 온실 AI 배경(756×1344, 인물 없음) |
+| `app/build.gradle.kts` | `versionCode 5`, `versionName "0.5.0-p4"` |
+| `app/src/test/java/.../meta/GardenTest.kt` · `AchievementsTest.kt` | 4온실·12종·체인·매핑·4점/8점·충분성 · 업적 6/12 기준 테스트 |
+
+검증 명령:
+```bash
+./gradlew :core:test                 # 101개 (스테이지 1~30 × 1,000판 = 30,000판 시뮬레이션 + 일일 도전 2,800판 포함)
+./gradlew :app:testDebugUnitTest     # 32개 (타임라인 12 · 가든 9 · 일일/부스터 6 · 업적 5)
+./gradlew :app:assembleDebug -Duser.home=$HOME   # → app/build/outputs/apk/debug/app-debug.apk (서명된 디버그 APK, 0.5.0-p4)
+./gradlew :core:simulate             # 30개 스테이지 시뮬레이션 표 + Phase 2·3·4 기믹 지표 (변경 없음)
+```
+- APK: `downloads/glass-terra-p4-autumn-debug.apk` (`versionCode 5`, `versionName 0.5.0-p4`).
 - 컨테이너 메모가 작아 `user.home` 이 비면 debug keystore 를 못 찾으므로 `./gradlew :app:assembleDebug -Duser.home=$HOME` 로 실행한다.

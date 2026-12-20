@@ -40,7 +40,7 @@ class AchievementsTest {
             bestChain = 3,
             maxClearedStage = 20,
             totalStars = 30,
-            foundPlants = 5,
+            foundPlants = 6,
             bloomedPlants = 1,
             sunlitStep = 1,
             dailyBestStreak = 3,
@@ -58,22 +58,23 @@ class AchievementsTest {
         val afterFirst = Achievements.newlyMet(s, setOf("first_explosion"))
         assertFalse(afterFirst.any { it.id == "first_explosion" })
 
-        // 스테이지 30 클리어·9종 개화·온실 완전 복원
+        // 스테이지 30 클리어·12종 개화·온실 네 곳 완전 복원
         val late = AchievementState(
             totalExplosionsEver = 50,
             bestChain = 3,
             maxClearedStage = 30,
             totalStars = 75,
-            foundPlants = 9,
-            bloomedPlants = 9,
+            foundPlants = 12,
+            bloomedPlants = 12,
             sunlitStep = 4,
+            autumnStep = 4,
             moonlitStep = 4,
             winterStep = 4,
             dailyBestStreak = 4,
         )
         val all = Achievements.newlyMet(late, emptySet()).map { it.id }.toSet()
         assertEquals(Achievements.LIST.map { it.id }.toSet(), all)
-        assertEquals(3, late.fullyRestoredGreenhouses)
+        assertEquals(4, late.fullyRestoredGreenhouses)
         assertEquals(4, late.bestRestoreStep)
     }
 
@@ -94,12 +95,21 @@ class AchievementsTest {
     }
 
     @Test
-    fun `도감 완성과 겨울 온실 업적 보상 - 씨앗 1개 포함`() {
+    fun `도감의 절반은 6종 발견, 도감 완성은 12종 개화 - 겨울 온실 업적 보상은 씨앗 1개 포함`() {
+        val half = Achievements.byId("codex_half")
+        assertEquals(6, half.target)
+        assertTrue(half.isMet(AchievementState(foundPlants = 6)))
+        assertFalse(half.isMet(AchievementState(foundPlants = 5)))
         val codex = Achievements.byId("codex_complete")
+        assertEquals(12, codex.target)
         assertEquals(1, codex.rewardSeeds)
-        val s = AchievementState(bloomedPlants = 9)
+        val s = AchievementState(bloomedPlants = 12)
         assertTrue(codex.isMet(s))
-        assertEquals("9/9", codex.progressText(s))
+        assertEquals("12/12", codex.progressText(s))
+        assertFalse(codex.isMet(AchievementState(bloomedPlants = 11)))
+        // 가을 온실 복원도 업적(첫 복원·한 곳 완전 복원)에 포함된다.
+        assertEquals(1, AchievementState(autumnStep = 1).bestRestoreStep)
+        assertEquals(1, AchievementState(autumnStep = 4).fullyRestoredGreenhouses)
         val winter = Achievements.byId("stage_30")
         assertTrue(winter.isMet(AchievementState(maxClearedStage = 30)))
         assertTrue(winter.rewardText().contains("씨앗 +1"))
