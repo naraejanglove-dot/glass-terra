@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -183,9 +185,12 @@ fun GreenhouseScreen(
     val selectedStage = stages[selectedId] ?: 0
     val selectedUnlocked = unlocked[selectedId] == true
 
+    // v0.8.1-ui: 장면 박스를 300dp 로 시원하게 키우면서 화면 내용이 그대로면 길어지지 않도록
+    // 온실 화면 전체를 세로 스크롤로 둔다(장면 아래의 식물 상세·물 주기 버튼까지 스크롤로 이어진다).
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 14.dp),
     ) {
         Spacer(Modifier.height(6.dp))
@@ -218,14 +223,17 @@ fun GreenhouseScreen(
             StatPill("씨앗 $seeds", GT.Seed)
             StatPill("복원 $restoreStep/${Garden.RESTORE_MAX_STEPS}", GT.Gold)
             Spacer(Modifier.weight(1f))
-            Text(
-                text = if (ghUnlocked) Garden.restoreStepName(gh.id, restoreStep) else "잠긴 온실",
-                color = ghSoft,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            // v0.8.1-ui: 복원 단계 이름("바닥과 통로 정리" 등)은 너무 길어 이 줄에서 잘렸기 때문에
+            // 장면 안의 복원 패널로 옮겼다. 여기에는 짧은 잠금 상태만 표시한다.
+            if (!ghUnlocked) {
+                Text(
+                    text = "잠긴 온실",
+                    color = ghSoft,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+            }
         }
         Spacer(Modifier.height(6.dp))
 
@@ -294,10 +302,12 @@ fun GreenhouseScreen(
         Spacer(Modifier.height(8.dp))
 
         // ---- 온실 장면: 배경 이미지 + 식물 3그루 + 복원 진행 바 ----
+        // v0.8.1-ui: 170dp 남짓하던 장면 박스를 300dp 로 키워 유리돔·배경 정원이 보이게 했다.
+        // (화면 전체가 세로 스크롤이라 weight 대신 고정 높이를 쓴다.)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
+                .height(300.dp)
                 .clip(RoundedCornerShape(22.dp))
                 .background(Color(0xFF08232B))
                 .border(
@@ -311,6 +321,8 @@ fun GreenhouseScreen(
                 painter = painterResource(greenhouseBgRes(gh.id)),
                 contentDescription = gh.name,
                 contentScale = ContentScale.Crop,
+                // 세로로 긴 원본의 위쪽(유리돔 아치)과 가운데 정원이 함께 보이도록 위로 살짝 치우쳐 자른다.
+                alignment = BiasAlignment(horizontalBias = 0.5f, verticalBias = 0.42f),
                 modifier = Modifier.fillMaxSize(),
                 alpha = if (ghUnlocked) 1f else 0.42f,
             )
@@ -474,11 +486,13 @@ fun GreenhouseScreen(
                 }
             }
 
-            // 복원 진행도 패널 (유리 패널)
+            // 복원 진행도 패널 (유리 패널) — 장면 위모서리로 작게 빼서 가운데 유리돔을 가리지 않는다.
+            // 복원 단계 이름도 여기서 한 줄로 보여 준다.
             Column(
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(12.dp)
+                    .padding(10.dp)
+                    .widthIn(max = 188.dp)
                     .glassPanel(
                         corner = 14.dp,
                         top = Color(0xB31B4F5A),
@@ -489,20 +503,31 @@ fun GreenhouseScreen(
                         elevation = 4.dp,
                         sheen = 0.8f,
                     )
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                    .padding(horizontal = 9.dp, vertical = 6.dp),
             ) {
                 Text(
                     text = "${gh.name} 복원 $restoreStep / ${Garden.RESTORE_MAX_STEPS}",
                     color = ghSoft,
-                    fontSize = 11.sp,
+                    fontSize = 10.5.sp,
                     fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                if (ghUnlocked) {
+                    Text(
+                        text = Garden.restoreStepName(gh.id, restoreStep),
+                        color = GT.Text.copy(alpha = 0.86f),
+                        fontSize = 9.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Spacer(Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (k in 0 until Garden.RESTORE_MAX_STEPS) {
                         Box(
                             Modifier
-                                .width(30.dp)
+                                .width(24.dp)
                                 .height(5.dp)
                                 .clip(RoundedCornerShape(50))
                                 .background(
@@ -522,6 +547,8 @@ fun GreenhouseScreen(
                         text = "온실이 ${Garden.restoreStepName(gh.id, restoreFlash)} 단계로 복원됐어요!",
                         color = GT.Accent,
                         fontSize = 9.5.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -643,7 +670,7 @@ fun GreenhouseScreen(
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(12.dp)
+                        .padding(10.dp)
                         .clip(RoundedCornerShape(50))
                         .background(
                             Brush.horizontalGradient(
@@ -859,10 +886,10 @@ fun GreenhouseScreen(
             Spacer(Modifier.height(8.dp))
 
             // ---- 선택한 식물 상세 패널 ----
+            // v0.8.1-ui: 화면 전체가 세로 스크롤이므로 weight·내부 스크롤을 빼고 내용만큼 자연스럽게 늘어나게 둔다.
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(0.9f)
                     .glassPanel(
                         corner = 18.dp,
                         top = greenhousePanelTop(gh.id).copy(alpha = 0.94f),
@@ -874,7 +901,6 @@ fun GreenhouseScreen(
                         oakWidth = 3.dp,
                         elevation = 8.dp,
                     )
-                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -941,6 +967,7 @@ fun GreenhouseScreen(
                             sub = if (canUnlock) "마일스톤 스테이지(5·10·15·20·30)와 일일 도전 연속 보상으로 씨앗을 얻어요"
                             else "씨앗이 부족해요 · 현재 씨앗 ${seeds}개",
                             height = 56.dp,
+                            subMaxLines = 2,
                             onClick = {
                                 if (store.unlockPlant(selected.id)) {
                                     sfx.play(Sfx.GROW, volume = 0.9f)
@@ -983,6 +1010,7 @@ fun GreenhouseScreen(
                             sub = if (canGrow) "${Garden.stageName(selectedStage)} → $nextName 로 자라요"
                             else "물방울이 부족해요 (${droplets} / ${cost}) · 퍼즐을 풀어 모아 보세요",
                             height = 56.dp,
+                            subMaxLines = 2,
                             onClick = {
                                 val next = store.growPlant(selected.id)
                                 if (next >= 0) {
@@ -1009,7 +1037,7 @@ fun GreenhouseScreen(
                 Spacer(Modifier.height(4.dp))
             }
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(8.dp))
     }
 }
 

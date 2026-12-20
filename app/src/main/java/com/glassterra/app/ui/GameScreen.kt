@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -306,12 +307,19 @@ fun GameScreen(
             }
             val hintAccent = session.prismPick != null || session.selectingSunflower || session.selectingScissors ||
                 session.scissorTarget != null || selTile != null || drag.active
+            // v0.8.1-ui: 한 줄에서 끝이 잘리던 힌트를 2줄까지 읽히게 하고,
+            // 힌트 길이가 바뀔 때 보드가 위아래로 출렁이지 않게 항상 2줄 높이를 잡아 둔다.
             Text(
                 text = hintText,
                 color = if (hintAccent) GT.Accent else GT.TextDim,
-                fontSize = 11.sp,
-                maxLines = 1,
+                fontSize = 10.5.sp,
+                lineHeight = 13.5.sp,
+                minLines = 2,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 30.dp),
             )
 
             // ---- 보드 ----

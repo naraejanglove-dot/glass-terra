@@ -8,7 +8,7 @@
 **Phase 4 (겨울 온실 + 식물 3종 추가(총 9종, 도감 완성) + 탭 인터랙션 · 스테이지 21~30 + 30,000판 시뮬레이션 · 업적 12종 + 물방울/씨앗 보상 · 실패 이어하기(+3이동, 물방울 15개, 판당 1회) · 설정 시트(BGM/SFX 켜기·끄기·볼륨) + SFX 3종)**,
 **Phase 5 (v2.3 4온실 순서 햇살 → 가을 → 달빛 → 겨울 — 가을 온실 배경·식물 3종 추가로 총 12종 도감 완성 · 스테이지별 복원 포인트 매핑 1~10 햇살 · 11~15 가을 · 16~20 달빛 · 21~30 겨울 · 업적 "도감의 절반" 6종·"도감 완성" 12종 기준 갱신)**,
 **Phase 6 (v2.2 비주얼 퀄리티 업그레이드 — 식물 12종 보태니컬 일러스트 에셋 `plant_{id}.webp` + 성장 4단계 연동 · 퍼즐 보드·트레이·HUD·팝업·온실의 반투명 유리+따뜻한 오크 나무 UI · 보석 타일 입체 베벨/스페큘러/프리즘 빛 번짐 · 온실 God rays·오크 선반 · 스테이지 11~15 가을 온실 제목 정리)**,
-**Phase 7 (v2.10 통합 — 별 2·3개 점수 기준 현실화(시뮬레이터 클리어 분포 P25~35/P65~75) · BGM 4곡(퍼즐 전용 + 메뉴·햇살/가을/달빛·겨울 온실, `-21 dBFS` 정규화 OGG 루프) · 온실 꾸미기(장식 스냅 슬롯 4곳 × 기본/유리/오크 3스타일, 복원 1~4단계 해금, 밝은 유리 꾸미기 시트·로컬 저장))**, **v0.8.0-guide (실기기 테스트 반영 — BGM 트랙 전환 버그 수정(`BgmTrackState`) · 밝은 유리 게임 설명 시트 `HowToPlaySheet` + 상단 `?` 버튼 + 첫 스테이지 1 진입 1회 자동 팝업(`tutorial_seen`))** 결과물이다.
+**Phase 7 (v2.10 통합 — 별 2·3개 점수 기준 현실화(시뮬레이터 클리어 분포 P25~35/P65~75) · BGM 4곡(퍼즐 전용 + 메뉴·햇살/가을/달빛·겨울 온실, `-21 dBFS` 정규화 OGG 루프) · 온실 꾸미기(장식 스냅 슬롯 4곳 × 기본/유리/오크 3스타일, 복원 1~4단계 해금, 밝은 유리 꾸미기 시트·로컬 저장))**, **v0.8.0-guide (실기기 테스트 반영 — BGM 트랙 전환 버그 수정(`BgmTrackState`) · 밝은 유리 게임 설명 시트 `HowToPlaySheet` + 상단 `?` 버튼 + 첫 스테이지 1 진입 1회 자동 팝업(`tutorial_seen`))**, **v0.8.1-ui (Galaxy S21 실기기 녹화 영상에서 확인된 UI 겹침·잘림 4가지 수정 — `GlassButton` 최소 높이(`heightIn`)+부제 말줄임 · 스테이지 선택 상단 부제/부스터 충전 칩(물방울 아이콘+`+10`)/하단 버전 문구 세로 배치 · 온실 장면 박스 300dp 확장+전체 세로 스크롤+복원 단계 이름 패널 이동 · 플레이 힌트 2줄(`minLines = 2`))** 결과물이다.
 
 - 규칙 전문(1~17장 규칙 v1 + 18~22장 Phase 2 + 23~27장 Phase 3 + 28~32장 Phase 4 + 33~36장 Phase 5 + 37장 Phase 6 + 38장 Phase 7): [`docs/glass-terra-rules-v1.md`](docs/glass-terra-rules-v1.md)
 - 스테이지 1~30 데이터: [`core/src/main/resources/stages.json`](core/src/main/resources/stages.json)
@@ -87,7 +87,7 @@ tools/generate_sfx.py                       (이전) numpy 합성 + 스테레오
 tools/generate_bgm.py                       tools/bgm_src/* 4곡(petals_under_glass·terracotta_afternoon·glasshouse_moon·puzzle_bgm_01) → -21 dBFS 무한 루프 OGG 4곡 (eq-power 크로스페이드)
 tools/plant_cutout.py                       tools/art/plant_{id}_raw.png(흰 배경) → 외곽선 정리·알파 투명화 → 600×800 WebP (Pillow+OpenCV)
 tools/bgm_src/* · tools/art/*.png           BGM 원본 4곡(사용자 제공) · 온실 배경 원본 이미지 4장
-docs/glass-terra-rules-v1.md               규칙 v1(1~17장) + Phase 2(18~22장) + Phase 3(23~27장) + Phase 4(28~32장) + Phase 5(33~36장) + Phase 6(37장) + Phase 7(38장) + v0.8.0-guide(39장)
+docs/glass-terra-rules-v1.md               규칙 v1(1~17장) + Phase 2(18~22장) + Phase 3(23~27장) + Phase 4(28~32장) + Phase 5(33~36장) + Phase 6(37장) + Phase 7(38장) + v0.8.0-guide(39장) + v0.8.1-ui(40장)
 docs/ci-build.yml                          `.github/workflows/build.yml` 로 복사해 쓰는 CI 워크플로 예시
 ```
 
@@ -104,9 +104,9 @@ JDK 17과 Android SDK(플랫폼 android-36, build-tools 35.0.0)가 필요하다
 ./gradlew :core:simulate
 ./gradlew :core:simulate -Pgames="500 2026 16"
 
-# v0.8.0-guide: 코어 테스트 + 앱 타임라인/가든/일일/업적/BGM전환/튜토리얼 테스트(47개) + 디버그 APK 빌드
+# v0.8.1-ui: 코어 테스트 + 앱 타임라인/가든/일일/업적/BGM전환/튜토리얼 테스트(47개) + 디버그 APK 빌드
 ./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug -Duser.home=$HOME
-# → app/build/outputs/apk/debug/app-debug.apk  (0.8.0-guide)
+# → app/build/outputs/apk/debug/app-debug.apk  (0.8.1-ui)
 
 # 식물 일러스트 다시 만들기 (tools/art/plant_{id}_raw.png → plant_{id}.webp)
 python3 tools/plant_cutout.py

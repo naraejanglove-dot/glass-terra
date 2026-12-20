@@ -6,9 +6,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +32,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -265,7 +268,13 @@ fun GlassIconButton(
     }
 }
 
-/** 유리 테마 기본 버튼. primary 는 청록 그라디언트, 아니면 어두운 유리. */
+/**
+ * 유리 테마 기본 버튼. primary 는 청록 그라디언트, 아니면 어두운 유리.
+ *
+ * v0.8.1-ui: 높이를 고정(`height`)하지 않고 최소 높이(`heightIn(min = height)`)로 두어
+ * 큰 글씨 설정에서도 제목 + 부제 2줄이 버튼 테두리 밖으로 넘치지 않게 했다.
+ * 부제는 [subMaxLines] 줄까지만 보여 주고 넘치면 말줄임표로 자른다.
+ */
 @Composable
 fun GlassButton(
     text: String,
@@ -273,6 +282,7 @@ fun GlassButton(
     primary: Boolean = true,
     sub: String? = null,
     height: Dp = if (sub != null) 58.dp else 48.dp,
+    subMaxLines: Int = 1,
     onClick: () -> Unit,
 ) {
     val fg = if (primary) Color(0xFF032125) else GT.Text
@@ -302,9 +312,10 @@ fun GlassButton(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(height)
+            .heightIn(min = height)
             .then(glassMod)
-            .clickable { onClick() },
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center,
     ) {
         if (sub == null) {
@@ -314,11 +325,28 @@ fun GlassButton(
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         } else {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(text, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text(sub, color = fg.copy(alpha = 0.78f), fontSize = 11.sp)
+                Text(
+                    text = text,
+                    color = fg,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = sub,
+                    color = fg.copy(alpha = 0.78f),
+                    fontSize = 10.5.sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = subMaxLines,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

@@ -1154,3 +1154,60 @@ v2.10 기획서(4쪽, `Glass_Terra_v2.10_Visual_Design_Spec`)와 사용자 피�
 ```
 - APK: `downloads/glass-terra-v8-debug.apk` (`versionCode 8`, `versionName 0.8.0-guide`).
 - 실제 기기(에뮬레이터 포함) 실행·청음·시각 확인은 이 작업 환경에 기기가 없어 **미확인**이다.
+
+## 40. v0.8.1-ui — 실기기 녹화 영상에서 확인된 UI 겹침·잘림 수정
+
+Galaxy S21 실기기 녹화 영상(`v0.8.0-guide`)에서 확인된 UI 겹침·잘림 4가지를 고쳤다.
+기준 기기 폭 384dp·큰 글씨 설정에서의 실제 글자 폭으로 넘침 여부를 계산해 여유 폭을 확보했다.
+
+### 40.1 스테이지 선택 (`ui/StageSelectScreen.kt` · `ui/Buttons.kt`)
+
+- **`이어하기` 버튼 부제 겹침**: `GlassButton` 이 높이를 `.height(height)` 로 고정해 제목+부제 2줄이 테두리 밖으로
+  넘치던 문제. `.heightIn(min = height)` + 안쪽 `padding(horizontal = 16.dp, vertical = 7.dp)` 로 바꿔 내용만큼
+  자연스럽게 늘어나게 하고, 부제는 `fontSize = 10.5.sp` · `maxLines = subMaxLines`(기본 1) · `TextOverflow.Ellipsis`
+  로 말줄임 처리. 이 공용 버튼을 쓰는 결과 팝업의 `다음 스테이지` 부제 잘림도 함께 해결됐다.
+- **상단 부제 한 줄**: `"빛과 생명을 모으는 유리 온실 퍼즐"` 이 `"퍼즐"` 만 다음 줄로 떨어지던 문제 →
+  `"빛과 생명을 모으는 온실 퍼즐"` · `10.5.sp` · `maxLines = 1` · 말줄임.
+- **부스터 충전 칩**: `"+10 물방울"` 전체 문구가 칩 폭(약 175dp)에 밀려 잘리던 문제 →
+  충전 알약을 `DropletGlyph`(직접 그린 물방울 아이콘) + `"+10"` 짧은 표기로 바꾸고 `maxLines = 1`,
+  접근성 `contentDescription` 에 `"물방울 10개로 {가위|새로고침} 충전"` 을 넣었다. 가득 찼을 때는 `"가득"`.
+- **하단 버전 문구 겹침**: 설정 버튼·버전 문구·`모든 스테이지·온실 열기` 버튼을 한 `Row` 에 욱여넣어 버전 문구가
+  3줄로 감기며 버튼과 겹치던 문제 → 설정(왼쪽)+전체 열기 버튼(오른쪽)을 한 줄, 버전 문구
+  `"v0.8.1-ui 빌드 · 기록은 이 기기에 저장"` 은 그 아래 자기 줄에 `maxLines = 1` · 말줄임으로 분리.
+
+### 40.2 온실 (`ui/GreenhouseScreen.kt`)
+
+- **장면 박스 300dp 확장**: `weight(1f)` 로 170dp 남짓하던 온실 장면 박스를 `.height(300.dp)` 고정으로 키워
+  유리돔 아치와 배경 정원이 보이게 했다. 배경 이미지는 `BiasAlignment(0.5f, 0.42f)` 로 위쪽(돔)에 살짝 치우쳐 자른다.
+- **화면 전체 세로 스크롤**: 장면이 길어진 만큼 온실 화면 `Column` 에 `verticalScroll` 을 두고,
+  장면 박스의 `weight` 와 식물 상세 패널의 `weight(0.9f)`·내부 `verticalScroll` 을 제거해 장면 아래 식물 카드 →
+  상세 → 물 주기/깨우기 버튼이 자연스럽게 이어지게 했다(버튼 부제는 `subMaxLines = 2`).
+- **복원 단계 이름 잘림**: 상단 능력치 줄 오른쪽에서 `"바닥과 통로 …"` 로 잘리던 복원 단계 이름을 장면 안
+  복원 패널(왼쪽 위, `widthIn(max = 188.dp)`)의 둘째 줄로 옮겨 한 줄에 보이게 했다. 잠긴 온실은 이 줄에
+  짧은 `"잠긴 온실"` 만 표시. 패널은 살짝 작게(10.5/9.5sp · 진행 막대 24dp), `꾸미기` 알약은 위모서리
+  `padding(10.dp)` 로 두어 가운데 유리돔을 가리지 않는다.
+
+### 40.3 플레이 힌트 (`ui/GameScreen.kt`)
+
+- `‘민트’ 타일 선택됨 · 놓을 수 있는 칸 25곳 (빈 칸 또…` 처럼 끝이 잘리던 한 줄 힌트 →
+  `fontSize = 10.5.sp` · `lineHeight = 13.5.sp` · `minLines = 2` · `maxLines = 2` · `heightIn(min = 30.dp)`.
+  가장 긴 55자 힌트까지 2줄에 들어가고, 힌트가 바뀔 때 보드 높이가 출렁이지 않는다.
+
+### 40.4 구현 모듈·검증
+
+| 파일 | 변경 |
+|---|---|
+| `app/.../ui/Buttons.kt` | `GlassButton` `heightIn(min)`+패딩 · `subMaxLines` · 부제 10.5sp 말줄임 |
+| `app/.../ui/StageSelectScreen.kt` | 부제 문구/크기 · `BoosterStockChip` 물방울 아이콘+`+10` · `DropletGlyph` · 하단 `Column` 배치 · `v0.8.1-ui` 문구 |
+| `app/.../ui/GreenhouseScreen.kt` | 장면 박스 300dp · 전체 세로 스크롤 · 복원 패널에 단계 이름 · 배경 `BiasAlignment` · `subMaxLines = 2` |
+| `app/.../ui/GameScreen.kt` | 힌트 2줄(`minLines = 2`)·10.5sp |
+| `app/build.gradle.kts` | `versionCode 9`, `versionName "0.8.1-ui"` |
+
+검증 명령:
+```bash
+./gradlew :core:test                 # 102개 통과
+./gradlew :app:testDebugUnitTest     # 47개 통과
+./gradlew :app:assembleDebug -Duser.home=$HOME   # BUILD SUCCESSFUL → 0.8.1-ui
+```
+- APK: `downloads/glass-terra-v9-ui-debug.apk` (`versionCode 9`, `versionName 0.8.1-ui`, v2 서명 · 기존과 같은 Android Debug 인증서).
+- 실제 기기(에뮬레이터 포함) 실행·시각 확인은 이 작업 환경에 기기가 없어 **미확인**이다.
