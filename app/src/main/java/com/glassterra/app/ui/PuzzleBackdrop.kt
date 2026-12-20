@@ -4,10 +4,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -137,103 +140,104 @@ fun PuzzleBackdrop(
             modifier = Modifier.fillMaxSize(),
         )
         // 어두운 에메랄드/딥 틴트 오버레이 — 중앙은 지정 알파, 위·아래 가장자리는 아주 조금 더 짙게(전체 0.62~0.72 유지)
-        val tintTop = chapter.tintColor.copy(alpha = (chapter.tintAlpha - 0.02f).coerceAtLeast(0.62f))
-        val tintMid = chapter.tintColor.copy(alpha = chapter.tintAlpha)
-        val tintBottom = Color(0xFF021417).copy(alpha = (chapter.tintAlpha + 0.04f).coerceAtMost(0.72f))
+        // v14: 챕터가 바뀔 때만 그라디언트를 만든다
+        val tintBrush = remember(chapter) {
+            val tintTop = chapter.tintColor.copy(alpha = (chapter.tintAlpha - 0.02f).coerceAtLeast(0.62f))
+            val tintMid = chapter.tintColor.copy(alpha = chapter.tintAlpha)
+            val tintBottom = Color(0xFF021417).copy(alpha = (chapter.tintAlpha + 0.04f).coerceAtMost(0.72f))
+            Brush.verticalGradient(
+                0f to tintTop,
+                0.42f to tintMid,
+                1f to tintBottom,
+            )
+        }
         Box(
             Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to tintTop,
-                        0.42f to tintMid,
-                        1f to tintBottom,
-                    ),
-                ),
+                .background(tintBrush),
         )
-        Canvas(Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            val t = clock.nowMs / 1000f
-
-            // 가운데 위쪽(유리 돔 천창)에서 내려앉는 은은한 빛무리
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        chapter.rayTint.copy(alpha = 0.12f),
-                        chapter.rayTint.copy(alpha = 0.04f),
-                        Color.Transparent,
-                    ),
-                    center = Offset(w * 0.5f, h * 0.16f),
-                    radius = w * 0.85f,
-                ),
-                radius = w * 0.85f,
-                center = Offset(w * 0.5f, h * 0.16f),
-                blendMode = BlendMode.Plus,
-            )
-
-            // 부드러운 햇살·달빛 줄기 (v2.2 God rays)
-            drawGodRays(
-                w = w,
-                h = h,
-                t = t,
-                tint = chapter.rayTint,
-                alpha = 0.95f,
-                rays = 4,
-                lean = 0.26f,
-            )
-
-            // 가장자리 비네트 — 보드와 타일에 시선이 모이도록 네 모서리를 살짝 어둡게
-            drawRect(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color.Transparent, Color.Transparent, Color(0xFF010C10).copy(alpha = 0.34f)),
-                    center = Offset(w * 0.5f, h * 0.46f),
-                    radius = maxOf(w, h) * 0.72f,
-                ),
-            )
-
-            // 은은한 부유 빛가루(반딧불) — 천천히 위로 떠오르며 반짝인다
-            for (i in 0 until 26) {
-                val a = i * 2.399963f
-                val bx = (sin(a * 3.7f + i * 0.9f) * 0.5f + 0.5f)
-                val by = (sin(a * 2.3f + i * 1.37f) * 0.5f + 0.5f)
-                val drift = 0.010f + 0.008f * (i % 5)
-                val yy = ((by - t * drift + 1f).mod(1f)) * h
-                val xx = bx * w + sin(t * 0.42f + i * 1.3f) * w * 0.028f
-                val tw = 0.5f + 0.5f * sin(t * (0.6f + 0.13f * (i % 6)) + i * 1.9f)
-                val radius = (1.5f + (i % 4) * 0.8f) * density * (0.6f + 0.6f * tw)
-                val col = if (i % 3 == 0) chapter.dustWarm else chapter.dustCool
-                drawCircle(
-                    color = col.copy(alpha = 0.10f + 0.34f * tw),
-                    radius = radius * 2.6f,
-                    center = Offset(xx, yy),
-                    blendMode = BlendMode.Plus,
-                )
-                drawCircle(
-                    color = col.copy(alpha = 0.22f + 0.52f * tw),
-                    radius = radius,
-                    center = Offset(xx, yy),
-                    blendMode = BlendMode.Plus,
-                )
-                // 가끔 작은 십자 반짝임
-                if (i % 7 == 0 && tw > 0.72f) {
-                    val gl = radius * 4.2f
-                    drawLine(
-                        color = Color.White.copy(alpha = 0.36f * tw),
-                        start = Offset(xx - gl, yy),
-                        end = Offset(xx + gl, yy),
-                        strokeWidth = radius * 0.42f,
-                        blendMode = BlendMode.Plus,
+        // v14: 빛무리·비네트 그라디언트는 화면 크기·챕터가 바뀔 때만 만들고(drawWithCache),
+        // 프레임 값(clock.nowMs)은 onDrawBehind 안에서만 읽는다.
+        Spacer(
+            Modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    val w = size.width
+                    val h = size.height
+                    // 가운데 위쪽(유리 돔 천창)에서 내려앉는 은은한 빛무리
+                    val topGlow = Brush.radialGradient(
+                        colors = listOf(
+                            chapter.rayTint.copy(alpha = 0.12f),
+                            chapter.rayTint.copy(alpha = 0.04f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(w * 0.5f, h * 0.16f),
+                        radius = w * 0.85f,
                     )
-                    drawLine(
-                        color = Color.White.copy(alpha = 0.36f * tw),
-                        start = Offset(xx, yy - gl),
-                        end = Offset(xx, yy + gl),
-                        strokeWidth = radius * 0.42f,
-                        blendMode = BlendMode.Plus,
+                    // 가장자리 비네트 — 보드와 타일에 시선이 모이도록 네 모서리를 살짝 어둡게
+                    val vignette = Brush.radialGradient(
+                        colors = listOf(Color.Transparent, Color.Transparent, Color(0xFF010C10).copy(alpha = 0.34f)),
+                        center = Offset(w * 0.5f, h * 0.46f),
+                        radius = maxOf(w, h) * 0.72f,
                     )
-                }
-            }
-        }
+                    onDrawBehind {
+                        val t = clock.nowMs / 1000f
+
+                        drawCircle(
+                            brush = topGlow,
+                            radius = w * 0.85f,
+                            center = Offset(w * 0.5f, h * 0.16f),
+                            blendMode = BlendMode.Plus,
+                        )
+
+                        // 부드러운 햇살·달빛 줄기 (v2.2 God rays) — 4 → 3줄기로 줄여 부담 완화
+                        drawGodRays(
+                            w = w,
+                            h = h,
+                            t = t,
+                            tint = chapter.rayTint,
+                            alpha = 0.95f,
+                            rays = 3,
+                            lean = 0.26f,
+                        )
+
+                        drawRect(brush = vignette)
+
+                        // 은은한 부유 빛가루(반딧불) — v14: 26 → 14개, 가산광(Plus) 두 겹 대신
+                        // 일반 알파 원 하나로 합쳐 저·중사양 GPU 의 블렌딩 부담을 덜어 낸다.
+                        val warm = chapter.dustWarm
+                        val cool = chapter.dustCool
+                        for (i in 0 until 14) {
+                            val a = i * 2.399963f
+                            val bx = (sin(a * 3.7f + i * 0.9f) * 0.5f + 0.5f)
+                            val by = (sin(a * 2.3f + i * 1.37f) * 0.5f + 0.5f)
+                            val drift = 0.010f + 0.008f * (i % 5)
+                            val yy = ((by - t * drift + 1f).mod(1f)) * h
+                            val xx = bx * w + sin(t * 0.42f + i * 1.3f) * w * 0.028f
+                            val tw = 0.5f + 0.5f * sin(t * (0.6f + 0.13f * (i % 6)) + i * 1.9f)
+                            val radius = (1.5f + (i % 4) * 0.8f) * density * (0.6f + 0.6f * tw)
+                            val col = if (i % 3 == 0) warm else cool
+                            val c = Offset(xx, yy)
+                            drawCircle(
+                                color = col.copy(alpha = 0.16f + 0.36f * tw),
+                                radius = radius * 2.1f,
+                                center = c,
+                            )
+                            drawCircle(
+                                color = col.copy(alpha = 0.26f + 0.50f * tw),
+                                radius = radius,
+                                center = c,
+                            )
+                            // 가끔 작은 십자 반짝임
+                            if (i % 7 == 0 && tw > 0.72f) {
+                                val gl = radius * 4.2f
+                                val spark = Color.White.copy(alpha = 0.32f * tw)
+                                drawLine(spark, Offset(xx - gl, yy), Offset(xx + gl, yy), strokeWidth = radius * 0.42f)
+                                drawLine(spark, Offset(xx, yy - gl), Offset(xx, yy + gl), strokeWidth = radius * 0.42f)
+                            }
+                        }
+                    }
+                },
+        )
     }
 }

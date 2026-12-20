@@ -517,8 +517,7 @@ private fun SunflowerButton(
     val active = session.selectingSunflower
     val usable = charges > 0 && !session.busy && session.result == null
     val shape = RoundedCornerShape(18.dp)
-    val ambient = clock.nowMs / 1000f
-    val pulse = 0.5f + 0.5f * sin(ambient * 3.4f)
+    // v14: clock.nowMs 를 재구성 단계에서 읽지 않는다 — 맥박(pulse)은 꽃 아이콘 Canvas 그리기 안에서만 읽는다.
     Column(
         modifier = modifier
             .glassPanel(
@@ -528,7 +527,7 @@ private fun SunflowerButton(
                 bottom = if (active) Color(0xFF211A06) else Color(0xFF08242C),
                 accent = when {
                     active -> GT.GoldLight
-                    usable -> GT.Gold.copy(alpha = 0.65f + 0.25f * pulse)
+                    usable -> GT.Gold.copy(alpha = 0.74f)
                     else -> GT.Line.copy(alpha = 0.30f)
                 },
                 accentAlpha = 0.85f,
@@ -541,6 +540,8 @@ private fun SunflowerButton(
         verticalArrangement = Arrangement.Center,
     ) {
         Canvas(Modifier.size(46.dp)) {
+            val ambient = clock.nowMs / 1000f
+            val pulse = 0.5f + 0.5f * sin(ambient * 3.4f)
             val c = Offset(size.width / 2f, size.height / 2f)
             val sz = size.minDimension * 0.42f
             drawSunflowerGlyph(

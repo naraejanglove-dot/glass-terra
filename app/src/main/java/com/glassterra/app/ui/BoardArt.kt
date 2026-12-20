@@ -201,6 +201,10 @@ private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     strokeJoin = Paint.Join.ROUND
 }
 
+/** v14: drawOutlinedText 가 매 호출마다 Typeface.create 를 부르지 않도록 굵기별로 캐시한다. */
+private val boldTypeface: Typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+private val normalTypeface: Typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+
 /** 가운데 정렬 + 어두운 외곽선이 있는 글자. 숫자 가독성을 최우선으로 한다. */
 fun DrawScope.drawOutlinedText(
     text: String,
@@ -216,11 +220,13 @@ fun DrawScope.drawOutlinedText(
         val native = canvas.nativeCanvas
         fillPaint.textSize = sizePx
         fillPaint.color = fill.toArgb()
-        fillPaint.typeface = Typeface.create(Typeface.DEFAULT, if (bold) Typeface.BOLD else Typeface.NORMAL)
+        // v14: Typeface.create 는 호출마다 새 객체를 만든다 — 굵기별로 한 번만 만들어 재사용
+        val tf = if (bold) boldTypeface else normalTypeface
+        fillPaint.typeface = tf
         strokePaint.textSize = sizePx
         strokePaint.strokeWidth = strokeWidthPx
         strokePaint.color = stroke.toArgb()
-        strokePaint.typeface = fillPaint.typeface
+        strokePaint.typeface = tf
         val baseline = cy - (fillPaint.ascent() + fillPaint.descent()) / 2f
         if (strokeWidthPx > 0f && stroke.alpha > 0.01f) native.drawText(text, cx, baseline, strokePaint)
         native.drawText(text, cx, baseline, fillPaint)

@@ -269,6 +269,9 @@ fun DrawScope.drawGodRays(
     lean: Float = 0.34f,
 ) {
     if (alpha <= 0.01f) return
+    // v14: 빛줄기마다 Path 두 개를 새로 만들지 않고 한 쌍을 rewind 해 재사용한다(그리기 스레드 전용).
+    val p = godRayPathA
+    val p2 = godRayPathB
     for (k in 0 until rays) {
         val seed = k * 1.73f
         val x0 = w * (0.06f + 0.19f * k) + sin(t * 0.22f + seed) * w * 0.012f
@@ -277,13 +280,12 @@ fun DrawScope.drawGodRays(
         val x1 = x0 + h * lean * spread
         val shimmer = 0.72f + 0.28f * sin(t * 0.5f + k * 1.4f)
         val a = alpha * shimmer * (if (k % 2 == 0) 0.17f else 0.12f)
-        val p = Path().apply {
-            moveTo(x0, 0f)
-            lineTo(x0 + topW, 0f)
-            lineTo(x1 + topW * 1.9f, h)
-            lineTo(x1, h)
-            close()
-        }
+        p.rewind()
+        p.moveTo(x0, 0f)
+        p.lineTo(x0 + topW, 0f)
+        p.lineTo(x1 + topW * 1.9f, h)
+        p.lineTo(x1, h)
+        p.close()
         drawPath(
             path = p,
             brush = Brush.verticalGradient(
@@ -293,13 +295,12 @@ fun DrawScope.drawGodRays(
             ),
         )
         // 빛줄기 가운데의 더 밝은 심지
-        val p2 = Path().apply {
-            moveTo(x0 + topW * 0.32f, 0f)
-            lineTo(x0 + topW * 0.68f, 0f)
-            lineTo(x1 + topW * 1.30f, h)
-            lineTo(x1 + topW * 0.95f, h)
-            close()
-        }
+        p2.rewind()
+        p2.moveTo(x0 + topW * 0.32f, 0f)
+        p2.lineTo(x0 + topW * 0.68f, 0f)
+        p2.lineTo(x1 + topW * 1.30f, h)
+        p2.lineTo(x1 + topW * 0.95f, h)
+        p2.close()
         drawPath(
             path = p2,
             brush = Brush.verticalGradient(
@@ -310,6 +311,10 @@ fun DrawScope.drawGodRays(
         )
     }
 }
+
+/** 빛줄기 그리기용 재사용 Path — 모든 그리기는 메인 스레드에서 순서대로 일어난다. */
+private val godRayPathA = Path()
+private val godRayPathB = Path()
 
 /**
  * 온실 화분을 받치는 오크 나무 선반.

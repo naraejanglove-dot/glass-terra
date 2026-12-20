@@ -48,6 +48,7 @@ import com.glassterra.app.ui.PuzzleBackdrop
 import com.glassterra.app.ui.puzzleChapterOf
 import com.glassterra.app.ui.SettingsSheet
 import com.glassterra.app.ui.StageSelectScreen
+import kotlinx.coroutines.delay
 
 /**
  * 앱 루트: [퍼즐 / 온실 / 도감] 탭 + 플레이 화면 전환, 프레임 시계, 사운드·햅틱 토글,
@@ -127,6 +128,14 @@ fun GlassTerraApp() {
             achievementToastUntil = clock.nowMs + 2800L
         }
     }
+    // v14: 업적 토스트는 2.8초 뒤 스스로 걷어 낸다(컴포지션에서 프레임 시계를 읽어 숨기지 않는다).
+    LaunchedEffect(achievementToastUntil) {
+        if (achievementToast.isNotEmpty()) {
+            val remain = achievementToastUntil - clock.nowMs
+            if (remain > 0) delay(remain)
+            achievementToast = emptyList()
+        }
+    }
 
     // v2.10 §7 화면에 맞는 BGM 4곡 (Phase 7):
     //  - 퍼즐 플레이(스테이지·일일 도전): PUZZLE
@@ -178,7 +187,11 @@ fun GlassTerraApp() {
             .fillMaxSize()
             .background(GT.BgBottom),
     ) {
-        GreenhouseBackground(clock = clock, modifier = Modifier.fillMaxSize())
+        // v14: 로비(퍼즐 탭)·퍼즐 플레이에서는 풀 블리드 이미지·딥 틴트가 아래를 완전히 덮는다.
+        // 매 프레임 다시 그려지던 GreenhouseBackground Canvas 를 숨은 상태에서 아예 구성하지 않는다.
+        if (!playing && tab != HomeTab.PUZZLE) {
+            GreenhouseBackground(clock = clock, modifier = Modifier.fillMaxSize())
+        }
         // v11: 퍼즐 화면에서는 스테이지 챕터(햇살·가을·달빛·겨울, 일일 도전은 날짜 테마)의 온실 배경을
         // 딥 틴트·빛줄기·부유 빛가루와 함께 깔아 준다(상태 표시줄까지 덮도록 루트에서 전체 화면으로).
         if (playing) {

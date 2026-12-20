@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -58,6 +59,7 @@ import com.glassterra.app.audio.Haptics
 import com.glassterra.app.audio.Sfx
 import com.glassterra.app.audio.SfxPlayer
 import com.glassterra.app.game.FrameClock
+import kotlinx.coroutines.delay
 import com.glassterra.app.meta.Garden
 import com.glassterra.app.meta.GreenhouseDef
 import com.glassterra.app.meta.PlantDef
@@ -201,6 +203,27 @@ fun GreenhouseScreen(
     var growFxStart by remember { mutableLongStateOf(0L) }
     var growToast by remember { mutableStateOf<String?>(null) }
     var growToastStart by remember { mutableLongStateOf(0L) }
+
+    // v14: 탭 반짝임·물 주기 연출·성장 토스트는 시간이 지나면 스스로 상태를 비운다.
+    // 덕분에 화면을 그리는 컴포지션 단계에서 clock.nowMs 를 읽지 않는다(매 프레임 재구성 제거).
+    LaunchedEffect(tapStartMs) {
+        if (tapPlantId != null) {
+            delay(2700L)
+            tapPlantId = null
+        }
+    }
+    LaunchedEffect(growFxStart) {
+        if (growFxPlant != null) {
+            delay(WateringFxTiming.DURATION_MS + 60L)
+            growFxPlant = null
+        }
+    }
+    LaunchedEffect(growToastStart) {
+        if (growToast != null) {
+            delay(WateringFxTiming.TOAST_MS + 60L)
+            growToast = null
+        }
+    }
 
     fun tapPlant(def: PlantDef) {
         selectedPlantId = def.id
@@ -774,75 +797,77 @@ fun GreenhouseScreen(
             }
 
             // Phase 4: 식물 탭 반짝임 입자 + 도감 한줄 코멘트
+            // v14: 표시 기간은 LaunchedEffect 가 상태를 비워 정하고, 경과 시간은 Canvas/graphicsLayer 안에서만 읽는다.
             val tappedId = tapPlantId
             if (tappedId != null && ghUnlocked) {
-                val elapsed = clock.nowMs - tapStartMs
-                if (elapsed in 0L..2600L) {
-                    val tappedIndex = ghPlants.indexOfFirst { it.id == tappedId }.coerceAtLeast(0)
-                    val tappedPlant = Garden.plant(tappedId)
-                    if (elapsed < 1500L) {
-                        Canvas(Modifier.fillMaxSize()) {
-                            val p = (elapsed / 1500f).coerceIn(0f, 1f)
-                            val cx0 = size.width * (tappedIndex + 0.5f) / ghPlants.size
-                            val cy0 = size.height * 0.62f
-                            for (i in 0 until 16) {
-                                val ang = i * 2.399963f + 0.4f
-                                val dist = size.width * (0.06f + 0.34f * p) * (0.6f + 0.4f * ((i % 5) / 4f))
-                                val px = cx0 + kotlin.math.cos(ang) * dist
-                                val py = cy0 + kotlin.math.sin(ang) * dist * 0.9f - 46f * p * density
-                                val fade = (1f - p).coerceIn(0f, 1f)
-                                val tw = 0.6f + 0.4f * sin(elapsed / 90f + i * 1.3f)
-                                val col = if (isWinter) Color(0xFFEAF9FF) else ghSoft
-                                drawCircle(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(col.copy(alpha = 0.55f * fade * tw), Color.Transparent),
-                                        center = Offset(px, py),
-                                        radius = 16f * density,
-                                    ),
-                                    radius = 16f * density,
+                val tappedIndex = ghPlants.indexOfFirst { it.id == tappedId }.coerceAtLeast(0)
+                val tappedPlant = Garden.plant(tappedId)
+                Canvas(Modifier.fillMaxSize()) {
+                    val elapsed = clock.nowMs - tapStartMs
+                    if (elapsed in 0L..1499L) {
+                        val p = (elapsed / 1500f).coerceIn(0f, 1f)
+                        val cx0 = size.width * (tappedIndex + 0.5f) / ghPlants.size
+                        val cy0 = size.height * 0.62f
+                        for (i in 0 until 16) {
+                            val ang = i * 2.399963f + 0.4f
+                            val dist = size.width * (0.06f + 0.34f * p) * (0.6f + 0.4f * ((i % 5) / 4f))
+                            val px = cx0 + kotlin.math.cos(ang) * dist
+                            val py = cy0 + kotlin.math.sin(ang) * dist * 0.9f - 46f * p * density
+                            val fade = (1f - p).coerceIn(0f, 1f)
+                            val tw = 0.6f + 0.4f * sin(elapsed / 90f + i * 1.3f)
+                            val col = if (isWinter) Color(0xFFEAF9FF) else ghSoft
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(col.copy(alpha = 0.55f * fade * tw), Color.Transparent),
                                     center = Offset(px, py),
-                                )
-                                drawPath(
-                                    starPath(
-                                        Offset(px, py),
-                                        (8f + 4f * (i % 3)) * density * (0.7f + 0.5f * tw),
-                                        2.4f * density,
-                                        points = 4,
-                                        rotationDeg = elapsed * 0.08f * (if (i % 2 == 0) 1f else -1f),
-                                    ),
-                                    Color.White.copy(alpha = fade * 0.95f),
-                                )
-                            }
+                                    radius = 16f * density,
+                                ),
+                                radius = 16f * density,
+                                center = Offset(px, py),
+                            )
+                            drawPath(
+                                starPath(
+                                    Offset(px, py),
+                                    (8f + 4f * (i % 3)) * density * (0.7f + 0.5f * tw),
+                                    2.4f * density,
+                                    points = 4,
+                                    rotationDeg = elapsed * 0.08f * (if (i % 2 == 0) 1f else -1f),
+                                ),
+                                Color.White.copy(alpha = fade * 0.95f),
+                            )
                         }
                     }
-                    val fadeOut = if (elapsed > 2100L) ((2600L - elapsed) / 500f).coerceIn(0f, 1f) else 1f
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 82.dp, start = 12.dp, end = 12.dp)
-                            .graphicsLayer { alpha = fadeOut }
-                            .creamPanel(
-                                corner = 14.dp,
-                                accent = ghInk,
-                                accentAlpha = 0.80f,
-                                elevation = 6.dp,
-                            )
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text("\u2728 ${tappedPlant.name}", color = ghInk, fontSize = 11.sp, fontWeight = FontWeight.Black)
-                        Text(tapText, color = Sunlit.Ink, fontSize = 11.sp, textAlign = TextAlign.Center)
-                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 82.dp, start = 12.dp, end = 12.dp)
+                        .graphicsLayer {
+                            val elapsed = clock.nowMs - tapStartMs
+                            alpha = if (elapsed > 2100L) ((2600L - elapsed) / 500f).coerceIn(0f, 1f) else 1f
+                        }
+                        .creamPanel(
+                            corner = 14.dp,
+                            accent = ghInk,
+                            accentAlpha = 0.80f,
+                            elevation = 6.dp,
+                        )
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text("\u2728 ${tappedPlant.name}", color = ghInk, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                    Text(tapText, color = Sunlit.Ink, fontSize = 11.sp, textAlign = TextAlign.Center)
                 }
             }
 
             // v12: 물 주기 인터랙션 이펙트 — 물방울 낙하 + 화분 주변 금빛 성장 반짝임
             val fxPlantId = growFxPlant
             if (fxPlantId != null && ghUnlocked) {
-                val fxProgress = wateringFxProgress(growFxStart, clock.nowMs)
-                if (fxProgress >= 0f) {
-                    val fxIndex = ghPlants.indexOfFirst { it.id == fxPlantId }.coerceAtLeast(0)
-                    Canvas(Modifier.fillMaxSize()) {
+                val fxIndex = ghPlants.indexOfFirst { it.id == fxPlantId }.coerceAtLeast(0)
+                Canvas(Modifier.fillMaxSize()) {
+                    val now = clock.nowMs
+                    val fxProgress = wateringFxProgress(growFxStart, now)
+                    if (fxProgress >= 0f) {
                         val cx = size.width * (fxIndex + 0.5f) / ghPlants.size
                         drawWateringFx(
                             progress = fxProgress,
@@ -851,7 +876,7 @@ fun GreenhouseScreen(
                             potY = size.height * 0.80f,
                             plantHalfW = size.width / ghPlants.size * 0.42f,
                             accent = ghAccent,
-                            ambient = clock.nowMs / 1000f,
+                            ambient = now / 1000f,
                         )
                     }
                 }
@@ -860,33 +885,29 @@ fun GreenhouseScreen(
             // v12: 성장 토스트 배너 — `새싹으로 자랐어요! 🌱` (약 2초, 크림·금빛 알약)
             val toastText = growToast
             if (toastText != null) {
-                val el = clock.nowMs - growToastStart
-                if (el in 0L..WateringFxTiming.TOAST_MS) {
-                    val a = growToastAlpha(el)
-                    val slideIn = (el / 180f).coerceIn(0f, 1f)
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 84.dp, start = 10.dp, end = 10.dp)
-                            .graphicsLayer {
-                                alpha = a
-                                translationY = (1f - slideIn) * -12f
-                            }
-                            .clip(RoundedCornerShape(50))
-                            .background(Brush.horizontalGradient(listOf(Color(0xFFFFFCE8), Color(0xFFE4F5E9))))
-                            .border(1.5.dp, Sunlit.Brass, RoundedCornerShape(50))
-                            .padding(horizontal = 14.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = toastText,
-                            color = Sunlit.Ink,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Black,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 84.dp, start = 10.dp, end = 10.dp)
+                        .graphicsLayer {
+                            val el = clock.nowMs - growToastStart
+                            alpha = growToastAlpha(el)
+                            translationY = (1f - (el / 180f).coerceIn(0f, 1f)) * -12f
+                        }
+                        .clip(RoundedCornerShape(50))
+                        .background(Brush.horizontalGradient(listOf(Color(0xFFFFFCE8), Color(0xFFE4F5E9))))
+                        .border(1.5.dp, Sunlit.Brass, RoundedCornerShape(50))
+                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = toastText,
+                        color = Sunlit.Ink,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Black,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
                 }
             }
         }

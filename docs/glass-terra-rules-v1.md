@@ -1583,3 +1583,71 @@ Galaxy S21 실기기 녹화 영상(`v0.8.0-guide`)에서 확인된 UI 겹침·�
 ```
 - APK: `downloads/glass-terra-v13-debug.apk` (`versionCode 13`, `versionName 1.0.0-rc2`, v2 서명 · v12 와 같은 디버그 인증서 SHA-256 `1c0db064…2e0b6`).
 - 실제 기기(에뮬레이터 포함) 실행·시각 확인은 이 작업 환경에 기기가 없어 **미확인**이다.
+
+---
+
+## 45. v1.0.0-rc3 — 로비 v2.2 싱크 업 · 60fps 최적화 (v14)
+
+`v13` 실기 영상 피드백에 맞춰 초기 화면을 `scratch/doc_images/v2.2_p3.png` 에 더 가깝게 다듬고, 로비·퍼즐·결과 팝업의 **매 프레임 재구성과 객체 할당·오버드로우**를 걷어 냈다. `core/` 규칙·스테이지·점수 밸런스와 저장 키는 그대로다.
+
+### 45.1 초기 화면 v2.2 싱크 업 (`ui/StageSelectScreen.kt` · `ui/HubModel.kt` · `ui/Buttons.kt`)
+
+- **기본 챕터 일치**: 첫 진입 챕터를 `hubChapterForStage(next)` 로 뽑고, 이는 `puzzleChapterForStage(stage)` → `hubChapterOfPuzzle` 을 거치므로 스테이지 1~30 모두에서 퍼즐 배경 챕터와 같다(스테이지 1 = `햇살 온실`). `hubChapterOfStage` 도 같은 함수를 쓴다.
+- **흰 알약 제거 + 로고 입체감**: 로고 아래 흰 챕터명 알약을 걷어 냈다. `GLASS TERRA` 로고는 29sp → 37sp 세리프 이탤릭에 아래 어두운 숲녹색 층 + 밝은 유리 그라디언트 앞면 + 금빛 타원 링·장식선·별 3개로 입체감을 높였다.
+- **3단 유리 돔 캐러셀** (`HubDomeCarousel` · `HubDomeSlot`):
+  - 가운데 큰 돔 + 양옆 **이전/다음 돔**(`hubCarouselChapter`, 4챕터 순환). 양옆 돔은 `scale 0.62` · `alpha 0.78`(`HUB_SIDE_SCALE` · `HUB_SIDE_ALPHA`), 중심 간격 `가운데 돔 폭 × 0.81`(`HUB_SIDE_OFFSET_FRACTION`), 받침대가 가운데와 같은 높이에 오도록 살짝 내렸다.
+  - 양옆 돔을 탭하거나 좌우 `<` `>` 버튼을 누르면 그 챕터로 자연스럽게 전환된다(새 가운데 돔이 `HUB_CAROUSEL_MS = 260ms` 동안 0.86 → 1.0 배로 톡 튀어오름, `Animatable`).
+  - **이름표·별/잠금 배지**는 돔 바로 아래(받침대 앞) 콤팩트한 **딥그린·금빛 리본**(`HubNameRibbon`: `Sunny Greenhouse` 영문 세리프 + 금빛 잎)과 그 아래 **`⭐ 12/30` / `🔒 잠김`** 배지(`HubStarBadge`, `hubRibbonBadgeText`)로 내렸다. 양옆 돔은 축소를 감안해 글자를 크게 잡아 상쇄한다.
+  - 꺾쇠 인디케이터(점 4개)는 3단 캐러셀이 대신하므로 제거.
+- **딥그린 유리 + 금빛 테두리 톤 통일**: `GlassIconButton(deepGlass = true)` 추가 — 상단 `?` `🔊` `⚙` `🏆`, 좌우 `<` `>`, 하단 `일일 도전` · `스테이지` 원형 버튼이 밝은 흰 카드 대신 반투명 딥그린 유리(`#205449 → #0C2C25`) + 금빛(`#FFD98A`) 테두리가 됐다. 상단 `💧` · `⭐` 배지와 보조 버튼 이름표도 다크 유리/딥그린 리본으로 맞췄다.
+- **`PLAY · STAGE N` 버튼 장식**: 양끝에 작은 분홍·크림 꽃송이 2개와 잎사귀, 윗가운데 잎 싹, 별 반짝임을 더했다(`drawLobbyFlower`).
+
+### 45.2 60fps 최적화
+
+- **재구성(Recomposition) 차단**
+  - `StageSelectScreen`: `rememberInfiniteTransition().animateFloat` 를 `State<Float>` 로 받아 `graphicsLayer { translationY = bob.value * density }` 안에서만 읽는다. 캐러셀 전환 진행도(`Animatable.value`)도 graphicsLayer 안에서만 읽는다. 배경 그늘·로고 그라디언트는 `remember`.
+  - `ResultOverlay`: composable 본문에서 `clock.nowMs` 를 읽던 것을 없앴다. 등장 진행도는 `Animatable(0f) → animateTo(1f, 1000ms)` 로 한 번만 돌리고, `el: () -> Float` 를 Canvas(별·돔 아우라)·graphicsLayer(카드 스케일·보정 배지) 람다 안에서만 호출한다. 등장이 끝나면 팝업은 재구성·재그리기 0.
+  - `GameScreen.SunflowerButton`: 본문의 `clock.nowMs` 읽기 제거 → 꽃 아이콘 Canvas 안에서만 맥박 계산.
+  - `GreenhouseScreen`: 탭 반짝임·물 주기 이펙트·성장 토스트가 컴포지션에서 `clock.nowMs` 를 읽던 부분을 Canvas/graphicsLayer 안으로 옮기고, 표시 종료는 `LaunchedEffect + delay` 로 상태를 비운다.
+  - `AchievementsSheet.AchievementToast`: clock 읽기를 graphicsLayer 안으로 옮기고, 종료는 `GlassTerraApp` 의 `LaunchedEffect` 가 토스트를 걷어 낸다.
+  - `BoardCanvas`·`PuzzleBackdrop`·`Background`·`ComboOverlay`·`TrayCanvas`·`PlantArt`·`GreenhouseScreen` 의 캔버스들은 이미 그리기 람다 안에서만 clock 을 읽는다(점검 확인).
+- **매 프레임 객체 할당 제거**
+  - **`BoardSpriteCache.kt` 신규**: `drawGem` · `drawCellBase` 를 (반지름·색·스택 수·숫자 표시) 조합마다 작은 `ImageBitmap` 에 한 번만 구워 두고(`CanvasDrawScope`), 프레임 루프에서는 `drawImage` 로 찍는다. 팝 scale·alpha 는 `drawImage` 변환으로, 선택 글로우 링·강조 림은 동적으로 얹는다. `BoardCanvas` 와 `TrayCanvas` 가 사용. 칸 반지름이 2px 넘게 바뀌면(회전·리사이즈) 세대 번호로 캐시를 통째로 비운다.
+  - `BoardCanvas`: `Canvas` → `drawWithCache` 로 바꿔 보드 기하(`BoardGeom`)·30칸 중심점·육각 `Path` 6종(0.945/0.95/0.955/0.96/0.90/0.88)×30개·앰비언트/햇살 라디얼·리니어 브러시·무지개 색 목록을 사이즈가 바뀔 때만 만들고, 파편·부챗살 `Path` 는 `rewind()` 로 재사용한다. `drawRingFx` 에 재사용 `beamScratch` 인자 추가.
+  - `PuzzleBackdrop`: `drawWithCache` 로 천창 빛무리·비네트 그라디언트를 화면 크기·챕터가 바뀔 때만 생성, 틴트 브러시는 `remember(chapter)`.
+  - `GlassStyle.drawGodRays`: 빛줄기마다 `Path()` 2개를 만들던 것을 모듈 재사용 `Path` 2개(`rewind`)로 교체.
+  - `BoardArt.drawOutlinedText`: 호출마다 `Typeface.create` 하던 것을 굵기별 1회 캐시(`boldTypeface` · `normalTypeface`)로 교체.
+  - `StageSelectScreen`: 돔 아우라·로고 링 Canvas 를 `drawWithCache` 로, `HubPlayButton` 그라디언트는 `remember`.
+- **오버드로우·블렌딩 조정**
+  - `GlassTerraApp`: 로비(퍼즐 탭)·퍼즐 플레이에서는 풀 블리드 이미지·딥 틴트가 아래를 완전히 덮으므로, 항상 매 프레임 돌던 `GreenhouseBackground` Canvas 를 **구성하지 않는다**.
+  - `PuzzleBackdrop` 부유 빛가루 26 → 14개, 가산광(`BlendMode.Plus`) 두 겹 → 일반 알파 원으로, 빛줄기 4 → 3.
+  - `BoardCanvas.drawBoardAmbient` 빛 입자 20 → 12개, 햇살 줄기 4 → 3.
+- **`HubModel.kt` v14 추가**: `HubSlot(LEFT·CENTER·RIGHT)` · `HUB_SIDE_SCALE` · `HUB_SIDE_ALPHA` · `HUB_SIDE_OFFSET_FRACTION` · `HUB_CAROUSEL_MS` · `hubCarouselChapter` · `hubChapterOfPuzzle` · `hubChapterForStage` · `hubRibbonName` · `hubRibbonBadgeText`.
+
+### 45.3 구현 모듈·검증
+
+| 파일 | 변경·추가 |
+|---|---|
+| `ui/HubModel.kt` | v14 캐러셀 슬롯·상수·챕터 매핑(`hubChapterForStage` = `puzzleChapterForStage` 기반)·리본 문구 |
+| `ui/StageSelectScreen.kt` | 3단 유리 돔 캐러셀·딥그린 리본·입체 로고·꽃/잎 PLAY 장식·딥그린 유리 버튼·`drawWithCache`/`remember` 최적화 |
+| `ui/Buttons.kt` | `GlassIconButton(deepGlass)` 추가, `LobbyGold`·`LobbyDeepGreenTop/Bottom`·`LobbyCreamText` |
+| `ui/BoardSpriteCache.kt` | **신규** — 타일·빈 칸 패드 `ImageBitmap` 스프라이트 캐시와 `drawCachedGem`/`drawCachedCellBase` |
+| `ui/BoardCanvas.kt` | `drawWithCache` 캐시(기하·중심·육각 Path·브러시), 스프라이트 캐시, Path `rewind` 재사용, 빛 입자 20→12 |
+| `ui/PuzzleBackdrop.kt` | `drawWithCache` 브러시 캐시, 빛가루 26→14·Plus 제거, 빛줄기 4→3 |
+| `ui/TrayCanvas.kt` | 트레이 타일 스프라이트 캐시 |
+| `ui/ResultOverlay.kt` | `Animatable` 등장 + `el: () -> Float` 지연 읽기(재구성 0) |
+| `ui/GameScreen.kt` | `SunflowerButton` clock 읽기를 Canvas 안으로 |
+| `ui/GreenhouseScreen.kt` | 탭 반짝임·물 주기·성장 토스트 clock 읽기 제거 + `LaunchedEffect` 자동 해제 |
+| `ui/AchievementsSheet.kt` · `GlassTerraApp.kt` | 업적 토스트 clock 읽기 제거·자동 해제, 숨은 `GreenhouseBackground` 미구성 |
+| `ui/GlassStyle.kt` · `ui/BoardArt.kt` | `drawGodRays` Path 재사용, `drawOutlinedText` Typeface 캐시 |
+| `app/build.gradle.kts` | `versionCode 14`, `versionName "1.0.0-rc3"` |
+| `app/src/test/.../ui/LobbyCarouselV14Test.kt` | **신규** JUnit 5개 — 챕터 일치·캐러셀 순환·상수·리본 문구 |
+
+검증 명령:
+```bash
+./gradlew :core:test                                   # 102개 통과
+./gradlew :app:testDebugUnitTest                       # 111개 통과 (기존 106 + 신규 5)
+./gradlew :app:assembleDebug -Duser.home=$HOME         # BUILD SUCCESSFUL → 1.0.0-rc3 (versionCode 14)
+```
+- APK: `downloads/glass-terra-v14-debug.apk` (`versionCode 14`, `versionName 1.0.0-rc3`, v2 서명 · v13 과 같은 디버그 인증서 SHA-256 `1c0db064…2e0b6`).
+- 실제 기기(에뮬레이터 포함) 실행·60fps 체감 확인은 이 작업 환경에 기기가 없어 **미확인**이다.

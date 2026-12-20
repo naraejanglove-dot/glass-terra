@@ -132,16 +132,17 @@ fun AchievementToast(
     clock: FrameClock,
     modifier: Modifier = Modifier,
 ) {
-    val now = clock.nowMs
-    if (now > untilMs || list.isEmpty()) return
-    val total = (untilMs - now).coerceAtLeast(1L)
-    val elapsed = 2800L - total
-    val alphaIn = (elapsed / 200f).coerceIn(0f, 1f)
-    val fadeOut = (total / 450f).coerceIn(0f, 1f)
+    if (list.isEmpty()) return
+    // v14: 프레임 시계는 graphicsLayer 람다 안에서만 읽는다 — 토스트가 떠 있는 동안 재구성이 없다.
     Column(
         modifier = modifier
             .padding(top = 10.dp, start = 18.dp, end = 18.dp)
             .graphicsLayer {
+                val now = clock.nowMs
+                val total = (untilMs - now).coerceAtLeast(1L)
+                val elapsed = 2800L - total
+                val alphaIn = (elapsed / 200f).coerceIn(0f, 1f)
+                val fadeOut = (total / 450f).coerceIn(0f, 1f)
                 alpha = minOf(alphaIn, fadeOut)
                 translationY = (1f - alphaIn) * -24f
             }

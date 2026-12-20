@@ -49,6 +49,47 @@ fun hubChapterStep(from: HubChapter, delta: Int): HubChapter {
     return all[Math.floorMod(idx + delta, all.size)]
 }
 
+// ---- v14: 3단 유리 돔 캐러셀 ----
+
+/** 캐러셀 세 자리 — 왼쪽(이전) · 가운데(선택) · 오른쪽(다음). */
+enum class HubSlot { LEFT, CENTER, RIGHT }
+
+/** 캐러셀 옆 돔의 축소 배율(v2.2_p3 처럼 가운데 돔의 약 62% 크기). */
+const val HUB_SIDE_SCALE = 0.62f
+
+/** 캐러셀 옆 돔의 불투명도(살짝 흐리게 뒤로 물러나 보인다). */
+const val HUB_SIDE_ALPHA = 0.78f
+
+/** 옆 돔 중심을 가운데 돔 중심에서 좌우로 얼마나(가운데 돔 폭 대비) 띄울지. */
+const val HUB_SIDE_OFFSET_FRACTION = 0.81f
+
+/** 챕터가 바뀔 때 새 가운데 돔이 살짝 튀어오르는 전환 시간(ms). */
+const val HUB_CAROUSEL_MS = 260
+
+/** 캐러셀 각 자리에 놓이는 챕터 — 왼쪽은 이전, 오른쪽은 다음(4챕터 순환). */
+fun hubCarouselChapter(center: HubChapter, slot: HubSlot): HubChapter = when (slot) {
+    HubSlot.LEFT -> hubChapterStep(center, -1)
+    HubSlot.CENTER -> center
+    HubSlot.RIGHT -> hubChapterStep(center, +1)
+}
+
+/** 퍼즐 배경 챕터 → 허브 챕터. 같은 온실이면 같은 챕터다. */
+fun hubChapterOfPuzzle(chapter: PuzzleChapter): HubChapter =
+    HubChapter.entries.first { it.greenhouseId == chapter.greenhouseId }
+
+/**
+ * 스테이지 번호 → 허브 챕터. v14 부터는 퍼즐 배경을 고르는 [puzzleChapterForStage] 와
+ * 같은 함수에서 뽑아 첫 진입 화면의 선택 챕터가 항상 퍼즐 챕터와 일치한다.
+ */
+fun hubChapterForStage(stage: Int): HubChapter = hubChapterOfPuzzle(puzzleChapterForStage(stage))
+
+/** 돔 받침대 앞 리본 이름표 문구(영문 세리프). */
+fun hubRibbonName(chapter: HubChapter): String = chapter.labelEn
+
+/** 돔 이름표 아래 진행 배지 문구 — 열림 `⭐ 12/30`, 잠김 `🔒 잠김`. */
+fun hubRibbonBadgeText(chapter: HubChapter, starsOf: (Int) -> Int, unlocked: Boolean): String =
+    if (unlocked) "⭐ ${hubChapterStars(chapter, starsOf)}/${hubChapterMaxStars(chapter)}" else "🔒 잠김"
+
 /** 챕터에 속한 스테이지 번호 범위(양끝 포함). */
 fun hubChapterStages(chapter: HubChapter): IntRange = chapter.stageFrom..chapter.stageTo
 
@@ -71,8 +112,7 @@ fun hubChapterBadgeText(chapter: HubChapter, starsOf: (Int) -> Int, unlocked: Bo
 fun hubPlayStageText(nextStage: Int): String = "STAGE $nextStage"
 
 /** 스테이지 번호가 어느 허브 챕터인지. */
-fun hubChapterOfStage(stage: Int): HubChapter =
-    HubChapter.entries.firstOrNull { stage in it.stageFrom..it.stageTo } ?: HubChapter.SUNLIT
+fun hubChapterOfStage(stage: Int): HubChapter = hubChapterForStage(stage)
 
 // ---- 퍼즐 HUD · 결과 팝업 미니멀 배지 ----
 

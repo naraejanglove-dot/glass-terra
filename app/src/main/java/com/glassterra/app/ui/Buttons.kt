@@ -45,6 +45,14 @@ enum class IconKind {
     ARROW_RIGHT, CLOSE, CALENDAR, GRID, LEAF,
 }
 
+/** v14 로비 v2.2 딥그린 유리 + 금빛 테두리 톤의 금색. */
+val LobbyGold = Color(0xFFFFD98A)
+
+/** v14 로비 리본·배지의 딥그린 바탕색(반투명). */
+val LobbyDeepGreenTop = Color(0xF0245944)
+val LobbyDeepGreenBottom = Color(0xF00E3129)
+val LobbyCreamText = Color(0xFFFFF6DC)
+
 /** 상단 바·팝업에 쓰는 작은 유리 버튼(아이콘은 직접 그린다). [light] = v2.10 밝은 크림 유리 톤. */
 @Composable
 fun GlassIconButton(
@@ -57,6 +65,8 @@ fun GlassIconButton(
     light: Boolean = true,
     // v13: 허브 보조 버튼처럼 둥근 원형 버튼이 필요할 때
     circle: Boolean = false,
+    // v14: 로비 v2.2 톤 — 밝은 흰 카드 대신 반투명 딥그린 유리 + 금빛 테두리
+    deepGlass: Boolean = false,
 ) {
     Box(
         modifier = modifier
@@ -68,22 +78,32 @@ fun GlassIconButton(
             )
             .glassChip(
                 corner = if (circle) 50.dp else 12.dp,
-                accent = if (light) {
+                accent = if (deepGlass) {
+                    if (highlighted) LobbyGold else Sunlit.Brass.copy(alpha = 0.60f)
+                } else if (light) {
                     if (highlighted) Sunlit.Brass else Sunlit.Brass.copy(alpha = 0.55f)
                 } else {
                     if (highlighted) GT.Accent else GT.Line
                 },
-                top = if (light) {
+                top = if (deepGlass) {
+                    if (highlighted) Color(0xE0205449) else Color(0xD918463E)
+                } else if (light) {
                     if (highlighted) Color(0xFFFFFCF2) else Color(0xFFE9F2EA)
                 } else {
                     if (highlighted) Color(0xFF1D505C) else Color(0xFF0C2C34)
                 },
-                bottom = if (light) {
+                bottom = if (deepGlass) {
+                    if (highlighted) Color(0xE00C2C25) else Color(0xD9082420)
+                } else if (light) {
                     if (highlighted) Color(0xFFE7F3EB) else Color(0xFFD8E8DD)
                 } else {
                     if (highlighted) Color(0xFF0B2C35) else Color(0xFF061D23)
                 },
-                accentAlpha = if (highlighted) 0.80f else 0.30f,
+                accentAlpha = if (deepGlass) {
+                    if (highlighted) 0.95f else 0.55f
+                } else {
+                    if (highlighted) 0.80f else 0.30f
+                },
             )
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
@@ -96,12 +116,14 @@ fun GlassIconButton(
             val w = this.size.width
             val h = this.size.height
             val stroke = Stroke(width = w * 0.12f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            val tint = if (light) {
+            val tint = if (deepGlass) {
+                if (highlighted) Color(0xFFFFF6DC) else Color(0xCCE9F3E4)
+            } else if (light) {
                 if (highlighted) Sunlit.Ink else Sunlit.InkSoft.copy(alpha = 0.60f)
             } else {
                 if (highlighted) GT.Text else GT.TextDim.copy(alpha = 0.6f)
             }
-            val offColor = if (light) Sunlit.Warning else GT.Warning
+            val offColor = if (deepGlass) Color(0xFFFFB0A0) else if (light) Sunlit.Warning else GT.Warning
             fun p(x: Float, y: Float) = Offset(x * w, y * h)
             when (icon) {
                 IconKind.BACK -> {

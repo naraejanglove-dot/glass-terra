@@ -395,3 +395,12 @@ Galaxy S21 녹화 영상(`v0.8.0-guide`)에서 확인된 4가지를 고쳤다(�
 - **온실·도감 미니멀 정리** (`ui/GreenhouseScreen.kt` · `ui/CodexScreen.kt`): 온실 상단 `💧 25` · `🌱 1` · `✨ 0/4` 아이콘 배지, 무대 위 복원 패널·잠긴 온실 긴 카드·식물 선택 칩 줄 제거로 장면이 주인공; 도감은 `🔍 3/12` · `🌺 1/12` 배지와 짧은 카드.
 - **빌드**: `versionCode 13`, `versionName "1.0.0-rc2"` — `downloads/glass-terra-v13-debug.apk`(v2 서명, v12 와 같은 디버그 인증서). `:core:test` 102개 · `:app:testDebugUnitTest` 106개(기존 94 + 신규 12) 통과.
 - 상세 설계·모듈 표는 `docs/glass-terra-rules-v1.md` §44.
+
+## v1.0.0-rc3 — v14 로비 v2.2 싱크 업 · 60fps 최적화
+
+`v13` 실기 영상 피드백에 맞춰 초기 화면을 `v2.2_p3` 에 더 가깝게 다듬고, 로비·퍼즐·결과 팝업의 매 프레임 재구성과 할당·오버드로우를 걷어 냈다(규칙·밸런스 `core/` 와 저장 키는 그대로).
+
+- **초기 화면 v2.2 싱크 업** (`ui/StageSelectScreen.kt` · `HubModel.kt` · `Buttons.kt`): 첫 진입 챕터를 `puzzleChapterForStage(nextStageToPlay())` 와 같은 함수(`hubChapterForStage`)에서 뽑아 항상 일치(스테이지 1 = 햇살 온실). 로고 아래 흰 챕터명 알약 제거 + `GLASS TERRA` 로고 37sp 입체(어두운 층·유리 그라디언트·금빛 타원 링). **3단 유리 돔 캐러셀** — 가운데 큰 돔 + 양옆 이전/다음 돔(`scale 0.62` · `alpha 0.78`), 양옆 돔이나 `<` `>` 탭으로 260ms 톡 튀어오르며 전환. 이름표·별/잠금 배지는 돔 받침대 앞 콤팩트 딥그린·금빛 리본(`Sunny Greenhouse` · `⭐ 12/30` / `🔒 잠김`)으로 이동. 상단 `? 🔊 ⚙ 🏆` · 좌우 화살표 · 보조 원형 버튼은 반투명 딥그린 유리 + 금빛 테두리(`GlassIconButton(deepGlass)`), `PLAY` 버튼 양끝에 꽃·잎사귀 장식.
+- **60fps 최적화**: `StageSelectScreen` 돔 부유·전환은 `graphicsLayer`/Canvas 람다 안에서만 읽기, `ResultOverlay` 는 `Animatable` 등장 1초 후 재구성 0(`el: () -> Float`), `SunflowerButton`·`GreenhouseScreen` 탭/물주기/토스트·`AchievementToast` 의 컴포지션 clock 읽기 제거. 신규 `BoardSpriteCache` 로 유리 타일·빈 칸 패드를 `ImageBitmap` 스프라이트로 한 번만 구워 `drawImage` 로 찍고, `BoardCanvas`·`PuzzleBackdrop` 은 `drawWithCache` 로 기하·Path·브러시를 캐시, 파편·빛줄기 Path 는 `rewind` 재사용, `drawOutlinedText` Typeface 캐시. `GlassTerraApp` 은 로비·퍼즐에서 가려진 `GreenhouseBackground` 를 아예 구성하지 않고, 빛가루 26→14 · 보드 입자 20→12 · 빛줄기 4→3 및 가산광 남용을 줄였다.
+- **빌드**: `versionCode 14`, `versionName "1.0.0-rc3"` — `downloads/glass-terra-v14-debug.apk`(v2 서명, v13 과 같은 디버그 인증서). `:core:test` 102개 · `:app:testDebugUnitTest` 111개(기존 106 + 신규 `LobbyCarouselV14Test` 5) 통과.
+- 상세 설계·모듈 표는 `docs/glass-terra-rules-v1.md` §45.

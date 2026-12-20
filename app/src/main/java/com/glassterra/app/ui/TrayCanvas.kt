@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
@@ -46,6 +47,8 @@ fun TrayCanvas(
     onDragCancel: () -> Unit = {},
     onLocated: (LayoutCoordinates) -> Unit = {},
 ) {
+    // v14: 트레이 타일도 스프라이트 캐시로 찍는다(매 프레임 drawGem 의 Path·그라디언트 할당 제거).
+    val spriteCache = remember { BoardSpriteCache() }
     Canvas(
         modifier = modifier
             .onGloballyPositioned { onLocated(it) }
@@ -300,7 +303,8 @@ fun TrayCanvas(
                             ambient = ambient,
                         )
                     } else {
-                        drawGem(
+                        drawCachedGem(
+                            cache = spriteCache,
                             center = center,
                             r = r * (if (isSel) 1.04f else 0.96f),
                             color = tile.color!!,

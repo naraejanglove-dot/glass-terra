@@ -1,5 +1,8 @@
 package com.glassterra.app.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -69,29 +72,36 @@ fun ResultOverlay(
     onExit: () -> Unit,
     onOpenGreenhouse: (() -> Unit)? = null,
 ) {
-    val shownAt = remember(result) { clock.nowMs }
-    val now = clock.nowMs
-    val el = ((now - shownAt) / 1000f).coerceAtLeast(0f)
-    val appear = easeOutCubic(el / 0.22f)
+    // v14: 프레임 시계를 재구성 단계에서 읽지 않는다.
+    // 등장 진행도(0→1초)는 Animatable 로 한 번만 돌리고, 값은 graphicsLayer/Canvas 람다 안에서만 읽는다.
+    val enter = remember(result) { Animatable(0f) }
+    LaunchedEffect(result) {
+        enter.snapTo(0f)
+        enter.animateTo(1f, tween(1000, easing = LinearEasing))
+    }
+    val el: () -> Float = remember(enter) { { enter.value } }
+    fun appearOf(e: Float): Float = easeOutCubic((e / 0.22f).coerceIn(0f, 1f))
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Sunlit.Scrim.copy(alpha = 0.72f * appear))
+            .graphicsLayer { alpha = 0.72f * appearOf(el()) }
+            .background(Sunlit.Scrim)
             // 팝업 바깥 터치가 보드·트레이로 내려가지 않게 막는다
             .pointerInput(Unit) { detectTapGestures { } },
         contentAlignment = Alignment.Center,
     ) {
-        val cardScale = 0.86f + 0.14f * easeOutBack(appear)
         val cleared = result is StageResult.Cleared
         Column(
             modifier = Modifier
                 .padding(horizontal = 16.dp)
                 .fillMaxWidth()
                 .graphicsLayer {
-                    scaleX = cardScale
-                    scaleY = cardScale
-                    alpha = appear
+                    val a = appearOf(el())
+                    val s = 0.86f + 0.14f * easeOutBack(a)
+                    scaleX = s
+                    scaleY = s
+                    alpha = a
                 }
                 .creamPanel(
                     corner = 26.dp,
@@ -105,7 +115,7 @@ fun ResultOverlay(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             when (result) {
-                is StageResult.Cleared -> ClearContent(result, el, shownAt, session, onNext, onRetry, onExit, onOpenGreenhouse)
+                is StageResult.Cleared -> ClearContent(result, el, session, onNext, onRetry, onExit, onOpenGreenhouse)
                 is StageResult.Failed -> FailContent(result, session, onRetry, onExit, onOpenGreenhouse)
             }
         }
@@ -116,8 +126,7 @@ fun ResultOverlay(
 @Composable
 private fun ClearContent(
     r: StageResult.Cleared,
-    el: Float,
-    shownAt: Long,
+    el: () -> Float,
     session: GameSession,
     onNext: () -> Unit,
     onRetry: () -> Unit,
@@ -131,7 +140,7 @@ private fun ClearContent(
     val daily = r.daily
 
     // 별이 하나씩 터질 때 반짝임 소리
-    LaunchedEffect(shownAt) {
+    LaunchedEffect(r) {
         for (i in 0 until data.stars) {
             delay(if (i == 0) 260L else 150L)
             session.sfx.play(Sfx.STAR, volume = 0.75f, rate = 1f + 0.06f * i)
@@ -166,7 +175,6 @@ private fun ClearContent(
     StarsDisplay(stars = data.stars, el = el)
 
     // ---- 빛나는 유리 돔 꽃 일러스트 ----
-    val domeP = easeOutCubic(((el - 0.12f) / 0.40f).coerceIn(0f, 1f))
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -174,9 +182,12 @@ private fun ClearContent(
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.fillMaxSize()) {
+            // v14: 등장 진행도는 그리기 람다 안에서만 읽는다(매 프레임 재구성 없음)
+            val e = el()
+            val domeP = easeOutCubic(((e - 0.12f) / 0.40f).coerceIn(0f, 1f))
             // 따뜻한 금빛 아우라 + 아주 천천히 도는 빛살
             val c = Offset(size.width * 0.5f, size.height * 0.52f)
-            val breathe = 0.875f + 0.125f * sin(el * 2.4f)
+            val breathe = 0.875f + 0.125f * sin(e * 2.4f)
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(Color(0xFFFFE9A8).copy(alpha = 0.72f * domeP), Color(0xFFFFD98A).copy(alpha = 0.28f * domeP), Color.Transparent),
@@ -187,26 +198,26 @@ private fun ClearContent(
                 center = c,
             )
             for (k in 0 until 8) {
-                val a = Math.toRadians(k * 45.0 + el * 18.0)
+                val a = Math.toRadians(k * 45.0 + e * 18.0)
                 val dx = kotlin.math.cos(a).toFloat()
                 val dy = kotlin.math.sin(a).toFloat()
                 drawLine(
                     color = Color(0xFFFFF0B8).copy(alpha = 0.55f * domeP),
                     start = Offset(c.x + dx * size.height * 0.26f, c.y + dy * size.height * 0.26f),
-                    end = Offset(c.x + dx * size.height * (0.42f + 0.05f * sin(el * 3f + k)), c.y + dy * size.height * (0.42f + 0.05f * sin(el * 3f + k))),
+                    end = Offset(c.x + dx * size.height * (0.42f + 0.05f * sin(e * 3f + k)), c.y + dy * size.height * (0.42f + 0.05f * sin(e * 3f + k))),
                     strokeWidth = 2.2.dp.toPx(),
                     cap = StrokeCap.Round,
                 )
             }
             // 반짝임 별가루
-            val tw = 0.5f + 0.5f * sin(el * 5f)
+            val tw = 0.5f + 0.5f * sin(e * 5f)
             for (i in 0 until 7) {
                 val ang = i * 2.399963f + 0.4f
                 val dist = size.height * (0.28f + 0.16f * ((i % 3) / 2f))
                 val px = c.x + kotlin.math.cos(ang) * dist * 1.25f
                 val py = c.y + kotlin.math.sin(ang) * dist * 0.86f
                 val s = (3.0f + 1.6f * ((i + 1) % 3) + 1.6f * tw) * density
-                drawPath(starPath(Offset(px, py), s, s * 0.36f, points = 4, rotationDeg = el * 20f * (if (i % 2 == 0) 1f else -1f)), Color(0xFFFFF6D0).copy(alpha = domeP * (0.55f + 0.35f * tw)))
+                drawPath(starPath(Offset(px, py), s, s * 0.36f, points = 4, rotationDeg = e * 20f * (if (i % 2 == 0) 1f else -1f)), Color(0xFFFFF6D0).copy(alpha = domeP * (0.55f + 0.35f * tw)))
             }
         }
         Image(
@@ -216,6 +227,7 @@ private fun ClearContent(
             modifier = Modifier
                 .height(146.dp)
                 .graphicsLayer {
+                    val domeP = easeOutCubic(((el() - 0.12f) / 0.40f).coerceIn(0f, 1f))
                     alpha = domeP
                     scaleX = 0.78f + 0.22f * easeOutBack(domeP)
                     scaleY = 0.78f + 0.22f * easeOutBack(domeP)
@@ -233,11 +245,12 @@ private fun ClearContent(
         verticalAlignment = Alignment.Top,
     ) {
         for ((idx, badge) in rewards.withIndex()) {
-            val p = ((el - 0.34f - 0.09f * idx) / 0.26f).coerceIn(0f, 1f)
-            val s = if (p <= 0f) 0.6f else 0.6f + 0.4f * easeOutBack(p)
             RewardBadgeView(
                 badge = badge,
                 modifier = Modifier.graphicsLayer {
+                    // 진행도는 그리기 단계에서만 읽는다
+                    val p = ((el() - 0.34f - 0.09f * idx) / 0.26f).coerceIn(0f, 1f)
+                    val s = if (p <= 0f) 0.6f else 0.6f + 0.4f * easeOutBack(p)
                     alpha = p
                     scaleX = s
                     scaleY = s
@@ -491,8 +504,9 @@ private fun FailContent(
 
 /** 별 3개가 획득 수만큼 순서대로 톡 튀어나오는 표시 (큼직한 금빛 별). */
 @Composable
-private fun StarsDisplay(stars: Int, el: Float) {
+private fun StarsDisplay(stars: Int, el: () -> Float) {
     Canvas(modifier = Modifier.width(240.dp).height(76.dp)) {
+        val e = el()
         val cy = size.height * 0.50f
         val gap = size.width / 3f
         for (i in 0 until 3) {
@@ -506,7 +520,7 @@ private fun StarsDisplay(stars: Int, el: Float) {
                 drawPath(path, Sunlit.Brass.copy(alpha = 0.55f), style = Stroke(width = 1.8.dp.toPx()))
                 continue
             }
-            val p = ((el - appearAt) / 0.30f).coerceIn(0f, 1f)
+            val p = ((e - appearAt) / 0.30f).coerceIn(0f, 1f)
             if (p <= 0f) {
                 val path = starPath(center, 23.dp.toPx(), 10.dp.toPx())
                 drawPath(path, Color(0xFFE3ECE4))
@@ -514,7 +528,7 @@ private fun StarsDisplay(stars: Int, el: Float) {
             }
             val scale = easeOutBack(p)
             val radius = 28.dp.toPx() * (0.6f + 0.4f * scale)
-            val pulse = 0.6f + 0.4f * sin(el * 4f + i)
+            val pulse = 0.6f + 0.4f * sin(e * 4f + i)
             drawCircle(Color(0xFFFFD772).copy(alpha = 0.24f * (1f - p) + 0.16f * pulse), radius = radius * 1.42f, center = center)
             val path = starPath(center, radius, radius * 0.44f)
             drawPath(path, Color(0xFFE9B23C))
