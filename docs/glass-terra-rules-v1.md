@@ -1496,3 +1496,90 @@ Galaxy S21 실기기 녹화 영상(`v0.8.0-guide`)에서 확인된 UI 겹침·�
 ```
 - APK: `downloads/glass-terra-v12-debug.apk` (`versionCode 12`, `versionName 1.0.0-rc1`, v2 서명 · 기존 디버그 인증서와 동일).
 - 실제 기기(에뮬레이터 포함) 실행·시각 확인은 이 작업 환경에 기기가 없어 **미확인**이다.
+
+## 44. v1.0.0-rc2 — 스토어게임 아트·허브·미니멀 리뉴얼 (v13)
+
+`v12` 실기기 영상에서 "진짜 스토어 게임이 아니라 정보 화면(대시보드)처럼 보인다"는 피드백을 반영해,
+**글자를 70% 덜어내고 아트·아이콘이 주인공인 스토어 게임 UI**로 한 번 크게 재구축했다.
+미소녀 캐릭터·과금 상점 UI는 넣지 않고 보태니컬·유리·꽃·햇살 아트에 집중한다.
+규칙·스테이지·점수 밸런스(`core/`)와 저장 키는 변경하지 않는다.
+
+### 44.1 새 게임 아트 에셋 (`res/drawable-nodpi/`, `tools/dome_cutout.py`, `tools/art/*_raw.png`)
+
+`images` 도구로 `v2.2` 메인 온실 허브·무드보드 수준의 일러스트를 새로 뽑았다(인물 없음).
+
+| 리소스 | 크기 | 내용 | 원본 |
+|---|---|---|---|
+| `lobby_conservatory_bg.webp` | 756×1344 | 햇살이 쏟아지는 화사한 유리 온실 로비 풀 일러스트(흰 철제 유리 아치·천창·꽃·덩굴·오크 테이블). 가운데는 유리 돔을 놓을 여백 | `tools/art/lobby_conservatory_bg_raw.png` |
+| `dome_sunlit.webp` | 720×960 RGBA | 햇살 온실 유리 돔 테라리움(백색 정자·폭포 연못·흰 꽃·다이아 수정) | `tools/art/dome_sunlit_raw.png` |
+| `dome_autumn.webp` | 720×960 RGBA | 가을 온실 유리 돔(홍단풍·정자 등불·연못) | `tools/art/dome_autumn_raw.png` |
+| `dome_moonlit.webp` | 720×960 RGBA | 달빛 온실 유리 돔(푸른 장미·달·등불) | `tools/art/dome_moonlit_raw.png` |
+| `dome_winter.webp` | 720×960 RGBA | 겨울 온실 유리 돔(눈 덮인 소나무·얼음 분수·설경 정자) | `tools/art/dome_winter_raw.png` |
+| `clear_dome.webp` | 720×720 RGBA | 클리어 팝업용 빛나는 유리 돔과 분홍 백합 일러스트 | `tools/art/clear_dome_raw.png` |
+
+- **컷아웃** (`tools/dome_cutout.py`): `plant_cutout.py` 와 같은 방식(가장자리 흰 배경 플러드필 → 거리 변환 알파·흰 테두리 번짐 제거 → 정해진 캔버스에 PAD 3% 여백으로 배치). `clear_dome` 은 돔 밖 크림빛 빛무리·광선이 플러드필을 막아 흰 조각이 남으므로, 밝고 채도 낮은 픽셀을 전역 배경으로 보고 가장 큰 덩어리 + 구멍 메우기 + 가우시안 윤곽 매끄럽기로 처리한다.
+
+### 44.2 첫 화면 — `v2.2` 메인 온실 허브 + 스테이지 목록 시트 (`ui/StageSelectScreen.kt` · `ui/HubModel.kt` · `ui/Buttons.kt`)
+
+- **상단 미니멀 HUD**: `💧 25` · `⭐ 12/90` 아이콘 배지 + 글자 없는 아이콘 버튼 4개(`?` 도움말 · `🔊` 효과음 토글 · `⚙` 설정 · `🏆` 업적). 기존 능력치 알약·부스터 충전 칩·일일 도전 카드·이어하기 버튼은 허브에서 걷어냈다.
+- **로고**: `GLASS TERRA` 세리프 이탤릭 로고 + 크림빛 아우라 + 금빛 잎·실금 장식(`HubLogo`).
+- **중앙 유리 돔 테라리움**: `lobby_conservatory_bg` 풀 블리드 배경 위에 챕터 돔(`dome_{sunlit,autumn,moonlit,winter}.webp`)을 살짝 떠다니게(±4dp) 배치. 좌우 화살표 원형 버튼(`GlassIconButton` 신규 `circle` 톤)으로 순환하는 4챕터 **햇살 → 가을 → 달빛 → 겨울**(`HubChapter`: 1~10 / 11~15 / 16~20 / 21~30).
+  - 열린 챕터는 `⭐ 12/30` 배지, 잠긴 챕터는 돔을 흐리게 + 중앙 `🔒` 자물쇠 + `🔒 잠김` 배지. 챕터 이름 리본(`Sunny Greenhouse` 등)과 4점 인디케이터.
+  - 챕터 잠금은 기존 `Garden.isGreenhouseUnlocked`(온실 복원 체인)와 같은 값을 쓴다.
+- **하단 주인공 `PLAY · STAGE N` 버튼** (`HubPlayButton`): 에메랄드 유리 그라디언트 + 금빛 테두리 + 위쪽 유리 광택 + 양끝 잎 장식·별 반짝임을 Canvas 로 그린 큰 3D 버튼. `N` 은 `store.nextStageToPlay()`.
+- **보조 원형 아이콘 버튼 2개**: `📅 일일 도전`(달력 아이콘, 오늘 미클리어 빨간 점, 연속 일수 `🔥3` 배지) · `🗺 스테이지`(격자 아이콘 → 1~30 목록 시트).
+- **스테이지 목록 시트** (`StageListSheet`): 아래에서 올라오는 크림 유리 시트(바깥 터치·뒤로 가기로 닫힘). 헤더에 `✂️ n` · `🔄 n` 부스터 칩(물방울 10개 충전 포함), 2열 스테이지 카드(번호·이름·별 + `💥 2` `🌈 1` 같은 아이콘 목표 배지와 기믹 이모지 `💎🌻🔒✂️🔄`), 하단에 `💧`·`🌱` 배지와 `모두 열기` 토글·버전 문구.
+- **`HubModel.kt` 신규(순수 Kotlin)**: `HubChapter`·`hubDomeRes`/`clearDomeRes`/`lobbyBackgroundRes`·`hubChapterStep`·`hubChapterStars`/`hubChapterMaxStars`·`hubStarText`·`hubChapterBadgeText`·`hubPlayStageText`·`hubChapterOfStage`, 목표 배지 `goalBadgeEmoji`/`goalBadgeText`/`goalBadgeDescription`/`goalBadgeShort`, 부스터 `boosterBadgeText`/`boosterIsDim`, 보상 `RewardBadge`/`clearRewardBadges`, `chapterClearBadge`.
+- **`Buttons.kt`**: `IconKind` 에 `ARROW_RIGHT`·`CLOSE`·`CALENDAR`·`GRID`·`LEAF` 추가, `GlassIconButton(circle = true)` 원형 톤, 새 `IconBadge(glyph, text, light, done)` (`💧 25` · `💥 0/2` · `✨ 0/4` 같은 아이콘+숫자 배지).
+
+### 44.3 퍼즐 화면 · 클리어 팝업 글자 70% 걷어내기 (`ui/GameScreen.kt` · `ui/ResultOverlay.kt`)
+
+- **퍼즐 화면** (`GameScreen.kt`):
+  - 보드 위 상시 안내 문장(`"빈 칸에는 아무 색…"`, `"손을 떼면 타일이 놓여요…"` 등 `hintText` 2줄 블록) **전부 제거** — 설명은 상단 `?` 버튼의 게임 설명 시트에서만.
+  - 상단 바는 `←` · 스테이지/제목 · `?` · `↻` 만 남기고 음악·효과음·햅틱 토글 버튼은 게임 밖 설정 시트로 일원화(`GameScreen` 시그니처에서 `sfxOn`/`bgmOn`/`hapticsOn`/`onToggle*` 제거).
+  - 목표 알약 `총 폭발 0/2` → **`💥 0/2`**, `연쇄 폭발 0/2` → **`🌈 0/2`** (`goalBadgeEmoji`; 색 폭발 목표는 색 보석 점 + `0/2`, 최대 연쇄 `🔥`, 점수 `💎`, 봉인 `🔓`). 목표 배지는 달성 시 금빛.
+  - 남은 이동·점수는 숫자 중심의 작은 유리 알약(`22` + 작은 `이동`, `💎 1,230`).
+  - 하단 부스터 버튼 `가위 없음`/`새로고침 없음` → **`✂️ n` / `🔄 n`** (직접 그린 가위·새로고침 글리프 + 큰 숫자만; 0개·사용 불가는 흐리게 0.48 알파, 1 이상은 선명한 배지, 가위 선택 중에는 작은 `선택` 표시).
+  - 태양꽃 버튼은 꽃 아이콘·에너지 3칸·보유 배지만(라벨 제거, 선택 중 `선택`). 프리즘 색 선택 팝업도 부제 문장 제거.
+- **클리어 팝업** (`ResultOverlay.kt`):
+  - 금빛 그라디언트 **`STAGE CLEAR!`**(일일 도전은 `DAILY CLEAR!`) + 작은 `STAGE n` + 큼직한 금빛 별 3개(순서대로 튀어나옴) + **`clear_dome.webp`** 빛나는 유리 돔 꽃 일러스트(금빛 아우라·회전 빛살·별가루 Canvas 연출).
+  - 영수증식 `폭발 점수 / 남은 이동 보너스 / 클리어 보너스` 3칸과 `최고 기록`·`최초 클리어 보너스 포함`·온실 유입 안내 칩·긴 챕터 안내 문장 전부 제거. **보상 아이콘 배지 2~3개**(`⭐ 640` · `💧 +20` · 씨앗이 있으면 `🌱 +1`)만 `clearRewardBadges` 로 표시.
+  - 짧은 배지 한 줄(있을 때만): `🏆 챕터 N 완료` · `🌿 복원 N단계` · `🔥 N일 연속` · `🏆 <새 업적>`.
+  - 버튼: 큰 메인 **`다음 스테이지`** + 원형 아이콘 보조 버튼 **`다시` · `목록` · `온실`** (마지막 스테이지·일일 도전은 메인 `목록`/`스테이지 목록` + `다시` · `온실`).
+- **실패 팝업**: `아쉬워요!` + 실패 사유 한 줄 + 목표 아이콘 배지(`💥 1/2`)만. `💧 15 이어하기`(이동 +3) · `다시 도전` · `목록` · `온실`. 긴 안내 문장 제거.
+
+### 44.4 온실 · 도감 미니멀 정리 (`ui/GreenhouseScreen.kt` · `ui/CodexScreen.kt`)
+
+- **온실** (`GreenhouseScreen.kt`):
+  - 상단 `물방울 0 / 씨앗 0 / 복원 0/4` 텍스트 알약 → **`💧 25` · `🌱 1` · `✨ 0/4`** 아이콘 배지. 헤더의 긴 영문 부제와 음악·효과음·햅틱 토글 제거(도움말 `?` · 설정 `⚙` 만).
+  - 무대 위 복원 진행도 패널(상단 배지와 중복) 제거, 온실 4곳 선택 칩의 `열림/잠김` 둘째 줄 제거(잠김은 `🔒 이름`) → 유리 온실 장면이 무대의 주인공으로 시원하게 드러난다.
+  - 잠긴 온실의 긴 해금 안내 카드(무대 위 잠금 카드와 중복) 제거, 식물 3종 선택 칩 줄(무대 위 화분 탭과 중복) 제거.
+  - 식물 상세 패널: `씨앗 → 새싹 → 성장 → 개화` 문장·`획득 경로` 문장 제거, 설명은 2줄 말줄임. 버튼은 `💧 n 물 주기` / `🌱 1개로 깨우기` 로 짧게(부제 `wateringSubText` 유지).
+- **도감** (`CodexScreen.kt`): 헤더 부제·사운드 토글 제거(`?` · `⚙`), 수집 현황은 **`🔍 3/12` · `🌺 1/12`** 아이콘 배지 + 진행 바(완성 시 `🏆`), 온실별 묶음 머리는 `🔍 x/3` · `🌺 y/3`(잠김 `🔒`), 카드의 중복 문장(`발견 기록`·`개화하면 …` 줄) 제거 및 설명 3줄 말줄임.
+
+### 44.5 구현 모듈·검증
+
+| 파일 | 변경·추가 |
+|---|---|
+| `tools/dome_cutout.py` | **신규** — 유리 돔 4종 + `clear_dome` 컷아웃·WebP 변환(빛무리 전역 제거·윤곽 매끄럽기 포함) |
+| `tools/art/lobby_conservatory_bg_raw.png` · `dome_{sunlit,autumn,moonlit,winter}_raw.png` · `clear_dome_raw.png` | **신규** — `images` 생성 원본 6장 |
+| `res/drawable-nodpi/lobby_conservatory_bg.webp` · `dome_*.webp` · `clear_dome.webp` | **신규** 아트 에셋 6개 (로비 배경 251KB + 돔 5종 54~127KB) |
+| `ui/HubModel.kt` | **신규** — 허브 챕터·미니멀 배지 문구 순수 모델 |
+| `ui/StageSelectScreen.kt` | **전면 재작성** — v2.2 메인 온실 허브(상단 HUD·로고·유리 돔 카루셀·PLAY 버튼·원형 보조 버튼) + 스테이지 1~30 시트 |
+| `ui/Buttons.kt` | `IconKind` 5종 추가, `GlassIconButton(circle)`, `IconBadge` 신규 |
+| `ui/GameScreen.kt` | 힌트 블록 제거, 상단 바 축소, `GoalBadges`(아이콘 목표), 이동·점수 알약, `BoosterCountButton`(아이콘+숫자), 태양꽃·프리즘 팝업 문구 축소 |
+| `ui/ResultOverlay.kt` | **전면 재작성** — `STAGE CLEAR!` + 별 3개 + `clear_dome` 일러스트 + 보상 배지 2~3개 + `다음 스테이지`/`다시`·`목록`·`온실` 미니 버튼, 실패 팝업 간소화 |
+| `ui/GreenhouseScreen.kt` | 아이콘 배지(💧🌱✨), 중복 패널·카드·식물 칩 줄 제거, 헤더·상세 패널 문구 축소, 시그니처에서 사운드 토글 인자 제거 |
+| `ui/CodexScreen.kt` | 헤더·묶음 머리 아이콘 배지, 중복 문장 제거, 사운드 토글 인자 제거 |
+| `GlassTerraApp.kt` | 바뀐 `StageSelectScreen`/`GameScreen`/`GreenhouseScreen`/`CodexScreen` 호출 정리 |
+| `app/build.gradle.kts` | `versionCode 13`, `versionName "1.0.0-rc2"` |
+| `app/src/test/.../ui/MinimalUiTest.kt` | **신규** JUnit 12개 — 허브 챕터·돔 리소스·목표/부스터/보상 배지 문구 검증 |
+
+검증 명령:
+```bash
+./gradlew :core:test                                   # 102개 통과
+./gradlew :app:testDebugUnitTest                       # 106개 통과 (기존 94 + 신규 12)
+./gradlew :app:assembleDebug -Duser.home=$HOME         # BUILD SUCCESSFUL → 1.0.0-rc2 (versionCode 13)
+```
+- APK: `downloads/glass-terra-v13-debug.apk` (`versionCode 13`, `versionName 1.0.0-rc2`, v2 서명 · v12 와 같은 디버그 인증서 SHA-256 `1c0db064…2e0b6`).
+- 실제 기기(에뮬레이터 포함) 실행·시각 확인은 이 작업 환경에 기기가 없어 **미확인**이다.

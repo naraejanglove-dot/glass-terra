@@ -43,6 +43,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,12 +71,6 @@ import kotlin.math.sin
 fun GameScreen(
     session: GameSession,
     clock: FrameClock,
-    sfxOn: Boolean,
-    bgmOn: Boolean,
-    hapticsOn: Boolean,
-    onToggleSfx: () -> Unit,
-    onToggleBgm: () -> Unit,
-    onToggleHaptics: () -> Unit,
     onExit: () -> Unit,
     onOpenHelp: () -> Unit = {},
     onOpenGreenhouse: () -> Unit = {},
@@ -225,55 +221,8 @@ fun GameScreen(
                     }
                 }
                 GlassIconButton(
-                    icon = if (bgmOn) IconKind.MUSIC_ON else IconKind.MUSIC_OFF,
-                    size = 34.dp,
-                    highlighted = bgmOn,
-                    light = false,
-                    onClick = {
-                        session.clickSound()
-                        onToggleBgm()
-                    },
-                )
-                Spacer(Modifier.width(4.dp))
-                GlassIconButton(
-                    icon = if (sfxOn) IconKind.SOUND_ON else IconKind.SOUND_OFF,
-                    size = 34.dp,
-                    highlighted = sfxOn,
-                    light = false,
-                    onClick = {
-                        session.clickSound()
-                        onToggleSfx()
-                    },
-                )
-                Spacer(Modifier.width(4.dp))
-                GlassIconButton(
-                    icon = if (hapticsOn) IconKind.VIBE_ON else IconKind.VIBE_OFF,
-                    size = 34.dp,
-                    highlighted = hapticsOn,
-                    light = false,
-                    onClick = {
-                        session.clickSound()
-                        onToggleHaptics()
-                    },
-                )
-                Spacer(Modifier.width(4.dp))
-                GlassIconButton(
-                    icon = IconKind.RESTART,
-                    size = 34.dp,
-                    light = false,
-                    onClick = { session.restart() },
-                )
-            }
-
-            Spacer(Modifier.height(6.dp))
-
-            // ---- HUD: 목표 진행도 + 게임 설명(?) + 남은 이동 + 점수 (유리 HUD 카드) ----
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                GoalChips(session = session, modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(6.dp))
-                GlassIconButton(
                     icon = IconKind.HELP,
-                    size = 30.dp,
+                    size = 34.dp,
                     highlighted = true,
                     light = false,
                     contentDescription = "게임 설명",
@@ -282,8 +231,23 @@ fun GameScreen(
                         onOpenHelp()
                     },
                 )
+                Spacer(Modifier.width(4.dp))
+                GlassIconButton(
+                    icon = IconKind.RESTART,
+                    size = 34.dp,
+                    light = false,
+                    contentDescription = "다시 시작",
+                    onClick = { session.restart() },
+                )
+            }
+
+            Spacer(Modifier.height(6.dp))
+
+            // ---- v13 미니멀 HUD: 아이콘 목표 배지(💥 0/2 · 🌈 0/2) + 남은 이동 + 점수 ----
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                GoalBadges(session = session, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(6.dp))
-                Column(
+                Row(
                     modifier = Modifier
                         .glassPanel(
                             corner = 14.dp,
@@ -295,72 +259,54 @@ fun GameScreen(
                             elevation = 4.dp,
                             sheen = 0.7f,
                         )
+                        .semantics { contentDescription = "남은 이동 ${session.movesRemaining}" }
                         .padding(horizontal = 10.dp, vertical = 4.dp),
-                    horizontalAlignment = Alignment.End,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(
-                            text = "이동",
-                            color = GT.TextDim,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(bottom = 4.dp),
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = "${session.movesRemaining}",
-                            color = if (session.movesRemaining <= 3) GT.Warning else GT.Text,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Black,
-                        )
-                    }
                     Text(
-                        text = "점수 ${formatScore(session.score)}",
+                        text = "${session.movesRemaining}",
+                        color = if (session.movesRemaining <= 3) GT.Warning else GT.Text,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Black,
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    Text(
+                        text = "이동",
+                        color = GT.TextDim,
+                        fontSize = 10.sp,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+                Row(
+                    modifier = Modifier
+                        .glassPanel(
+                            corner = 14.dp,
+                            top = Color(0xFF1B4E59),
+                            mid = Color(0xFF0E3541),
+                            bottom = Color(0xFF08242C),
+                            accent = GT.Gold,
+                            accentAlpha = 0.40f,
+                            elevation = 4.dp,
+                            sheen = 0.7f,
+                        )
+                        .semantics { contentDescription = "점수 ${session.score}" }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("💎", fontSize = 12.sp, maxLines = 1)
+                    Spacer(Modifier.width(3.dp))
+                    Text(
+                        text = formatScore(session.score),
                         color = GT.Gold,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Black,
+                        maxLines = 1,
                     )
                 }
             }
 
-            Spacer(Modifier.height(4.dp))
-
-            // ---- 한 줄 힌트 (상태에 따라 바뀐다) ----
-            val selTile = session.selectedTile()
-            val selColorLocal: TileColor? = selTile?.color
-            val hintText = when {
-                session.prismPick != null -> "빈 칸에 놓을 색을 골라 주세요."
-                session.scissorTarget != null -> "이 스택을 가위로 정리할까요? 아래 확인 바에서 선택해 주세요."
-                session.selectingScissors -> "가위 사용 중 · 정리할 스택을 고르세요 (봉인 칸 제외)"
-                session.selectingSunflower -> "태양꽃 사용 중 · 터뜨릴 스택을 고르세요 (봉인 칸 제외)"
-                selTile?.isPrism == true -> "‘프리즘’ 타일 선택됨 · 모든 칸에 놓을 수 있어요 (빈 칸은 색 선택)"
-                selColorLocal != null -> {
-                    // v10: 빈 칸은 빛나지 않으므로 같은 색 칸만 테두리로 안내하고, 빈 칸은 끌어다 놓으라고 알려 준다.
-                    val sameColor = session.cells.count { it != null && it.color == selColorLocal }
-                    if (sameColor > 0) {
-                        "‘${selColorLocal.labelKo}’ 타일 선택됨 · 같은 색 칸 ${sameColor}곳에 놓기 (빈 칸은 끌어다 놓기)"
-                    } else {
-                        "‘${selColorLocal.labelKo}’ 타일 선택됨 · 놓을 수 있는 빈 칸 ${session.placeableCount(selColorLocal)}곳에 끌어다 놓기"
-                    }
-                }
-                drag.active -> "손을 떼면 타일이 놓여요 · 보드 밖에서 놓으면 취소돼요"
-                else -> config.hint
-            }
-            val hintAccent = session.prismPick != null || session.selectingSunflower || session.selectingScissors ||
-                session.scissorTarget != null || selTile != null || drag.active
-            // v0.8.1-ui: 한 줄에서 끝이 잘리던 힌트를 2줄까지 읽히게 하고,
-            // 힌트 길이가 바뀔 때 보드가 위아래로 출렁이지 않게 항상 2줄 높이를 잡아 둔다.
-            Text(
-                text = hintText,
-                color = if (hintAccent) GT.Accent else GT.TextDim,
-                fontSize = 10.5.sp,
-                lineHeight = 13.5.sp,
-                minLines = 2,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 30.dp),
-            )
+            Spacer(Modifier.height(6.dp))
 
             // ---- 보드 ----
             BoardCanvas(
@@ -633,14 +579,17 @@ private fun SunflowerButton(
                 )
             }
         }
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = if (active) "대상 선택" else "태양꽃",
-            color = if (active || usable) GT.GoldLight else GT.TextDim.copy(alpha = 0.7f),
-            fontSize = 9.5.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-        )
+        // v13: 글자 대신 아이콘·점·배지로만 (선택 중일 때만 작은 `선택` 표시)
+        if (active) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "선택",
+                color = GT.GoldLight,
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -672,11 +621,9 @@ private fun PrismColorPicker(
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("프리즘 타일", color = Sunlit.Emerald, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
+            Text("💠 프리즘", color = Sunlit.Emerald, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
             Spacer(Modifier.height(2.dp))
             Text("어떤 색으로 피어날까요?", color = Sunlit.Ink, fontSize = 18.sp, fontWeight = FontWeight.Black)
-            Spacer(Modifier.height(4.dp))
-            Text("빈 칸에 놓을 색을 골라 주세요.", color = Sunlit.InkSoft, fontSize = 11.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(12.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (c in listOf(TileColor.CORAL, TileColor.MINT)) ColorChoiceTile(c, Modifier.weight(1f)) { onPick(c) }
@@ -722,9 +669,10 @@ private fun ColorChoiceTile(color: TileColor, modifier: Modifier = Modifier, onC
     }
 }
 
+/** v13: 퍼즐 HUD 미니멀 목표 배지 — `💥 0/2` · `🌈 0/2`. 색 폭발 목표는 그 색 보석 점으로 그린다. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GoalChips(session: GameSession, modifier: Modifier = Modifier) {
+private fun GoalBadges(session: GameSession, modifier: Modifier = Modifier) {
     val config = session.config ?: return
     FlowRow(
         modifier = modifier,
@@ -733,43 +681,57 @@ private fun GoalChips(session: GameSession, modifier: Modifier = Modifier) {
     ) {
         for (goal in config.goals) {
             val cur = session.goalCurrent(goal)
-            GoalChip(text = goalChipText(goal, cur), done = cur >= goal.target)
+            val done = cur >= goal.target
+            val emoji = goalBadgeEmoji(goal)
+            if (emoji != null) {
+                IconBadge(
+                    glyph = emoji,
+                    text = goalBadgeText(goal, cur),
+                    light = false,
+                    done = done,
+                    accent = GT.Gold,
+                    contentDescription = goalBadgeDescription(goal, cur),
+                )
+            } else {
+                val pal = (goal.color ?: TileColor.CORAL).palette()
+                Row(
+                    modifier = Modifier
+                        .glassChip(
+                            corner = 50.dp,
+                            accent = if (done) GT.Gold else GT.Line,
+                            top = if (done) Color(0xFF4B3D17) else Color(0xFF1A4A55),
+                            bottom = if (done) Color(0xFF2B230C) else Color(0xFF0A2A32),
+                            accentAlpha = if (done) 0.85f else 0.40f,
+                        )
+                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                        .semantics { contentDescription = goalBadgeDescription(goal, cur) },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .size(11.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(pal.main)
+                            .border(1.dp, Color.White.copy(alpha = 0.70f), RoundedCornerShape(50)),
+                    )
+                    Text(
+                        text = goalBadgeText(goal, cur),
+                        color = if (done) GT.GoldLight else GT.Text,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Black,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }
 
-@Composable
-private fun GoalChip(text: String, done: Boolean) {
-    val shape = RoundedCornerShape(50)
-    Row(
-        modifier = Modifier
-            .glassChip(
-                corner = 50.dp,
-                accent = if (done) GT.Gold else GT.Line,
-                top = if (done) Color(0xFF4B3D17) else Color(0xFF1A4A55),
-                bottom = if (done) Color(0xFF2B230C) else Color(0xFF0A2A32),
-                accentAlpha = if (done) 0.85f else 0.35f,
-            )
-            .padding(horizontal = 9.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier
-                .size(6.dp)
-                .clip(RoundedCornerShape(50))
-                .background(if (done) GT.Gold else GT.Accent.copy(alpha = 0.55f)),
-        )
-        Spacer(Modifier.width(5.dp))
-        Text(
-            text = text,
-            color = if (done) GT.GoldLight else GT.Text,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
-}
-
-/** 하단 부스터 바: 가지치기 가위 · 트레이 새로고침 버튼(사용 횟수 배지 포함, Phase 3). */
+/**
+ * v13 미니멀 부스터 바: 글자 없이 아이콘 + 보유 수만(`✂️ 0` · `🔄 0`).
+ * 보유 0이면 반투명, 1 이상이면 선명한 배지. 가위 선택 중에는 작은 `선택` 표시.
+ */
 @Composable
 private fun BoosterBar(session: GameSession, modifier: Modifier = Modifier) {
     val idle = !session.busy && session.result == null && session.prismPick == null
@@ -778,33 +740,28 @@ private fun BoosterBar(session: GameSession, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BoosterButton(
-            label = "가위",
-            status = when {
-                session.selectingScissors -> "대상 선택"
-                session.scissorsCharges > 0 -> "x${session.scissorsCharges}"
-                else -> "없음"
-            },
+        BoosterCountButton(
+            count = session.scissorsCharges,
             active = session.selectingScissors,
             usable = session.scissorsCharges > 0 && idle,
             accent = Color(0xFFC6EEFF),
-            icon = { c, s, glow, dim -> drawScissorsGlyph(c, s, glow, dim) },
+            contentDescription = if (session.selectingScissors) "가위 선택 중" else "가위 ${session.scissorsCharges}개",
+            glyph = { c, s, glow, dim -> drawScissorsGlyph(c, s, glow, dim) },
             onClick = { session.onScissorsTap() },
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight(),
         )
-        BoosterButton(
-            label = "새로고침",
-            status = when {
-                session.refreshLocked -> "타일 배치 후"
-                session.refreshCharges > 0 -> "x${session.refreshCharges}"
-                else -> "없음"
-            },
+        BoosterCountButton(
+            count = session.refreshCharges,
             active = false,
             usable = session.refreshCharges > 0 && !session.refreshLocked && idle,
             accent = GT.Accent,
-            icon = { c, s, glow, dim -> drawRefreshGlyph(c, s, glow, dim) },
+            contentDescription = when {
+                session.refreshLocked -> "새로고침 타일 배치 후 사용 가능"
+                else -> "새로고침 ${session.refreshCharges}개"
+            },
+            glyph = { c, s, glow, dim -> drawRefreshGlyph(c, s, glow, dim) },
             onClick = { session.onRefreshTap() },
             modifier = Modifier
                 .weight(1f)
@@ -814,59 +771,53 @@ private fun BoosterBar(session: GameSession, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun BoosterButton(
-    label: String,
-    status: String,
+private fun BoosterCountButton(
+    count: Int,
     active: Boolean,
     usable: Boolean,
     accent: Color,
-    icon: DrawScope.(center: Offset, size: Float, glow: Float, dim: Boolean) -> Unit,
+    contentDescription: String,
+    glyph: DrawScope.(center: Offset, size: Float, glow: Float, dim: Boolean) -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(14.dp)
-    Row(
+    val dim = boosterIsDim(count, active) || !usable
+    Box(
         modifier = modifier
             .glassPanel(
-                corner = 14.dp,
+                corner = 16.dp,
                 top = if (active) Color(0xFF2C5A66) else Color(0xFF1D525E),
                 mid = if (active) Color(0xFF1A414D) else Color(0xFF103743),
                 bottom = if (active) Color(0xFF0F2A34) else Color(0xFF08232B),
                 accent = accent,
-                accentAlpha = if (usable || active) 0.80f else 0.24f,
+                accentAlpha = if (usable || active) 0.85f else 0.22f,
                 elevation = if (usable || active) 4.dp else 0.dp,
                 sheen = 0.8f,
             )
-            .clickable { onClick() }
-            .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .semantics { this.contentDescription = contentDescription }
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(24.dp)) {
-            icon(Offset(size.width / 2f, size.height / 2f), size.minDimension * 0.42f, if (usable) 0.55f else 0.1f, !usable && !active)
-        }
-        Spacer(Modifier.width(7.dp))
-        Text(
-            text = label,
-            color = if (usable || active) GT.Text else GT.TextDim.copy(alpha = 0.7f),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-        )
-        Spacer(Modifier.weight(1f))
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(if (active) accent.copy(alpha = 0.24f) else Color(0xFF0B2B33))
-                .border(1.dp, accent.copy(alpha = if (usable || active) 0.6f else 0.22f), RoundedCornerShape(50))
-                .padding(horizontal = 7.dp, vertical = 3.dp),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.graphicsLayer { alpha = if (dim) 0.48f else 1f },
         ) {
+            Canvas(Modifier.size(24.dp)) {
+                glyph(Offset(size.width / 2f, size.height / 2f), size.minDimension * 0.42f, if (usable) 0.55f else 0.1f, dim)
+            }
+            Spacer(Modifier.width(7.dp))
             Text(
-                text = status,
-                color = if (active) Color.White else if (usable) accent else GT.TextDim.copy(alpha = 0.75f),
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
+                text = boosterBadgeText(count),
+                color = if (active) Color.White else if (usable) accent else GT.Text,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.Black,
                 maxLines = 1,
             )
+            if (active) {
+                Spacer(Modifier.width(6.dp))
+                Text("선택", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
         }
     }
 }

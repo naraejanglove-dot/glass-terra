@@ -1,14 +1,25 @@
 package com.glassterra.app.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,18 +33,30 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,31 +65,29 @@ import com.glassterra.app.ProgressStore
 import com.glassterra.app.audio.Sfx
 import com.glassterra.app.audio.SfxPlayer
 import com.glassterra.app.meta.Boosters
+import com.glassterra.app.meta.Garden
 import com.glassterra.core.BoosterKind
 import com.glassterra.core.DailyChallenge
 import com.glassterra.core.StageCatalog
 import com.glassterra.core.StageConfig
 import java.time.LocalDate
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
- * 스테이지 선택 / 이어하기 화면 (스테이지 1~30 + 오늘의 일일 도전 + 부스터 충전).
+ * v13 첫 화면 — v2.2 「메인 온실 허브」.
  *
- * v12: v2.10 「햇살 온실」 톤 — 화사한 에메랄드/세이지 배경 위에 반투명 크림 유리 카드와
- * 금빛/황동 테두리, 짙은 숲녹색·브론즈 글자로 전면 리뉴얼. 상단에 `GLASS TERRA` 보태니컬
- * 엠블럼 배너를 두어 첫 화면 인상을 끌어올렸다.
+ * 글자 위주의 스테이지 리스트를 걷어내고, 햇살 유리 온실 풀 일러스트 배경 위에
+ *   - 상단 미니멀 HUD (`💧 25` · `⭐ 12/90` + 아이콘 버튼 `?` `🔊` `⚙` `🏆`)
+ *   - `GLASS TERRA` 로고 + 중앙 유리 돔 테라리움(좌우 화살표로 햇살·가을·달빛·겨울 챕터 전환)
+ *   - 하단 큰 에메랄드·금빛 `PLAY · STAGE N` 버튼
+ *   - 보조 원형 버튼 `📅 일일 도전` · `🗺 스테이지`(1~30 목록 시트)
+ * 만 남긴 스토어 게임 로비다.
  */
 @Composable
 fun StageSelectScreen(
     store: ProgressStore,
     sfx: SfxPlayer,
-    bgmOn: Boolean,
     sfxOn: Boolean,
-    hapticsOn: Boolean,
-    onToggleBgm: () -> Unit,
     onToggleSfx: () -> Unit,
-    onToggleHaptics: () -> Unit,
     onOpenSettings: (() -> Unit)? = null,
     onOpenAchievements: () -> Unit = {},
     onOpenHelp: () -> Unit = {},
@@ -79,185 +100,770 @@ fun StageSelectScreen(
 
     val stars = remember(version) { (1..count).map { store.stars(it) } }
     val best = remember(version) { (1..count).map { store.bestScore(it) } }
-    val maxCleared = remember(version) { store.maxClearedStage() }
+    val unlockedStages = remember(version) { (1..count).map { store.isStageUnlocked(it) } }
     val next = remember(version) { store.nextStageToPlay() }
-    val unlockAll = remember(version) { store.unlockAll }
+    val totalStars = stars.sum()
+    val maxStars = store.maxTotalStars()
     val droplets = remember(version) { store.droplets() }
     val seeds = remember(version) { store.seeds() }
-    val totalStars = stars.sum()
-
-    // ---- 오늘의 일일 도전 (기기 날짜 기준 YYYY-MM-DD) ----
-    val today = remember { LocalDate.now().toString() }
-    val todayDaily = remember(today) { DailyChallenge.forDate(today) }
-    val dailyCleared = remember(version, today) { store.isDailyCleared(today) }
-    val dailyStreak = remember(version) { store.dailyStreak() }
-    val dailyBestStreak = remember(version) { store.dailyBestStreak() }
-    val dailyBest = remember(version, today) { store.dailyBestScore(today) }
-    val dailyBestStars = remember(version, today) { store.dailyBestStars(today) }
+    val unlockAll = remember(version) { store.unlockAll }
+    val ghUnlocked = remember(version) { Garden.GREENHOUSES.associate { it.id to store.isGreenhouseUnlocked(it.id) } }
     val scissors = remember(version) { store.scissors() }
     val refreshes = remember(version) { store.refreshes() }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 14.dp),
-    ) {
-        Spacer(Modifier.height(6.dp))
-        // ---- v12: GLASS TERRA 보태니컬 엠블럼 타이틀 배너 ----
-        GlassTerraBanner(
-            onOpenAchievements = {
-                sfx.play(Sfx.SELECT, volume = 0.7f)
-                onOpenAchievements()
-            },
-            onOpenHelp = {
-                sfx.play(Sfx.SELECT, volume = 0.7f)
-                onOpenHelp()
-            },
+    val today = remember { LocalDate.now().toString() }
+    val dailyCleared = remember(version, today) { store.isDailyCleared(today) }
+    val dailyStreak = remember(version) { store.dailyStreak() }
+
+    // 허브 중앙 챕터 — 시작할 때는 이어서 플레이할 스테이지의 챕터를 보여 준다.
+    var chapter by remember { mutableStateOf(hubChapterOfStage(next)) }
+    var showStages by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = showStages) { showStages = false }
+
+    val starOf: (Int) -> Int = { stage -> stars.getOrElse(stage - 1) { 0 } }
+    val chapterUnlocked = ghUnlocked[chapter.greenhouseId] == true
+
+    Box(Modifier.fillMaxSize()) {
+        // ---- 풀 블리드 햇살 유리 온실 로비 일러스트 ----
+        Image(
+            painter = painterResource(lobbyBackgroundRes()),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
         )
-        Spacer(Modifier.height(6.dp))
+        // 위(로고·HUD)와 아래(PLAY·보조 버튼)에만 아주 옅은 그늘을 깔아 글자 가독성을 돕는다.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color(0x40FFF9E4),
+                        0.22f to Color.Transparent,
+                        0.62f to Color.Transparent,
+                        1f to Color(0x66123024),
+                    ),
+                ),
+        )
 
-        // ---- 능력치 알약 (물방울·씨앗·별) ----
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp),
         ) {
-            StatPill("물방울 $droplets", Sunlit.DropletDeep)
-            StatPill("씨앗 $seeds", Sunlit.EmeraldBright)
-            StatPill("별 $totalStars / ${store.maxTotalStars()}", Sunlit.Brass)
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(6.dp))
+            HubTopHud(
+                droplets = droplets,
+                starText = hubStarText(totalStars, maxStars),
+                sfxOn = sfxOn,
+                onOpenHelp = {
+                    sfx.play(Sfx.SELECT, volume = 0.7f)
+                    onOpenHelp()
+                },
+                onToggleSfx = {
+                    sfx.play(Sfx.SELECT, volume = 0.7f)
+                    onToggleSfx()
+                },
+                onOpenSettings = onOpenSettings?.let {
+                    {
+                        sfx.play(Sfx.SELECT, volume = 0.7f)
+                        it()
+                    }
+                },
+                onOpenAchievements = {
+                    sfx.play(Sfx.SELECT, volume = 0.7f)
+                    onOpenAchievements()
+                },
+            )
+            HubLogo()
+
+            // ---- 중앙: 챕터 유리 돔 테라리움 (좌우 화살표로 전환) ----
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) {
+                val domeH = (maxHeight * 0.66f).coerceIn(150.dp, 320.dp)
+                val domeW = domeH * 0.75f
+                val bob by rememberInfiniteTransition(label = "dome-bob").animateFloat(
+                    initialValue = -4f,
+                    targetValue = 4f,
+                    animationSpec = infiniteRepeatable(tween(2600), RepeatMode.Reverse),
+                    label = "dome-bob-f",
+                )
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    // 챕터 이름 리본
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Brush.horizontalGradient(listOf(Color(0xE6FFFDF4), Color(0xE6E8F5E9))))
+                            .border(1.dp, Sunlit.Brass.copy(alpha = 0.80f), RoundedCornerShape(50))
+                            .padding(horizontal = 14.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            text = chapter.labelEn,
+                            color = Sunlit.Ink,
+                            fontFamily = FontFamily.Serif,
+                            fontStyle = FontStyle.Italic,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            maxLines = 1,
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+
+                    Box(contentAlignment = Alignment.Center) {
+                        // 돔 뒤 따뜻한 크림빛 아우라
+                        Canvas(Modifier.size(domeW * 1.24f, domeH * 1.04f)) {
+                            drawOval(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(Color(0xCCFFF8DC), Color(0x66FFF2C4), Color.Transparent),
+                                    center = Offset(size.width * 0.5f, size.height * 0.52f),
+                                    radius = size.width * 0.52f,
+                                ),
+                                topLeft = Offset.Zero,
+                                size = size,
+                            )
+                        }
+                        Image(
+                            painter = painterResource(hubDomeRes(chapter)),
+                            contentDescription = "${chapter.labelKo} 온실 유리 돔",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .size(domeW, domeH)
+                                .graphicsLayer {
+                                    alpha = if (chapterUnlocked) 1f else 0.58f
+                                    translationY = bob * density
+                                },
+                        )
+                        if (!chapterUnlocked) {
+                            Box(
+                                modifier = Modifier
+                                    .size(62.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xD9193C34))
+                                    .border(2.dp, Sunlit.Brass, CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("🔒", fontSize = 28.sp)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(2.dp))
+
+                    // 진행 배지: ⭐ 12/30 또는 🔒
+                    val badgeText = hubChapterBadgeText(chapter, starOf, chapterUnlocked)
+                    if (chapterUnlocked) {
+                        IconBadge(
+                            glyph = "⭐",
+                            text = badgeText.removePrefix("⭐ "),
+                            accent = Sunlit.Brass,
+                            done = hubChapterStars(chapter, starOf) > 0,
+                            contentDescription = "${chapter.labelKo} 온실 별 ${hubChapterStars(chapter, starOf)}/${hubChapterMaxStars(chapter)}",
+                        )
+                    } else {
+                        IconBadge(
+                            glyph = "🔒",
+                            text = "잠김",
+                            accent = Sunlit.BrassDeep,
+                            contentDescription = "${chapter.labelKo} 온실 잠김",
+                        )
+                    }
+                    Spacer(Modifier.height(5.dp))
+
+                    // 챕터 점 4개
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        for (c in HubChapter.entries) {
+                            val sel = c == chapter
+                            Box(
+                                Modifier
+                                    .size(if (sel) 9.dp else 6.dp)
+                                    .clip(CircleShape)
+                                    .background(if (sel) Sunlit.Brass else Color(0xCCFFFFFF))
+                                    .border(1.dp, Sunlit.Brass.copy(alpha = 0.7f), CircleShape),
+                            )
+                        }
+                    }
+                }
+
+                // 좌우 챕터 전환 화살표
+                Box(Modifier.align(Alignment.CenterStart)) {
+                    GlassIconButton(
+                        icon = IconKind.BACK,
+                        size = 42.dp,
+                        contentDescription = "이전 온실 챕터",
+                        onClick = {
+                            sfx.play(Sfx.SELECT, volume = 0.7f)
+                            chapter = hubChapterStep(chapter, -1)
+                        },
+                    )
+                }
+                Box(Modifier.align(Alignment.CenterEnd)) {
+                    GlassIconButton(
+                        icon = IconKind.ARROW_RIGHT,
+                        size = 42.dp,
+                        contentDescription = "다음 온실 챕터",
+                        onClick = {
+                            sfx.play(Sfx.SELECT, volume = 0.7f)
+                            chapter = hubChapterStep(chapter, +1)
+                        },
+                    )
+                }
+            }
+
+            // ---- 하단 주인공: 큰 에메랄드·금빛 PLAY 버튼 ----
+            HubPlayButton(
+                nextStage = next,
+                onClick = {
+                    sfx.play(Sfx.SELECT)
+                    onStartStage(next - 1)
+                },
+            )
+            Spacer(Modifier.height(8.dp))
+
+            // ---- 보조 원형 아이콘 버튼: 📅 일일 도전 · 🗺 스테이지 ----
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 30.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                HubRoundButton(
+                    icon = IconKind.CALENDAR,
+                    label = "일일 도전",
+                    badge = if (dailyStreak > 0) "🔥$dailyStreak" else null,
+                    showDot = !dailyCleared,
+                    contentDescription = if (dailyCleared) "일일 도전 · 오늘 클리어" else "일일 도전",
+                    onClick = {
+                        sfx.play(Sfx.SELECT)
+                        onStartDaily(today)
+                    },
+                )
+                HubRoundButton(
+                    icon = IconKind.GRID,
+                    label = "스테이지",
+                    contentDescription = "스테이지 1~$count 목록",
+                    onClick = {
+                        sfx.play(Sfx.SELECT, volume = 0.75f)
+                        showStages = true
+                    },
+                )
+            }
+            Spacer(Modifier.height(10.dp))
         }
-        Spacer(Modifier.height(6.dp))
 
-        // ---- 부스터 재고 · 물방울 충전 (Phase 3) ----
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BoosterStockChip(
-                label = "가위",
-                count = scissors,
-                accent = Color(0xFF1D6E92),
-                canBuy = Boosters.canRecharge(scissors) && droplets >= Boosters.DROPLET_COST,
-                modifier = Modifier.weight(1f),
-                onBuy = {
+        // ---- 스테이지 1~30 그리드 시트 ----
+        if (showStages) {
+            StageListSheet(
+                stages = stages,
+                stars = stars,
+                best = best,
+                unlocked = unlockedStages,
+                droplets = droplets,
+                seeds = seeds,
+                scissors = scissors,
+                refreshes = refreshes,
+                unlockAll = unlockAll,
+                versionName = VERSION_NAME,
+                onBuyScissors = {
                     if (store.buyBooster(BoosterKind.SCISSORS)) {
                         sfx.play(Sfx.DROPLET, volume = 0.85f)
                     } else {
                         sfx.play(Sfx.ERROR)
                     }
                 },
-            )
-            BoosterStockChip(
-                label = "새로고침",
-                count = refreshes,
-                accent = Sunlit.Emerald,
-                canBuy = Boosters.canRecharge(refreshes) && droplets >= Boosters.DROPLET_COST,
-                modifier = Modifier.weight(1f),
-                onBuy = {
+                onBuyRefresh = {
                     if (store.buyBooster(BoosterKind.REFRESH)) {
                         sfx.play(Sfx.DROPLET, volume = 0.85f)
                     } else {
                         sfx.play(Sfx.ERROR)
                     }
                 },
+                onToggleUnlockAll = {
+                    sfx.play(Sfx.SELECT)
+                    store.unlockAll = !store.unlockAll
+                },
+                onPick = { idx ->
+                    sfx.play(Sfx.SELECT)
+                    showStages = false
+                    onStartStage(idx)
+                },
+                onClose = { showStages = false },
             )
         }
-        Spacer(Modifier.height(8.dp))
+    }
+}
 
-        // ---- 오늘의 일일 도전 카드 ----
-        DailyChallengeCard(
-            date = today,
-            templateName = todayDaily.subtitle,
-            hint = todayDaily.hint,
-            cleared = dailyCleared,
-            streak = dailyStreak,
-            bestStreak = dailyBestStreak,
-            bestScore = dailyBest,
-            bestStars = dailyBestStars,
-            onClick = {
-                sfx.play(Sfx.SELECT)
-                onStartDaily(today)
-            },
+/** v13 표시용 버전 문구(시트 하단). */
+private const val VERSION_NAME = "v1.0.0-rc2"
+
+/** 상단 미니멀 HUD: `💧 25` · `⭐ 12/90` + 아이콘 버튼 `?` `🔊` `⚙` `🏆` (글자 없음). */
+@Composable
+private fun HubTopHud(
+    droplets: Int,
+    starText: String,
+    sfxOn: Boolean,
+    onOpenHelp: () -> Unit,
+    onToggleSfx: () -> Unit,
+    onOpenSettings: (() -> Unit)?,
+    onOpenAchievements: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        IconBadge(
+            glyph = "💧",
+            text = "$droplets",
+            accent = Sunlit.DropletDeep,
+            contentDescription = "물방울 $droplets",
         )
-
-        Spacer(Modifier.height(8.dp))
-
-        // ---- 이어하기 ----
-        val nextCfg = stages[next - 1]
-        GlassButton(
-            text = if (maxCleared == 0) "시작하기" else "이어하기",
-            sub = "스테이지 $next · ${nextCfg.title} · ${nextCfg.goals.joinToString(" + ") { goalSummary(it) }}",
-            height = 56.dp,
-            subMaxLines = 1,
-            onClick = {
-                sfx.play(Sfx.SELECT)
-                onStartStage(next - 1)
-            },
+        IconBadge(
+            glyph = "⭐",
+            text = starText,
+            accent = Sunlit.Brass,
+            contentDescription = "별 $starText",
         )
+        Spacer(Modifier.weight(1f))
+        GlassIconButton(
+            icon = IconKind.HELP,
+            size = 32.dp,
+            contentDescription = "게임 설명",
+            onClick = onOpenHelp,
+        )
+        GlassIconButton(
+            icon = if (sfxOn) IconKind.SOUND_ON else IconKind.SOUND_OFF,
+            size = 32.dp,
+            highlighted = sfxOn,
+            contentDescription = if (sfxOn) "효과음 끄기" else "효과음 켜기",
+            onClick = onToggleSfx,
+        )
+        if (onOpenSettings != null) {
+            GlassIconButton(
+                icon = IconKind.SETTINGS,
+                size = 32.dp,
+                contentDescription = "설정",
+                onClick = onOpenSettings,
+            )
+        }
+        GlassIconButton(
+            icon = IconKind.TROPHY,
+            size = 32.dp,
+            contentDescription = "업적",
+            onClick = onOpenAchievements,
+        )
+    }
+}
 
-        Spacer(Modifier.height(8.dp))
-
-        // ---- 스테이지 1~30 카드 (2열 스크롤 그리드) ----
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            itemsIndexed(stages) { idx, cfg ->
-                StageCard(
-                    cfg = cfg,
-                    stars = stars[idx],
-                    best = best[idx],
-                    unlocked = store.isStageUnlocked(cfg.stage),
-                    onClick = {
-                        sfx.play(Sfx.SELECT)
-                        onStartStage(idx)
-                    },
-                    modifier = Modifier.fillMaxWidth(),
+/** `GLASS TERRA` 세리프 이탤릭 로고 — 크림빛 아우라 + 금빛 잎 장식. */
+@Composable
+private fun HubLogo() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp, bottom = 0.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.matchParentSize()) {
+            // 로고 뒤 은은한 크림빛 아우라 (밝은 천창 위에서도 로고가 또렷하게)
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xE6FFFDF2), Color(0x80FFFDF2), Color.Transparent),
+                    center = Offset(size.width * 0.5f, size.height * 0.52f),
+                    radius = size.width * 0.46f,
+                ),
+                topLeft = Offset(size.width * 0.06f, -size.height * 0.55f),
+                size = Size(size.width * 0.88f, size.height * 2.1f),
+            )
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LogoLeaf(Modifier.size(22.dp))
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = "GLASS TERRA",
+                    color = Color(0xFF1B5A45),
+                    fontFamily = FontFamily.Serif,
+                    fontStyle = FontStyle.Italic,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 29.sp,
+                    letterSpacing = 0.6.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    style = TextStyle(
+                        shadow = Shadow(color = Color(0x99FFFDF0), offset = Offset(0f, 1.5f), blurRadius = 6f),
+                    ),
+                )
+                Spacer(Modifier.width(5.dp))
+                LogoLeaf(Modifier.size(22.dp).graphicsLayer { scaleX = -1f })
+            }
+            Canvas(Modifier.width(200.dp).height(10.dp)) {
+                val w = size.width
+                val y = size.height * 0.5f
+                drawLine(
+                    brush = Brush.horizontalGradient(
+                        listOf(Color.Transparent, Sunlit.Brass, Color(0xFFF3DC94), Sunlit.Brass, Color.Transparent),
+                    ),
+                    start = Offset(0f, y),
+                    end = Offset(w, y),
+                    strokeWidth = 1.6.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+                drawPath(
+                    starPath(Offset(w * 0.5f, y), 4.5.dp.toPx(), 1.8.dp.toPx(), points = 4, rotationDeg = 0f),
+                    Color(0xFFD9B25C),
                 )
             }
         }
+    }
+}
 
-        Spacer(Modifier.height(4.dp))
+/** 로고 옆 작은 금빛 잎사귀. */
+@Composable
+private fun LogoLeaf(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val leaf = Path().apply {
+            moveTo(0.14f * w, 0.84f * h)
+            cubicTo(0.10f * w, 0.36f * h, 0.46f * w, 0.12f * h, 0.88f * w, 0.14f * h)
+            cubicTo(0.86f * w, 0.56f * h, 0.66f * w, 0.86f * h, 0.14f * w, 0.84f * h)
+            close()
+        }
+        drawPath(
+            leaf,
+            Brush.linearGradient(
+                listOf(Color(0xFFF3DC94), Sunlit.Brass, Color(0xFF8DA85C)),
+                start = Offset(0f, 0f),
+                end = Offset(w, h),
+            ),
+        )
+        drawLine(Color(0xFF6E5A22).copy(alpha = 0.65f), Offset(0.22f * w, 0.78f * h), Offset(0.66f * w, 0.36f * h), strokeWidth = 1.4.dp.toPx(), cap = StrokeCap.Round)
+    }
+}
 
-        // ---- 바닥: 설정 · 사운드 토글 · 전체 열기 · 버전 문구 ----
-        Column(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                if (onOpenSettings != null) {
-                    GlassIconButton(
-                        icon = IconKind.SETTINGS,
-                        size = 30.dp,
-                        highlighted = true,
-                        onClick = {
-                            sfx.play(Sfx.SELECT, volume = 0.7f)
-                            onOpenSettings()
-                        },
-                    )
-                    Spacer(Modifier.width(4.dp))
-                }
-                SoundToggles(
-                    bgmOn = bgmOn, sfxOn = sfxOn, hapticsOn = hapticsOn,
-                    onToggleBgm = onToggleBgm, onToggleSfx = onToggleSfx, onToggleHaptics = onToggleHaptics,
-                    onClickSound = { sfx.play(Sfx.SELECT, volume = 0.7f) },
-                    onOpenSettings = null,
+/** v13 주인공 버튼: 쫀득한 3D 에메랄드 유리 + 금빛 테두리 `PLAY · STAGE N`. */
+@Composable
+private fun HubPlayButton(nextStage: Int, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp)
+            .height(84.dp)
+            .semantics { contentDescription = "플레이 · 스테이지 $nextStage" }
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.matchParentSize()) {
+            val w = size.width
+            val h = size.height
+            val r = h / 2f
+            // 아래 드롭 섀도
+            drawRoundRect(
+                color = Color(0x66081F17),
+                topLeft = Offset(0f, 5.dp.toPx()),
+                size = Size(w, h),
+                cornerRadius = CornerRadius(r),
+            )
+            // 금빛 테두리
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    listOf(Color(0xFFFFF3C2), Color(0xFFE7BC62), Color(0xFF9E6E24)),
+                    startY = 0f,
+                    endY = h,
+                ),
+                topLeft = Offset.Zero,
+                size = Size(w, h),
+                cornerRadius = CornerRadius(r),
+            )
+            // 에메랄드 유리 몸통
+            val inset = 5.dp.toPx()
+            val bodyTop = inset
+            val bodyH = h - inset * 2f
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    listOf(Color(0xFF9BEFB9), Color(0xFF49BC91), Color(0xFF1E8A6E), Color(0xFF0F5E4E)),
+                    startY = bodyTop,
+                    endY = bodyTop + bodyH,
+                ),
+                topLeft = Offset(inset, bodyTop),
+                size = Size(w - inset * 2f, bodyH),
+                cornerRadius = CornerRadius(bodyH / 2f),
+            )
+            // 위쪽 유리 광택
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0.04f)),
+                    startY = bodyTop + 3.dp.toPx(),
+                    endY = bodyTop + bodyH * 0.48f,
+                ),
+                topLeft = Offset(inset * 2.2f, bodyTop + 3.dp.toPx()),
+                size = Size(w - inset * 4.4f, bodyH * 0.42f),
+                cornerRadius = CornerRadius(bodyH * 0.21f),
+            )
+            // 아래쪽 은은한 반사 빛
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    listOf(Color.Transparent, Color(0xFF8FF3C8).copy(alpha = 0.28f)),
+                    startY = bodyTop + bodyH * 0.62f,
+                    endY = bodyTop + bodyH,
+                ),
+                topLeft = Offset(inset * 2.2f, bodyTop + 1.dp.toPx()),
+                size = Size(w - inset * 4.4f, bodyH - 2.dp.toPx()),
+                cornerRadius = CornerRadius(bodyH * 0.48f),
+            )
+            // 양끝 작은 잎 장식
+            for (side in intArrayOf(0, 1)) {
+                val cx = if (side == 0) inset + h * 0.52f else w - inset - h * 0.52f
+                val cy = h * 0.5f
+                val dir = if (side == 0) 1f else -1f
+                drawOval(
+                    brush = Brush.linearGradient(
+                        listOf(Color(0xFFD9F5B8), Color(0xFF6FBF7A)),
+                        start = Offset(cx - 14f * dir, cy),
+                        end = Offset(cx + 14f * dir, cy),
+                    ),
+                    topLeft = Offset(cx - 15.dp.toPx(), cy - 7.dp.toPx()),
+                    size = Size(30.dp.toPx(), 14.dp.toPx()),
                 )
+                drawLine(
+                    color = Color(0xFF2F7A4E).copy(alpha = 0.55f),
+                    start = Offset(cx - 11.dp.toPx() * dir, cy),
+                    end = Offset(cx + 11.dp.toPx() * dir, cy),
+                    strokeWidth = 1.2.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+            }
+            // 작은 반짝임 두 점
+            drawPath(starPath(Offset(w * 0.20f, h * 0.30f), 3.4.dp.toPx(), 1.3.dp.toPx(), points = 4, rotationDeg = 0f), Color.White.copy(alpha = 0.85f))
+            drawPath(starPath(Offset(w * 0.80f, h * 0.72f), 2.8.dp.toPx(), 1.1.dp.toPx(), points = 4, rotationDeg = 0f), Color(0xFFFFF3C2).copy(alpha = 0.85f))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = "PLAY",
+                color = Color(0xFFFFFDF2),
+                fontSize = 29.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 4.sp,
+                maxLines = 1,
+                style = TextStyle(
+                    shadow = Shadow(color = Color(0x80043A2A), offset = Offset(0f, 2.5f), blurRadius = 5f),
+                ),
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Canvas(Modifier.width(24.dp).height(2.dp)) {
+                    drawLine(Color(0xCCFFF0B8), Offset(0f, size.height / 2f), Offset(size.width, size.height / 2f), strokeWidth = 1.4.dp.toPx(), cap = StrokeCap.Round)
+                }
+                Text(
+                    text = " ${hubPlayStageText(nextStage)} ",
+                    color = Color(0xFFFFF3C4),
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.6.sp,
+                    maxLines = 1,
+                    style = TextStyle(
+                        shadow = Shadow(color = Color(0x80043A2A), offset = Offset(0f, 1.5f), blurRadius = 3f),
+                    ),
+                )
+                Canvas(Modifier.width(24.dp).height(2.dp)) {
+                    drawLine(Color(0xCCFFF0B8), Offset(0f, size.height / 2f), Offset(size.width, size.height / 2f), strokeWidth = 1.4.dp.toPx(), cap = StrokeCap.Round)
+                }
+            }
+        }
+    }
+}
+
+/** 보조 원형 아이콘 버튼 — 원형 크림 유리 + 금빛 테두리 + 짧은 이름표. */
+@Composable
+private fun HubRoundButton(
+    icon: IconKind,
+    label: String,
+    onClick: () -> Unit,
+    badge: String? = null,
+    showDot: Boolean = false,
+    contentDescription: String = label,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(contentAlignment = Alignment.Center) {
+            GlassIconButton(
+                icon = icon,
+                size = 58.dp,
+                circle = true,
+                highlighted = true,
+                contentDescription = contentDescription,
+                onClick = onClick,
+            )
+            if (showDot) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 3.dp, end = 3.dp)
+                        .size(11.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFE8504A))
+                        .border(1.5.dp, Color.White, CircleShape),
+                )
+            }
+            if (badge != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xFF2B4E36))
+                        .border(1.dp, Sunlit.BrassHi, RoundedCornerShape(50))
+                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                ) {
+                    Text(badge, color = Color(0xFFFFF3C4), fontSize = 9.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                }
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(Color(0xE6FFFDF4))
+                .border(1.dp, Sunlit.Brass.copy(alpha = 0.65f), RoundedCornerShape(50))
+                .padding(horizontal = 11.dp, vertical = 3.dp),
+        ) {
+            Text(label, color = Sunlit.Ink, fontSize = 11.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+        }
+    }
+}
+
+/**
+ * 스테이지 1~30 목록 시트 — 허브의 `🗺 스테이지` 버튼으로 열린다.
+ * 기존 2열 스테이지 그리드를 그대로 쓰되, 카드 문구는 아이콘·숫자 배지로 줄였다.
+ */
+@Composable
+private fun StageListSheet(
+    stages: List<StageConfig>,
+    stars: List<Int>,
+    best: List<Int>,
+    unlocked: List<Boolean>,
+    droplets: Int,
+    seeds: Int,
+    scissors: Int,
+    refreshes: Int,
+    unlockAll: Boolean,
+    versionName: String,
+    onBuyScissors: () -> Unit,
+    onBuyRefresh: () -> Unit,
+    onToggleUnlockAll: () -> Unit,
+    onPick: (Int) -> Unit,
+    onClose: () -> Unit,
+) {
+    Box(Modifier.fillMaxSize()) {
+        // 바깥 터치로 닫기
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Sunlit.Scrim.copy(alpha = 0.58f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { onClose() },
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .fillMaxHeight(0.88f)
+                .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                .background(
+                    Brush.verticalGradient(listOf(Color(0xFCFFFCF2), Color(0xFFEAF4EC))),
+                )
+                .border(
+                    width = 2.dp,
+                    brush = Brush.verticalGradient(listOf(Sunlit.BrassHi, Sunlit.Brass, Sunlit.BrassDeep)),
+                    shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+                )
+                .padding(horizontal = 12.dp),
+        ) {
+            Spacer(Modifier.height(8.dp))
+            Box(
+                Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .width(44.dp)
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Sunlit.Brass.copy(alpha = 0.55f)),
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Text("🗺", fontSize = 18.sp)
+                Text("스테이지", color = Sunlit.Ink, fontSize = 19.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                Spacer(Modifier.weight(1f))
+                SheetBoosterChip(
+                    glyph = "✂️",
+                    count = scissors,
+                    accent = Color(0xFF1D6E92),
+                    canBuy = Boosters.canRecharge(scissors) && droplets >= Boosters.DROPLET_COST,
+                    onBuy = onBuyScissors,
+                )
+                SheetBoosterChip(
+                    glyph = "🔄",
+                    count = refreshes,
+                    accent = Sunlit.Emerald,
+                    canBuy = Boosters.canRecharge(refreshes) && droplets >= Boosters.DROPLET_COST,
+                    onBuy = onBuyRefresh,
+                )
+                GlassIconButton(
+                    icon = IconKind.CLOSE,
+                    size = 32.dp,
+                    contentDescription = "닫기",
+                    onClick = onClose,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 6.dp),
+            ) {
+                itemsIndexed(stages) { idx, cfg ->
+                    StageCard(
+                        cfg = cfg,
+                        stars = stars.getOrElse(idx) { 0 },
+                        best = best.getOrElse(idx) { 0 },
+                        unlocked = unlocked.getOrElse(idx) { false },
+                        onClick = { onPick(idx) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(2.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconBadge(glyph = "💧", text = "$droplets", accent = Sunlit.DropletDeep)
+                Spacer(Modifier.width(5.dp))
+                IconBadge(glyph = "🌱", text = "$seeds", accent = Sunlit.EmeraldBright)
                 Spacer(Modifier.weight(1f))
                 GlassTextButton(
-                    text = if (unlockAll) "전체 열기 끄기" else "모든 스테이지·온실 열기",
+                    text = if (unlockAll) "전체 열기 끄기" else "모두 열기",
                     color = if (unlockAll) Sunlit.Warning else Sunlit.Emerald,
-                    onClick = {
-                        sfx.play(Sfx.SELECT)
-                        store.unlockAll = !unlockAll
-                    },
+                    onClick = onToggleUnlockAll,
                 )
             }
             Text(
-                text = "v1.0.0-rc1 빌드 · 기록은 이 기기에 저장",
+                text = "$versionName 빌드 · 기록은 이 기기에 저장",
                 color = Sunlit.InkSoft.copy(alpha = 0.82f),
                 fontSize = 10.sp,
                 maxLines = 1,
@@ -266,223 +872,65 @@ fun StageSelectScreen(
                     .fillMaxWidth()
                     .padding(start = 2.dp),
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
         }
     }
 }
 
-/**
- * v12 스테이지 선택 상단 — `GLASS TERRA` 보태니컬 엠블럼 타이틀 배너.
- * 반투명 크림 유리 위에 유리 돔·햇살·잎사귀 엠블럼과 금빛 장식 잎을 얹었다.
- */
+/** 시트 헤더의 부스터 칩 — `✂️ 1` + 물방울 충전(`💧10`). 보유 0/가득이면 흐리게. */
 @Composable
-private fun GlassTerraBanner(
-    onOpenAchievements: () -> Unit,
-    onOpenHelp: () -> Unit,
+private fun SheetBoosterChip(
+    glyph: String,
+    count: Int,
+    accent: Color,
+    canBuy: Boolean,
+    onBuy: () -> Unit,
 ) {
-    Box(
+    val full = count >= Boosters.MAX_STOCK
+    Row(
         modifier = Modifier
-            .fillMaxWidth()
-            .creamPanel(
-                corner = 22.dp,
-                top = Color(0xFFFFFDF4),
-                mid = Color(0xFFF8F5E6),
-                bottom = Color(0xFFE9F4EA),
-                accent = Sunlit.Brass,
-                accentAlpha = 0.90f,
-                oakRim = false,
-                elevation = 8.dp,
-                sheen = 1f,
-            ),
+            .creamChip(
+                corner = 50.dp,
+                accent = accent,
+                top = Sunlit.CardTop,
+                bottom = Sunlit.CardPale,
+                accentAlpha = if (count > 0) 0.80f else 0.40f,
+            )
+            .padding(horizontal = 7.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        // 배너 모서리의 은은한 금빛 잎·덩굴 장식
-        Canvas(Modifier.matchParentSize()) {
-            val w = size.width
-            val h = size.height
-            // 오른쪽 위 금빛 덩굴
-            drawArc(
-                color = Sunlit.Brass.copy(alpha = 0.34f),
-                startAngle = 150f,
-                sweepAngle = 110f,
-                useCenter = false,
-                topLeft = Offset(w * 0.66f, -h * 0.55f),
-                size = androidx.compose.ui.geometry.Size(w * 0.52f, h * 1.5f),
-                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
-            )
-            // 왼쪽 아래 잎사귀 두 장
-            for (k in 0..1) {
-                val cx = w * (0.05f + 0.045f * k)
-                val cy = h * (0.82f - 0.22f * k)
-                drawOval(
-                    color = Sunlit.Leaf.copy(alpha = 0.26f),
-                    topLeft = Offset(cx - 12.dp.toPx(), cy - 4.dp.toPx()),
-                    size = androidx.compose.ui.geometry.Size(24.dp.toPx(), 8.dp.toPx()),
-                )
-            }
-            // 반짝이는 빛가루
-            for (i in 0 until 5) {
-                val px = w * (0.58f + 0.07f * i)
-                val py = h * (0.30f + 0.10f * ((i * 3) % 4) - 0.04f * i)
-                drawPath(
-                    starPath(Offset(px, py), (3.0f + (i % 2)) * density, 0.9f * density, points = 4, rotationDeg = 0f),
-                    Sunlit.Brass.copy(alpha = 0.30f + 0.08f * (i % 3)),
-                )
-            }
-        }
-        Row(
+        Text(glyph, fontSize = 12.sp, maxLines = 1)
+        Text(
+            text = boosterBadgeText(count),
+            color = if (count > 0) accent else Sunlit.InkSoft.copy(alpha = 0.70f),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Black,
+            maxLines = 1,
+        )
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .clip(RoundedCornerShape(50))
+                .background(if (canBuy) Sunlit.EmeraldPale else Color(0xFFE6EEE8))
+                .border(1.dp, accent.copy(alpha = if (canBuy) 0.70f else 0.25f), RoundedCornerShape(50))
+                .semantics {
+                    contentDescription = if (full) "부스터 가득" else "물방울 ${Boosters.DROPLET_COST}개로 충전"
+                }
+                .clickable(enabled = canBuy) { onBuy() }
+                .padding(horizontal = 6.dp, vertical = 2.dp),
         ) {
-            BotanicalEmblem(Modifier.size(48.dp))
-            Spacer(Modifier.width(9.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = "GLASS TERRA",
-                    color = Sunlit.Ink,
-                    fontSize = 21.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 1.4.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-                Text(
-                    text = "빛과 생명을 모으는 온실 퍼즐",
-                    color = Sunlit.Bronze,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(Modifier.width(4.dp))
-            GlassIconButton(
-                icon = IconKind.TROPHY,
-                size = 32.dp,
-                highlighted = true,
-                onClick = onOpenAchievements,
-            )
-            Spacer(Modifier.width(4.dp))
-            GlassIconButton(
-                icon = IconKind.HELP,
-                size = 30.dp,
-                highlighted = true,
-                contentDescription = "게임 설명",
-                onClick = onOpenHelp,
+            Text(
+                text = if (full) "MAX" else "💧${Boosters.DROPLET_COST}",
+                color = if (canBuy) accent else accent.copy(alpha = 0.55f),
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Black,
+                maxLines = 1,
             )
         }
     }
 }
 
-/** GLASS TERRA 보태니컬 엠블럼 — 금빛 고리 안의 유리 돔 온실·햇살·잎사귀. */
-@Composable
-private fun BotanicalEmblem(modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val c = Offset(w * 0.5f, h * 0.5f)
-        val r = minOf(w, h) * 0.5f
-
-        // 메달리아 바탕: 크림 → 민트 유리 + 황동 고리
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color.White, Color(0xFFF1FAF0), Color(0xFFDDF1E4)),
-                center = Offset(c.x - r * 0.25f, c.y - r * 0.30f),
-                radius = r * 1.5f,
-            ),
-            radius = r * 0.96f,
-            center = c,
-        )
-        drawCircle(
-            brush = Brush.linearGradient(
-                colors = listOf(Sunlit.BrassHi, Sunlit.Brass, Sunlit.BrassDeep),
-                start = Offset(c.x - r, c.y - r),
-                end = Offset(c.x + r, c.y + r),
-            ),
-            radius = r * 0.96f,
-            center = c,
-            style = Stroke(width = r * 0.11f),
-        )
-        drawCircle(Color.White.copy(alpha = 0.75f), radius = r * 0.82f, center = c, style = Stroke(width = r * 0.035f))
-
-        // 유리 돔 아치 (반원 + 세로 살대 + 바닥선)
-        val domeTop = c.y - r * 0.06f
-        val domeR = r * 0.56f
-        val domeStroke = r * 0.085f
-        drawArc(
-            color = Sunlit.Emerald,
-            startAngle = 180f,
-            sweepAngle = 180f,
-            useCenter = false,
-            topLeft = Offset(c.x - domeR, domeTop - domeR),
-            size = androidx.compose.ui.geometry.Size(domeR * 2f, domeR * 2f),
-            style = Stroke(width = domeStroke, cap = StrokeCap.Round),
-        )
-        // 유리 돔 안쪽 은은한 하늘빛
-        drawArc(
-            brush = Brush.verticalGradient(
-                colors = listOf(Color(0xFFBFEFE0).copy(alpha = 0.85f), Color(0xFFE7F8EE).copy(alpha = 0.25f)),
-                startY = domeTop - domeR,
-                endY = domeTop,
-            ),
-            startAngle = 180f,
-            sweepAngle = 180f,
-            useCenter = true,
-            topLeft = Offset(c.x - domeR, domeTop - domeR),
-            size = androidx.compose.ui.geometry.Size(domeR * 2f, domeR * 2f),
-        )
-        // 세로 살대 2개 + 가운데 살대
-        for (k in listOf(-0.52f, 0.52f)) {
-            val x0 = c.x + domeR * k
-            val yTop = domeTop - domeR * kotlin.math.sqrt((1f - k * k).coerceAtLeast(0f))
-            drawLine(Sunlit.Emerald.copy(alpha = 0.75f), Offset(x0, yTop), Offset(x0, domeTop), strokeWidth = r * 0.05f, cap = StrokeCap.Round)
-        }
-        drawLine(Sunlit.Emerald.copy(alpha = 0.75f), Offset(c.x, domeTop - domeR), Offset(c.x, domeTop), strokeWidth = r * 0.05f, cap = StrokeCap.Round)
-        // 돔 바닥선
-        drawLine(Sunlit.Emerald, Offset(c.x - domeR * 1.06f, domeTop), Offset(c.x + domeR * 1.06f, domeTop), strokeWidth = domeStroke, cap = StrokeCap.Round)
-
-        // 작은 햇살 (금빛 해 + 광선)
-        val sun = Offset(c.x, c.y + r * 0.10f)
-        drawCircle(Sunlit.BrassHi, radius = r * 0.125f, center = sun)
-        drawCircle(Sunlit.Brass, radius = r * 0.125f, center = sun, style = Stroke(width = r * 0.035f))
-        for (k in 0 until 6) {
-            val a = Math.toRadians(k * 60.0)
-            val dx = cos(a).toFloat()
-            val dy = sin(a).toFloat()
-            drawLine(
-                color = Sunlit.BrassDeep.copy(alpha = 0.9f),
-                start = Offset(sun.x + dx * r * 0.19f, sun.y + dy * r * 0.19f),
-                end = Offset(sun.x + dx * r * 0.29f, sun.y + dy * r * 0.29f),
-                strokeWidth = r * 0.05f,
-                cap = StrokeCap.Round,
-            )
-        }
-
-        // 아래쪽 잎사귀 두 장 + 금빛 잎맥
-        for (side in intArrayOf(-1, 1)) {
-            val base = Offset(c.x + side * r * 0.18f, domeTop + r * 0.20f)
-            val tip = Offset(c.x + side * r * 0.72f, domeTop + r * 0.02f)
-            val mid = Offset((base.x + tip.x) / 2f, (base.y + tip.y) / 2f - r * 0.13f)
-            val leaf = Path().apply {
-                moveTo(base.x, base.y)
-                quadraticBezierTo(mid.x, mid.y - r * 0.10f, tip.x, tip.y)
-                quadraticBezierTo(mid.x, mid.y + r * 0.14f, base.x, base.y)
-                close()
-            }
-            drawPath(
-                path = leaf,
-                brush = Brush.linearGradient(
-                    colors = listOf(Sunlit.Leaf, Sunlit.LeafDeep),
-                    start = base,
-                    end = tip,
-                ),
-            )
-            drawLine(Sunlit.BrassHi.copy(alpha = 0.9f), base, tip, strokeWidth = r * 0.04f, cap = StrokeCap.Round)
-        }
-    }
-}
-
+/** 시트 안 스테이지 카드 — 번호·이름·별 + 아이콘 목표 배지 한 줄(문구 최소화). */
 @Composable
 private fun StageCard(
     cfg: StageConfig,
@@ -511,9 +959,9 @@ private fun StageCard(
     val botCol = if (!unlocked) Color(0xFFE0E8E2) else Sunlit.CardBottom
     Box(
         modifier = modifier
-            .height(92.dp)
+            .height(78.dp)
             .creamPanel(
-                corner = 16.dp,
+                corner = 15.dp,
                 top = topCol,
                 mid = midCol,
                 bottom = botCol,
@@ -532,10 +980,10 @@ private fun StageCard(
             .padding(horizontal = 9.dp, vertical = 6.dp),
     ) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Box(
                     modifier = Modifier
-                        .size(26.dp)
+                        .size(25.dp)
                         .clip(CircleShape)
                         .background(
                             when {
@@ -562,7 +1010,7 @@ private fun StageCard(
                             unlocked -> Sunlit.Emerald
                             else -> Sunlit.InkSoft.copy(alpha = 0.55f)
                         },
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Black,
                     )
                 }
@@ -570,215 +1018,44 @@ private fun StageCard(
                 Text(
                     text = cfg.title,
                     color = if (unlocked) Sunlit.Ink else Sunlit.InkSoft.copy(alpha = 0.60f),
-                    fontSize = 12.5.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
-            }
-            if (!unlocked) {
-                Text(
-                    text = "잠김 · 이전 스테이지를 클리어하면 열려요",
-                    color = Sunlit.InkSoft.copy(alpha = 0.62f),
-                    fontSize = 9.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            } else {
-                Text(
-                    text = cfg.goals.joinToString(" + ") { goalSummary(it) },
-                    color = Sunlit.InkSoft,
-                    fontSize = 9.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                // Phase 2·3 기믹 표시
-                val gimmicks = buildList {
-                    if (cfg.hasPrism) add("프리즘")
-                    if (cfg.sunflowerEnabled) add("태양꽃")
-                    if (cfg.sealed.isNotEmpty()) add("봉인 유리")
-                    if (cfg.scissorStart > 0) add("가위")
-                    if (cfg.refreshStart > 0) add("새로고침")
+                if (unlocked) {
+                    StarRating(stars = stars, starSize = 9.dp, spacing = 1.5.dp)
+                } else {
+                    Text("🔒", fontSize = 11.sp)
                 }
-                if (gimmicks.isNotEmpty()) {
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                if (!unlocked) {
+                    Text("🔒", fontSize = 11.sp)
+                    Text("이전 스테이지 클리어 후", color = Sunlit.InkSoft.copy(alpha = 0.70f), fontSize = 9.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                } else {
+                    for (g in stageGoalBadges(cfg)) {
+                        Text(g, color = Sunlit.InkSoft, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
+                    for (e in stageGimmickEmojis(cfg)) {
+                        Text(e, fontSize = 10.5.sp, maxLines = 1)
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (best > 0) {
                     Text(
-                        text = gimmicks.joinToString(" · "),
-                        color = Sunlit.Emerald,
+                        text = "💎 ${formatScore(best)}",
+                        color = Sunlit.InkSoft.copy(alpha = 0.90f),
                         fontSize = 8.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                StarRating(stars = stars, starSize = 10.dp, spacing = 2.dp)
-                if (best > 0) {
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "최고 ${formatScore(best)}",
-                        color = Sunlit.InkSoft.copy(alpha = 0.90f),
-                        fontSize = 8.5.sp,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** 부스터 재고 표시 + 물방울로 1개 충전하는 작은 크림 칩 (Phase 3). */
-@Composable
-private fun BoosterStockChip(
-    label: String,
-    count: Int,
-    accent: Color,
-    canBuy: Boolean,
-    modifier: Modifier = Modifier,
-    onBuy: () -> Unit,
-) {
-    val full = count >= Boosters.MAX_STOCK
-    val pillTint = if (canBuy) accent else Sunlit.InkSoft.copy(alpha = 0.72f)
-    Row(
-        modifier = modifier
-            .creamChip(
-                corner = 12.dp,
-                accent = accent,
-                top = Sunlit.CardTop,
-                bottom = Sunlit.CardPale,
-                accentAlpha = 0.62f,
-            )
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, color = Sunlit.Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        Spacer(Modifier.width(4.dp))
-        Text("x$count", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Black, maxLines = 1)
-        Spacer(Modifier.weight(1f))
-        // v0.8.1-ui: "물방울 +10" 전체 문구가 칩 폭에 밀려 잘리던 문제를 고쳐
-        // 물방울 아이콘 + "+10" 짧은 표기로 바꿨다(칩 안에 여유 폭 확보).
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(if (canBuy) Sunlit.EmeraldPale else Color(0xFFE6EEE8))
-                .border(1.dp, accent.copy(alpha = if (canBuy) 0.70f else 0.28f), RoundedCornerShape(50))
-                .semantics { contentDescription = if (full) "$label 가득" else "물방울 ${Boosters.DROPLET_COST}개로 $label 충전" }
-                .clickable(enabled = canBuy) { onBuy() }
-                .padding(horizontal = 7.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            if (full) {
-                Text("가득", color = pillTint, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            } else {
-                DropletGlyph(color = pillTint, modifier = Modifier.size(9.dp))
-                Text(
-                    text = "+${Boosters.DROPLET_COST}",
-                    color = pillTint,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Black,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
-}
-
-/** 물방울 아이콘 — 충전 칩에 쓰는 작은 물방울 글리프. */
-@Composable
-private fun DropletGlyph(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val path = Path().apply {
-            moveTo(w * 0.50f, h * 0.02f)
-            cubicTo(w * 0.86f, h * 0.40f, w * 0.95f, h * 0.62f, w * 0.95f, h * 0.70f)
-            cubicTo(w * 0.95f, h * 0.88f, w * 0.75f, h * 0.99f, w * 0.50f, h * 0.99f)
-            cubicTo(w * 0.25f, h * 0.99f, w * 0.05f, h * 0.88f, w * 0.05f, h * 0.70f)
-            cubicTo(w * 0.05f, h * 0.62f, w * 0.14f, h * 0.40f, w * 0.50f, h * 0.02f)
-            close()
-        }
-        drawPath(path, color)
-    }
-}
-
-/** 오늘의 일일 도전 카드: 날짜 기반 고정 판 · 연속 클리어 일수 · 오늘 클리어 여부. */
-@Composable
-private fun DailyChallengeCard(
-    date: String,
-    templateName: String,
-    hint: String,
-    cleared: Boolean,
-    streak: Int,
-    bestStreak: Int,
-    bestScore: Int,
-    bestStars: Int,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .creamPanel(
-                corner = 16.dp,
-                top = Color(0xFFFFFDF5),
-                mid = Color(0xFFF4F6EC),
-                bottom = Color(0xFFE3F1EF),
-                accent = if (cleared) Sunlit.Brass else Sunlit.EmeraldBright,
-                accentAlpha = if (cleared) 0.90f else 0.65f,
-                oakRim = cleared,
-                oakWidth = 2.5.dp,
-                elevation = 5.dp,
-            )
-            .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("일일 도전", color = Sunlit.Emerald, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.0.sp)
-                Spacer(Modifier.width(6.dp))
-                Text(date, color = Sunlit.InkSoft, fontSize = 10.sp)
-                if (streak > 0) {
-                    Spacer(Modifier.width(6.dp))
-                    Text("연속 ${streak}일", color = Sunlit.GoldText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-            Text(
-                text = templateName,
-                color = Sunlit.Ink,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Black,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = if (cleared) "오늘 클리어! 다시 도전하거나 내일 또 만나요" else hint,
-                color = if (cleared) Sunlit.GoldText else Sunlit.InkSoft,
-                fontSize = 9.5.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        Column(horizontalAlignment = Alignment.End) {
-            if (cleared) {
-                StarRating(stars = bestStars, starSize = 10.dp, spacing = 2.dp)
-                if (bestScore > 0) {
-                    Text("최고 ${formatScore(bestScore)}", color = Sunlit.InkSoft, fontSize = 8.5.sp, maxLines = 1)
-                }
-            } else {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(Brush.verticalGradient(listOf(Color(0xFF9CE9C8), Color(0xFF42B491))))
-                        .border(1.dp, Sunlit.Brass.copy(alpha = 0.80f), RoundedCornerShape(50))
-                        .padding(horizontal = 12.dp, vertical = 5.dp),
-                ) {
-                    Text("도전", color = Color(0xFF08332A), fontSize = 11.sp, fontWeight = FontWeight.Black)
-                }
-            }
-            if (bestStreak > 0) {
-                Text("최고 연속 ${bestStreak}일", color = Sunlit.InkSoft.copy(alpha = 0.85f), fontSize = 8.sp, maxLines = 1)
             }
         }
     }

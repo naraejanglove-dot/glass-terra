@@ -8,9 +8,9 @@
 **Phase 4 (겨울 온실 + 식물 3종 추가(총 9종, 도감 완성) + 탭 인터랙션 · 스테이지 21~30 + 30,000판 시뮬레이션 · 업적 12종 + 물방울/씨앗 보상 · 실패 이어하기(+3이동, 물방울 15개, 판당 1회) · 설정 시트(BGM/SFX 켜기·끄기·볼륨) + SFX 3종)**,
 **Phase 5 (v2.3 4온실 순서 햇살 → 가을 → 달빛 → 겨울 — 가을 온실 배경·식물 3종 추가로 총 12종 도감 완성 · 스테이지별 복원 포인트 매핑 1~10 햇살 · 11~15 가을 · 16~20 달빛 · 21~30 겨울 · 업적 "도감의 절반" 6종·"도감 완성" 12종 기준 갱신)**,
 **Phase 6 (v2.2 비주얼 퀄리티 업그레이드 — 식물 12종 보태니컬 일러스트 에셋 `plant_{id}.webp` + 성장 4단계 연동 · 퍼즐 보드·트레이·HUD·팝업·온실의 반투명 유리+따뜻한 오크 나무 UI · 보석 타일 입체 베벨/스페큘러/프리즘 빛 번짐 · 온실 God rays·오크 선반 · 스테이지 11~15 가을 온실 제목 정리)**,
-**Phase 7 (v2.10 통합 — 별 2·3개 점수 기준 현실화(시뮬레이터 클리어 분포 P25~35/P65~75) · BGM 4곡(퍼즐 전용 + 메뉴·햇살/가을/달빛·겨울 온실, `-21 dBFS` 정규화 OGG 루프) · 온실 꾸미기(장식 스냅 슬롯 4곳 × 기본/유리/오크 3스타일, 복원 1~4단계 해금, 밝은 유리 꾸미기 시트·로컬 저장))**, **v0.8.0-guide (실기기 테스트 반영 — BGM 트랙 전환 버그 수정(`BgmTrackState`) · 밝은 유리 게임 설명 시트 `HowToPlaySheet` + 상단 `?` 버튼 + 첫 스테이지 1 진입 1회 자동 팝업(`tutorial_seen`))**, **v0.8.1-ui (Galaxy S21 실기기 녹화 영상에서 확인된 UI 겹침·잘림 4가지 수정 — `GlassButton` 최소 높이(`heightIn`)+부제 말줄임 · 스테이지 선택 상단 부제/부스터 충전 칩(물방울 아이콘+`+10`)/하단 버전 문구 세로 배치 · 온실 장면 박스 300dp 확장+전체 세로 스크롤+복원 단계 이름 패널 이동 · 플레이 힌트 2줄(`minLines = 2`))**, **v0.9.0-visual (v10 대형 비주얼·이펙트 업그레이드 — 타일 선택 시 빈 칸 발광 정리·드래그 호버만 밝게 · 온실 장식 4종 보태니컬 일러스트 에셋화(`deco_{slot}.webp`)·3스타일 틴트 · 복원 1→4단계 안개→햇살/채도/꽃잎 시각 변화 · 크리스탈 폭발 `Plus` 가산광 플레어·다면 유리 파편·회전 프리즘 스펙트럼 링)**, **v0.9.5-art (v11 퍼즐 화면 아트 업그레이드 — 챕터별 온실 배경 레이어+딥 틴트(alpha 0.64~0.68)·빛줄기·부유 빛가루 · 보드 프레임 곡면 유리 광택+네 모서리 보태니컬 잎사귀·덩굴 장식 · 유리 타일 45도 스페큘러 아크·깊은 내포물/카우스틱·하단 림라이트 · 트레이 오목한 유리 받침 홈 · 클리어 팝업 `스테이지 목록` 말줄임 수정+`온실 가기` 안내 칩)**, **v1.0.0-rc1 (v12 대형 아트·콤보·온실 리뉴얼 — 연쇄 콤보 풀 이펙트(화면 미세 흔들림 · 화면 가장자리 햇살/프리즘 글로우 플래시 · `2연쇄! ✨`/`3연쇄! 🌈`/`대폭발! xN 💎` 플로팅 콤보 텍스트 · 황금/무지개 연쇄 스파크) · v2.10 화사한 크림·유리·금빛 톤 전면 리뉴얼(`Sunlit` 팔레트 · `GLASS TERRA` 보태니컬 엠블럼 배너 · 반투명 크림 유리 카드 + 금빛/황동 테두리 · 밝은 유리 내비게이션 바 · 결과/설정/업적/프리즘 팝업 크림 톤) · 온실 메인 무대 화면 55%+ 확장(380~640dp) + 물 주기 물방울·금빛 성장 이펙트·성장 토스트 · 일일 도전 헤더 제목 잘림 수정)** 결과물이다.
+**Phase 7 (v2.10 통합 — 별 2·3개 점수 기준 현실화(시뮬레이터 클리어 분포 P25~35/P65~75) · BGM 4곡(퍼즐 전용 + 메뉴·햇살/가을/달빛·겨울 온실, `-21 dBFS` 정규화 OGG 루프) · 온실 꾸미기(장식 스냅 슬롯 4곳 × 기본/유리/오크 3스타일, 복원 1~4단계 해금, 밝은 유리 꾸미기 시트·로컬 저장))**, **v0.8.0-guide (실기기 테스트 반영 — BGM 트랙 전환 버그 수정(`BgmTrackState`) · 밝은 유리 게임 설명 시트 `HowToPlaySheet` + 상단 `?` 버튼 + 첫 스테이지 1 진입 1회 자동 팝업(`tutorial_seen`))**, **v0.8.1-ui (Galaxy S21 실기기 녹화 영상에서 확인된 UI 겹침·잘림 4가지 수정 — `GlassButton` 최소 높이(`heightIn`)+부제 말줄임 · 스테이지 선택 상단 부제/부스터 충전 칩(물방울 아이콘+`+10`)/하단 버전 문구 세로 배치 · 온실 장면 박스 300dp 확장+전체 세로 스크롤+복원 단계 이름 패널 이동 · 플레이 힌트 2줄(`minLines = 2`))**, **v0.9.0-visual (v10 대형 비주얼·이펙트 업그레이드 — 타일 선택 시 빈 칸 발광 정리·드래그 호버만 밝게 · 온실 장식 4종 보태니컬 일러스트 에셋화(`deco_{slot}.webp`)·3스타일 틴트 · 복원 1→4단계 안개→햇살/채도/꽃잎 시각 변화 · 크리스탈 폭발 `Plus` 가산광 플레어·다면 유리 파편·회전 프리즘 스펙트럼 링)**, **v0.9.5-art (v11 퍼즐 화면 아트 업그레이드 — 챕터별 온실 배경 레이어+딥 틴트(alpha 0.64~0.68)·빛줄기·부유 빛가루 · 보드 프레임 곡면 유리 광택+네 모서리 보태니컬 잎사귀·덩굴 장식 · 유리 타일 45도 스페큘러 아크·깊은 내포물/카우스틱·하단 림라이트 · 트레이 오목한 유리 받침 홈 · 클리어 팝업 `스테이지 목록` 말줄임 수정+`온실 가기` 안내 칩)**, **v1.0.0-rc1 (v12 대형 아트·콤보·온실 리뉴얼 — 연쇄 콤보 풀 이펙트(화면 미세 흔들림 · 화면 가장자리 햇살/프리즘 글로우 플래시 · `2연쇄! ✨`/`3연쇄! 🌈`/`대폭발! xN 💎` 플로팅 콤보 텍스트 · 황금/무지개 연쇄 스파크) · v2.10 화사한 크림·유리·금빛 톤 전면 리뉴얼(`Sunlit` 팔레트 · `GLASS TERRA` 보태니컬 엠블럼 배너 · 반투명 크림 유리 카드 + 금빛/황동 테두리 · 밝은 유리 내비게이션 바 · 결과/설정/업적/프리즘 팝업 크림 톤) · 온실 메인 무대 화면 55%+ 확장(380~640dp) + 물 주기 물방울·금빛 성장 이펙트·성장 토스트 · 일일 도전 헤더 제목 잘림 수정)**, **v1.0.0-rc2 (v13 스토어게임 아트·허브·미니멀 리뉴얼 — `v2.2` 메인 온실 허브 첫 화면(`lobby_conservatory_bg` 풀 블리드 일러스트 + 유리 돔 테라리움 4종 `dome_{sunlit,autumn,moonlit,winter}.webp` 챕터 전환 + 큰 `PLAY · STAGE N` 버튼 + `📅 일일 도전`·`🗺 스테이지` 원형 버튼, 1~30 목록은 시트로) · 퍼즐 화면 상시 안내 문장 제거·목표 `💥 0/2`/`🌈 0/2`·부스터 `✂️ 0`/`🔄 0` 아이콘+숫자 배지화 · 클리어 팝업 `STAGE CLEAR!` + 별 3개 + `clear_dome.webp` 빛나는 유리 돔 꽃 + 보상 배지 `⭐`·`💧`·`🌱` 2~3개만(영수증·긴 문장 제거) + `다음 스테이지`·`다시`·`목록`·`온실` 버튼 · 온실 `💧`·`🌱`·`✨` 배지·중복 카드 제거 · 도감 아이콘 배지·문장 축소)** 결과물이다.
 
-- 규칙 전문(1~17장 규칙 v1 + 18~22장 Phase 2 + 23~27장 Phase 3 + 28~32장 Phase 4 + 33~36장 Phase 5 + 37장 Phase 6 + 38장 Phase 7 + 39장 v0.8.0-guide + 40장 v0.8.1-ui + 41장 v0.9.0-visual + 42장 v0.9.5-art + 43장 v1.0.0-rc1): [`docs/glass-terra-rules-v1.md`](docs/glass-terra-rules-v1.md)
+- 규칙 전문(1~17장 규칙 v1 + 18~22장 Phase 2 + 23~27장 Phase 3 + 28~32장 Phase 4 + 33~36장 Phase 5 + 37장 Phase 6 + 38장 Phase 7 + 39장 v0.8.0-guide + 40장 v0.8.1-ui + 41장 v0.9.0-visual + 42장 v0.9.5-art + 43장 v1.0.0-rc1 + 44장 v1.0.0-rc2): [`docs/glass-terra-rules-v1.md`](docs/glass-terra-rules-v1.md)
 - 스테이지 1~30 데이터: [`core/src/main/resources/stages.json`](core/src/main/resources/stages.json)
 - 앱: [`app/`](app/)
 - CI 워크플로 예시(복사용): [`docs/ci-build.yml`](docs/ci-build.yml)
@@ -61,19 +61,20 @@ app/                                        Android 모듈 (Kotlin + Jetpack Com
     ui/PuzzleBackdrop.kt                    v11 퍼즐 화면 챕터별 온실 배경 레이어 — `PuzzleChapter`(햇살/가을/달빛/겨울) 매핑·딥 틴트(0.64~0.68)·God rays·부유 빛가루, 일일 도전 날짜 순환
     ui/TrayCanvas.kt                        하단 3슬롯 트레이 Canvas (탭 선택 + 드래그 시작 + 새로고침 빛 쓸기 + v11 오목한 유리 받침 홈 `drawTraySocket`)
     ui/DragState.kt                         트레이→보드 드래그 고스트·호버 상태
-    ui/GameScreen.kt / ResultOverlay.kt     HUD·힌트·태양꽃 버튼·부스터 바·가위 확인 바·프리즘 색 선택·일일/클리어/실패 팝업·이어하기 버튼·새 업적 + v11 `스테이지 목록` 말줄임 수정·온실 유입 안내 칩(`온실 가기`) + v12 화면 미세 흔들림·가장자리 프리즘 플래시·플로팅 콤보 오버레이·일일 도전 헤더 잘림 수정·결과 팝업 크림 톤
-    ui/StageSelectScreen.kt                 스테이지 1~30 선택 / 이어하기 / 오늘의 일일 도전 카드 / 부스터 충전 칩 / 업적·설정 버튼 + v12 `GLASS TERRA` 보태니컬 엠블럼 배너·크림 유리 카드·황동 테두리
+    ui/GameScreen.kt / ResultOverlay.kt     **v13**: 퍼즐 화면 상시 힌트 블록 제거·목표 `💥 0/2`·`🌈 0/2` 아이콘 배지·부스터 `✂️ n`/`🔄 n` 숫자 배지·태양꽃/프리즘 문구 축소, 클리어 팝업 `STAGE CLEAR!`+별 3개+`clear_dome.webp`+보상 배지 2~3개+`다음 스테이지`·`다시`·`목록`·`온실` 버튼(영수증 내역·긴 문장 제거), 실패 팝업 간소화 (v12 연쇄 연출·크림 톤 유지)
+    ui/HubModel.kt                          **v13 신규** — 순수 Kotlin 허브 모델(`HubChapter` 햇살·가을·달빛·겨울, 돔 리소스·챕터 별 합계·순환 이동) + 미니멀 배지 문구(`goalBadgeEmoji`/`goalBadgeText`, `boosterBadgeText`/`boosterIsDim`, `RewardBadge`/`clearRewardBadges`, `chapterClearBadge`)
+    ui/StageSelectScreen.kt                 **v13 전면 재작성** — `v2.2` 메인 온실 허브: 상단 HUD(`💧 25`·`⭐ 12/90` + `?` `🔊` `⚙` `🏆` 아이콘 버튼)·`GLASS TERRA` 세리프 로고·중앙 유리 돔 테라리움(좌우 화살표로 4챕터 전환, 잠긴 챕터 `🔒`)·큰 `PLAY · STAGE N` 버튼·`📅 일일 도전`/`🗺 스테이지` 원형 버튼 + 스테이지 1~30 크림 유리 시트(부스터 충전 칩·아이콘 목표 배지 카드·모두 열기)
     ui/HomeScreen.kt                        하단 탭(퍼즐·온실·도감) · v12 반투명 크림 유리 내비게이션 바 + 황동 레일
-    ui/GreenhouseScreen.kt                 온실 4곳(햇살·가을·달빛·겨울 전환, 잠금 안내, 탭 반짝임·한줄 코멘트, God rays·오크 선반) + 물 주기·해금·복원 + 장식 레이어·"꾸미기" 버튼 + v10 복원 단계별 전/후 시각 변화(안개→햇살·채도·꽃잎·빛가루) + v12 무대 380~640dp 확장·물 주기 이펙트·성장 토스트·컴팩트 1줄 부제·크림 톤
+    ui/GreenhouseScreen.kt                 **v13**: 상단 `💧 25`·`🌱 1`·`✨ 0/4` 아이콘 배지, 헤더 영문 부제·사운드 토글 제거(`?` `⚙`), 무대 위 복원 패널·잠긴 온실 긴 안내 카드·식물 3종 선택 칩 줄 제거(중복 정리), 상세 패널 문장 축소 + 온실 4곳 전환·탭 반짝임·God rays·오크 선반·물 주기·해금·복원·장식 레이어·"꾸미기" + v12 무대 380~640dp·물 주기 이펙트·성장 토스트·크림 톤
     ui/GreenhouseFx.kt                      **v12 신규** — 온실 무대 높이(`greenhouseStageHeightDp`)·화분 높이·성장 토스트 문구(`growToastText`)·물 주기 1줄 부제(`wateringSubText`)·물 주기 이펙트(`drawWateringFx`: 물방울 낙하 + 금빛 성장 반짝임)
     ui/GreenhouseDeco.kt                   v2.10/v10 온실 꾸미기 — 장식 4종(벤치·분수·랜턴·아치) `deco_{slot}.webp` 일러스트 에셋 + 기본/유리/오크 색조·광택 틴트·슬롯 연출, 스냅 슬롯 마커·반짝임, 밝은 유리 꾸미기 시트(GreenhouseDecoSheet)
     ui/PlantArt.kt                         식물 12종 4단계 렌더링 — 0~1단계 Canvas 씨앗·새싹, 2~3단계 보태니컬 일러스트 에셋 + 오라·반짝임·개화 연출 (온실·도감 공용)
     ui/GlassStyle.kt                       v2.2 유리+오크 공통 스타일(`glassPanel`/`glassChip`), God rays, 오크 선반 드로잉 · v12 `creamPanel`/`creamChip`(v2.10 크림 유리 + 금빛 테두리)
-    ui/CodexScreen.kt                       식물 도감 (온실별 묶음 3+3+3+3, 발견/개화·단계·설명·획득 경로, 총 12종) · v12 크림 톤
+    ui/CodexScreen.kt                       식물 도감 (온실별 묶음 3+3+3+3, 총 12종) · **v13**: 헤더 부제·사운드 토글 제거(`?` `⚙`), `🔍 3/12`·`🌺 1/12` 아이콘 배지 + 진행 바, 중복 문장 제거·설명 3줄 말줄임
     ui/SettingsSheet.kt                     Phase 4 설정 시트 (배경음악·효과음 켜기/끄기 + 볼륨 슬라이더, 햅틱) · v12 크림 톤
     ui/AchievementsSheet.kt                 Phase 4 업적 시트(12종 진행도·보상) + 업적 토스트 · v12 크림 톤
     ui/HowToPlaySheet.kt                    v0.8.0-guide 인게임 게임 설명 시트(밝은 유리 카드형 — 기본 배치·10개 폭발, 연쇄 폭발 팁, 특수 타일 & 부스터)
-    ui/Buttons.kt / Theme.kt / Labels.kt    유리 버튼·아이콘(트로피·톱니·물음표 포함)·테마·목표 문구 · v12 `Sunlit` 팔레트·크림/에메랄드 버튼·`GlassIconButton(light)`·일일 도전 헤더 상수
+    ui/Buttons.kt / Theme.kt / Labels.kt    유리 버튼·아이콘·테마·목표 문구 · v12 `Sunlit` 팔레트·크림/에메랄드 버튼·`GlassIconButton(light)` · **v13** `IconKind` 에 `ARROW_RIGHT`·`CLOSE`·`CALENDAR`·`GRID`·`LEAF` 추가, `GlassIconButton(circle)` 원형 버튼, `IconBadge(glyph, text, light, done)` 아이콘+숫자 배지
   src/main/res/raw/*.ogg                    유리 ASMR 효과음 키트 SFX 24개 + BGM 루프 4곡 (bgm_greenhouse·bgm_autumn·bgm_moon·bgm_puzzle, tools/render_kit_sfx.py · generate_bgm.py)
   src/main/res/drawable-nodpi/greenhouse_bg.webp         햇살 온실 배경 (AI 생성, tools/art/greenhouse_bg_raw.png)
   src/main/res/drawable-nodpi/autumn_greenhouse_bg.webp  가을 온실 배경 (AI 생성, tools/art/autumn_greenhouse_bg_raw.png, 인물 없음)
@@ -81,6 +82,9 @@ app/                                        Android 모듈 (Kotlin + Jetpack Com
   src/main/res/drawable-nodpi/winter_greenhouse_bg.webp  겨울 온실 배경 (AI 생성, tools/art/winter_greenhouse_bg_raw.png, 인물 없음)
   src/main/res/drawable-nodpi/plant_{id}.webp             식물 12종 보태니컬 일러스트 (AI 생성, 흰 배경 제거·알파, tools/plant_cutout.py, 인물 없음)
   src/main/res/drawable-nodpi/deco_{slot}.webp            장식 4종(벤치·분수·랜턴·아치) 보태니컬 일러스트 (AI 생성, 흰 배경 제거·알파, tools/deco_cutout.py, 인물 없음)
+  src/main/res/drawable-nodpi/lobby_conservatory_bg.webp **v13** 햇살 유리 온실 로비 풀 일러스트 배경 756×1344 (AI 생성, tools/art/lobby_conservatory_bg_raw.png, 인물 없음)
+  src/main/res/drawable-nodpi/dome_{sunlit,autumn,moonlit,winter}.webp  **v13** 챕터별 유리 돔 테라리움 4종 720×960 RGBA 컷아웃 (AI 생성, tools/dome_cutout.py)
+  src/main/res/drawable-nodpi/clear_dome.webp             **v13** 클리어 팝업용 빛나는 유리 돔 꽃 일러스트 720×720 RGBA 컷아웃 (AI 생성, tools/dome_cutout.py)
   src/test/java/.../MoveTimelineTest.kt     연출 타이밍·큐 재생 일치·부스터 큐 JUnit 12개
   src/test/java/.../game/ExplosionFxTest.kt v10 폭발 파티클(일반 26·연쇄 34·연쇄3+ 프리즘 별가루 42) JUnit 3개
   src/test/java/.../meta/GardenTest.kt      온실 4곳·식물 12종 성장 비용·복원 단계·해금 체인·장식 스냅 슬롯 JUnit 11개
@@ -93,13 +97,15 @@ app/                                        Android 모듈 (Kotlin + Jetpack Com
   src/test/java/.../ui/GreenhouseFxTest.kt     v12 온실 무대 높이(≥55%)·화분 높이·성장 토스트·컴팩트 부제·물 주기 이펙트 JUnit 10개
   src/test/java/.../ui/SunlitPaletteTest.kt    v12 v2.10 크림·금빛 팔레트 명도·WCAG 대비·다크 퍼즐 팔레트 유지 JUnit 6개
   src/test/java/.../ui/DailyHeaderTest.kt      v12 일일 도전 헤더 제목(`일일 도전`)·네 템플릿 부제 2줄 수용 JUnit 3개
+  src/test/java/.../ui/MinimalUiTest.kt        **v13** 허브 챕터 4종·돔 리소스·목표/부스터/보상 배지 문구 JUnit 12개
 tools/render_kit_sfx.py                     유리 ASMR 효과음 키트 HTML 의 Web Audio 합성 엔진을 헤드리스 Chromium OfflineAudioContext 로 렌더링 → SFX 24종 OGG (kit 에 없는 슬롯은 키트 음색으로 파생)
 tools/generate_sfx.py                       (이전) numpy 합성 + 스테레오 리버브 SFX 생성 스크립트 — 현재 raw SFX 는 render_kit_sfx.py 결과물
 tools/generate_bgm.py                       tools/bgm_src/* 4곡(petals_under_glass·terracotta_afternoon·glasshouse_moon·puzzle_bgm_01) → -21 dBFS 무한 루프 OGG 4곡 (eq-power 크로스페이드)
 tools/plant_cutout.py                       tools/art/plant_{id}_raw.png(흰 배경) → 외곽선 정리·알파 투명화 → 600×800 WebP (Pillow+OpenCV)
 tools/deco_cutout.py                        tools/art/deco_{slot}_raw.png(흰 배경) → 외곽선 정리·알파 투명화 → 슬롯 비율 WebP (장식 4종, 랜턴·분수는 갇힌 순백 구멍도 제거)
-tools/bgm_src/* · tools/art/*.png           BGM 원본 4곡(사용자 제공) · 온실 배경 원본 이미지 4장
-docs/glass-terra-rules-v1.md               규칙 v1(1~17장) + Phase 2(18~22장) + Phase 3(23~27장) + Phase 4(28~32장) + Phase 5(33~36장) + Phase 6(37장) + Phase 7(38장) + v0.8.0-guide(39장) + v0.8.1-ui(40장) + v0.9.0-visual(41장) + v0.9.5-art(42장) + v1.0.0-rc1(43장)
+tools/dome_cutout.py                        **v13** tools/art/dome_{sunlit,autumn,moonlit,winter}_raw.png · clear_dome_raw.png(흰 배경) → 알파 컷아웃 → 720×960 / 720×720 WebP (clear_dome 은 빛무리 전역 제거·윤곽 매끄럽기)
+tools/bgm_src/* · tools/art/*.png           BGM 원본 4곡(사용자 제공) · 온실 배경·식물·장식·유리 돔 원본 이미지
+docs/glass-terra-rules-v1.md               규칙 v1(1~17장) + Phase 2(18~22장) + Phase 3(23~27장) + Phase 4(28~32장) + Phase 5(33~36장) + Phase 6(37장) + Phase 7(38장) + v0.8.0-guide(39장) + v0.8.1-ui(40장) + v0.9.0-visual(41장) + v0.9.5-art(42장) + v1.0.0-rc1(43장) + v1.0.0-rc2(44장)
 docs/ci-build.yml                          `.github/workflows/build.yml` 로 복사해 쓰는 CI 워크플로 예시
 ```
 
@@ -116,9 +122,12 @@ JDK 17과 Android SDK(플랫폼 android-36, build-tools 35.0.0)가 필요하다
 ./gradlew :core:simulate
 ./gradlew :core:simulate -Pgames="500 2026 16"
 
-# v1.0.0-rc1: 코어 테스트 + 앱 테스트(94개) + 디버그 APK 빌드
+# v1.0.0-rc2: 코어 테스트 + 앱 테스트(106개) + 디버그 APK 빌드
 ./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug -Duser.home=$HOME
-# → app/build/outputs/apk/debug/app-debug.apk  (1.0.0-rc1)
+# → app/build/outputs/apk/debug/app-debug.apk  (1.0.0-rc2)
+
+# 유리 돔 테라리움 일러스트 다시 만들기 (tools/art/dome_*_raw.png · clear_dome_raw.png → dome_*.webp · clear_dome.webp)
+python3 tools/dome_cutout.py
 
 # 식물 일러스트 다시 만들기 (tools/art/plant_{id}_raw.png → plant_{id}.webp)
 python3 tools/plant_cutout.py
@@ -375,3 +384,14 @@ Galaxy S21 녹화 영상(`v0.8.0-guide`)에서 확인된 4가지를 고쳤다(�
 - **실기기 영상 버그 수정**: 일일 도전 헤더 `일일 도전 · 가...` 잘림 수정 — 제목은 짧은 `일일 도전` 한 줄, 긴 템플릿 부제는 9.5sp·최대 2줄 보조 줄로 내려 `...` 가 생기지 않는다(`DailyHeaderTest`).
 - **빌드**: `versionCode 12`, `versionName "1.0.0-rc1"` — `downloads/glass-terra-v12-debug.apk`. `:core:test` 102개 · `:app:testDebugUnitTest` 94개(기존 55 + 신규 39) 통과.
 - 상세 설계·모듈 표는 `docs/glass-terra-rules-v1.md` §43.
+
+## v1.0.0-rc2 — v13 스토어게임 아트·허브·미니멀 리뉴얼
+
+`v12` 실기기 영상에서 "진짜 스토어 게임이 아니라 정보 화면처럼 보인다"는 피드백을 반영해, **글자를 70% 덜어내고 아트·아이콘이 주인공인 UI**로 재구축했다(규칙·스테이지·점수 밸런스 `core/` 와 저장 키는 그대로, 미소녀 캐릭터·과금 상점 없음).
+
+- **게임 아트 에셋 6종** (`res/drawable-nodpi/` · `tools/dome_cutout.py`): 햇살 유리 온실 로비 풀 일러스트 `lobby_conservatory_bg.webp`(756×1344), 챕터별 유리 돔 테라리움 4종 `dome_sunlit/autumn/moonlit/winter.webp`(720×960 RGBA 컷아웃), 클리어 팝업용 빛나는 유리 돔 꽃 `clear_dome.webp`(720×720 RGBA).
+- **첫 화면 = `v2.2` 메인 온실 허브** (`ui/StageSelectScreen.kt` · `ui/HubModel.kt`): 상단 미니멀 HUD(`💧 25` · `⭐ 12/90` + 아이콘 버튼 `?` `🔊` `⚙` `🏆`) → `GLASS TERRA` 로고 → 중앙 유리 돔 테라리움(좌우 화살표로 햇살·가을·달빛·겨울 챕터 전환, 잠긴 챕터 `🔒`) → 큰 에메랄드·금빛 **`PLAY · STAGE N`** 버튼 → 보조 원형 버튼 `📅 일일 도전` · `🗺 스테이지`(1~30 목록 시트). 스테이지 카드는 번호·이름·별 + `💥 2` `🌈 1` 아이콘 목표 배지.
+- **퍼즐 화면·클리어 팝업 미니멀** (`ui/GameScreen.kt` · `ui/ResultOverlay.kt`): 보드 위 상시 안내 문장 전부 제거(설명은 `?` 시트에서만), 목표 `💥 0/2` · `🌈 0/2`, 부스터 `✂️ n` · `🔄 n`, 클리어 팝업은 금빛 **`STAGE CLEAR!`** + 별 3개 + `clear_dome.webp` + 보상 배지 `⭐ 640` · `💧 +20`(· `🌱 +1`) 2~3개만 + `다음 스테이지` / `다시` · `목록` · `온실` 버튼. 영수증식 점수 내역·긴 안내 문장 제거.
+- **온실·도감 미니멀 정리** (`ui/GreenhouseScreen.kt` · `ui/CodexScreen.kt`): 온실 상단 `💧 25` · `🌱 1` · `✨ 0/4` 아이콘 배지, 무대 위 복원 패널·잠긴 온실 긴 카드·식물 선택 칩 줄 제거로 장면이 주인공; 도감은 `🔍 3/12` · `🌺 1/12` 배지와 짧은 카드.
+- **빌드**: `versionCode 13`, `versionName "1.0.0-rc2"` — `downloads/glass-terra-v13-debug.apk`(v2 서명, v12 와 같은 디버그 인증서). `:core:test` 102개 · `:app:testDebugUnitTest` 106개(기존 94 + 신규 12) 통과.
+- 상세 설계·모듈 표는 `docs/glass-terra-rules-v1.md` §44.

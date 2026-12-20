@@ -55,12 +55,6 @@ fun CodexScreen(
     store: ProgressStore,
     sfx: SfxPlayer,
     clock: FrameClock,
-    bgmOn: Boolean,
-    sfxOn: Boolean,
-    hapticsOn: Boolean,
-    onToggleBgm: () -> Unit,
-    onToggleSfx: () -> Unit,
-    onToggleHaptics: () -> Unit,
     onOpenSettings: (() -> Unit)? = null,
     onOpenHelp: () -> Unit = {},
 ) {
@@ -79,19 +73,10 @@ fun CodexScreen(
             .fillMaxSize()
             .padding(horizontal = 14.dp),
     ) {
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
+        // v13: 제목 + 아이콘 버튼(? ⚙)만
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("식물 도감", color = Sunlit.Ink, fontSize = 24.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                Text(
-                    "햇살·가을·달빛·겨울 온실에서 만나는 식물 기록",
-                    color = Sunlit.Bronze,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                )
-            }
+            Text("식물 도감", color = Sunlit.Ink, fontSize = 24.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
             GlassIconButton(
                 icon = IconKind.HELP,
                 size = 32.dp,
@@ -101,17 +86,22 @@ fun CodexScreen(
                     onOpenHelp()
                 },
             )
-            Spacer(Modifier.width(5.dp))
-            SoundToggles(
-                bgmOn = bgmOn, sfxOn = sfxOn, hapticsOn = hapticsOn,
-                onToggleBgm = onToggleBgm, onToggleSfx = onToggleSfx, onToggleHaptics = onToggleHaptics,
-                onClickSound = { sfx.play(Sfx.SELECT, volume = 0.7f) },
-                onOpenSettings = onOpenSettings,
-            )
+            if (onOpenSettings != null) {
+                Spacer(Modifier.width(5.dp))
+                GlassIconButton(
+                    icon = IconKind.SETTINGS,
+                    size = 32.dp,
+                    contentDescription = "설정",
+                    onClick = {
+                        sfx.play(Sfx.SELECT, volume = 0.7f)
+                        onOpenSettings()
+                    },
+                )
+            }
         }
         Spacer(Modifier.height(6.dp))
 
-        // ---- 수집 현황 (밝은 크림 유리 카드) ----
+        // ---- 수집 현황 (v13: 아이콘 배지 🔍 발견 · 🌺 개화 + 진행 바) ----
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -125,17 +115,13 @@ fun CodexScreen(
                 )
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("발견 $found / $total", color = Sunlit.Emerald, fontSize = 13.sp, fontWeight = FontWeight.Black)
-                Spacer(Modifier.width(12.dp))
-                Text("개화 $bloomed / $total", color = Sunlit.GoldText, fontSize = 13.sp, fontWeight = FontWeight.Black)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                IconBadge(glyph = "🔍", text = "$found/$total", accent = Sunlit.Emerald, contentDescription = "발견 $found/$total")
+                IconBadge(glyph = "🌺", text = "$bloomed/$total", accent = Sunlit.Brass, done = bloomed > 0, contentDescription = "개화 $bloomed/$total")
                 Spacer(Modifier.weight(1f))
-                Text(
-                    text = if (bloomed == total) "도감 완성!" else "모두 개화시키면 도감 완성",
-                    color = if (bloomed == total) Sunlit.GoldText else Sunlit.InkSoft,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                if (bloomed == total) {
+                    Text("🏆", fontSize = 18.sp)
+                }
             }
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -179,13 +165,13 @@ fun CodexScreen(
                         fontWeight = FontWeight.Black,
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = if (ghOpen) "발견 $ghFound/${ghPlants.size} · 개화 $ghBloomed/${ghPlants.size}" else "잠김 · ${gh.unlockHint}",
-                        color = Sunlit.InkSoft,
-                        fontSize = 10.5.sp,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    )
+                    if (ghOpen) {
+                        Text("🔍 $ghFound/${ghPlants.size}", color = Sunlit.InkSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(6.dp))
+                        Text("🌺 $ghBloomed/${ghPlants.size}", color = Sunlit.InkSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    } else {
+                        Text("🔒", fontSize = 12.sp)
+                    }
                 }
                 for (def in ghPlants) {
                     val isFound = unlocked[def.id] == true
@@ -319,26 +305,19 @@ private fun PlantCodexCard(
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
             text = when {
-                !found -> (if (greenhouseLocked) "잠긴 온실 · ${def.source}" else "발견 경로 · ${def.source}")
+                !found -> if (greenhouseLocked) "🔒" else "발견 경로 · ${def.source}"
                 bloomed -> def.description
-                else -> def.description + "\n\n개화하면 완성된 모습과 함께 이 도감이 반짝입니다."
+                else -> def.description
             },
             color = if (found) Sunlit.Ink.copy(alpha = 0.92f) else Sunlit.InkSoft,
             fontSize = 11.5.sp,
             lineHeight = 16.sp,
+            maxLines = 3,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )
-        if (found) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "발견 기록 · ${if (bloomed) "${Garden.greenhouse(def.greenhouseId).name}에서 활짝 개화" else "${Garden.stageName(stage)} 단계까지 자람"}",
-                color = Sunlit.GoldText,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
     }
 }
 

@@ -200,12 +200,6 @@ fun GlassTerraApp() {
                 GameScreen(
                     session = session,
                     clock = clock,
-                    sfxOn = sfxOn,
-                    bgmOn = bgmOn,
-                    hapticsOn = hapticsOn,
-                    onToggleSfx = toggleSfx,
-                    onToggleBgm = toggleBgm,
-                    onToggleHaptics = toggleHaptics,
                     onExit = { playing = false },
                     onOpenHelp = openHowTo,
                     // v11: 클리어 팝업의 "온실 가기" — 그 스테이지 챕터의 온실 탭으로 자연스럽게 이어진다.
@@ -222,12 +216,8 @@ fun GlassTerraApp() {
                         HomeTab.PUZZLE -> StageSelectScreen(
                             store = store,
                             sfx = sfx,
-                            bgmOn = bgmOn,
                             sfxOn = sfxOn,
-                            hapticsOn = hapticsOn,
-                            onToggleBgm = toggleBgm,
                             onToggleSfx = toggleSfx,
-                            onToggleHaptics = toggleHaptics,
                             onOpenSettings = openSettings,
                             onOpenAchievements = {
                                 showSettings = false
@@ -254,12 +244,6 @@ fun GlassTerraApp() {
                             sfx = sfx,
                             haptics = haptics,
                             clock = clock,
-                            bgmOn = bgmOn,
-                            sfxOn = sfxOn,
-                            hapticsOn = hapticsOn,
-                            onToggleBgm = toggleBgm,
-                            onToggleSfx = toggleSfx,
-                            onToggleHaptics = toggleHaptics,
                             onOpenSettings = openSettings,
                             onOpenHelp = openHowTo,
                             selectedGhId = greenhouseId,
@@ -274,12 +258,6 @@ fun GlassTerraApp() {
                             store = store,
                             sfx = sfx,
                             clock = clock,
-                            bgmOn = bgmOn,
-                            sfxOn = sfxOn,
-                            hapticsOn = hapticsOn,
-                            onToggleBgm = toggleBgm,
-                            onToggleSfx = toggleSfx,
-                            onToggleHaptics = toggleHaptics,
                             onOpenSettings = openSettings,
                             onOpenHelp = openHowTo,
                         )

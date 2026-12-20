@@ -119,12 +119,6 @@ fun GreenhouseScreen(
     sfx: SfxPlayer,
     haptics: Haptics,
     clock: FrameClock,
-    bgmOn: Boolean,
-    sfxOn: Boolean,
-    hapticsOn: Boolean,
-    onToggleBgm: () -> Unit,
-    onToggleSfx: () -> Unit,
-    onToggleHaptics: () -> Unit,
     onOpenSettings: (() -> Unit)? = null,
     onOpenHelp: () -> Unit = {},
     selectedGhId: String = Garden.GREENHOUSE_SUNLIT,
@@ -195,7 +189,6 @@ fun GreenhouseScreen(
     var animStart by remember { mutableLongStateOf(0L) }
     var bloomPlant by remember { mutableStateOf<String?>(null) }
     var bloomStart by remember { mutableLongStateOf(0L) }
-    var restoreFlash by remember { mutableIntStateOf(0) }
 
     // Phase 4: 식물 탭 인터랙션 — 반짝임 입자 + 유리 차임 + 도감 한줄 코멘트
     var tapPlantId by remember { mutableStateOf<String?>(null) }
@@ -230,13 +223,10 @@ fun GreenhouseScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 14.dp),
     ) {
-        Spacer(Modifier.height(6.dp))
-        // ---- 헤더 (v2.10: 짙은 숲녹색 제목 + 브론즈 부제) ----
+        Spacer(Modifier.height(4.dp))
+        // ---- v13 헤더: 온실 이름 + 아이콘 버튼(? ⚙)만 ----
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(gh.name, color = Sunlit.Ink, fontSize = 24.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                Text(gh.englishSubtitle, color = Sunlit.Bronze, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            Text(gh.name, color = Sunlit.Ink, fontSize = 24.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
             GlassIconButton(
                 icon = IconKind.HELP,
                 size = 32.dp,
@@ -246,28 +236,28 @@ fun GreenhouseScreen(
                     onOpenHelp()
                 },
             )
-            Spacer(Modifier.width(5.dp))
-            SoundToggles(
-                bgmOn = bgmOn, sfxOn = sfxOn, hapticsOn = hapticsOn,
-                onToggleBgm = onToggleBgm, onToggleSfx = onToggleSfx, onToggleHaptics = onToggleHaptics,
-                onClickSound = { sfx.play(Sfx.SELECT, volume = 0.7f) },
-                onOpenSettings = onOpenSettings,
-            )
+            if (onOpenSettings != null) {
+                Spacer(Modifier.width(5.dp))
+                GlassIconButton(
+                    icon = IconKind.SETTINGS,
+                    size = 32.dp,
+                    contentDescription = "설정",
+                    onClick = {
+                        sfx.play(Sfx.SELECT, volume = 0.7f)
+                        onOpenSettings()
+                    },
+                )
+            }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(5.dp))
+        // ---- v13 아이콘 배지: 💧 25 · 🌱 1 · ✨ 0/4 ----
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            StatPill("물방울 $droplets", Sunlit.DropletDeep)
-            StatPill("씨앗 $seeds", Sunlit.EmeraldBright)
-            StatPill("복원 $restoreStep/${Garden.RESTORE_MAX_STEPS}", Sunlit.Brass)
+            IconBadge(glyph = "💧", text = "$droplets", accent = Sunlit.DropletDeep, contentDescription = "물방울 $droplets")
+            IconBadge(glyph = "🌱", text = "$seeds", accent = Sunlit.EmeraldBright, contentDescription = "씨앗 $seeds")
+            IconBadge(glyph = "✨", text = "$restoreStep/${Garden.RESTORE_MAX_STEPS}", accent = Sunlit.Brass, done = restoreStep > 0, contentDescription = "복원 $restoreStep/${Garden.RESTORE_MAX_STEPS}")
             Spacer(Modifier.weight(1f))
             if (!ghUnlocked) {
-                Text(
-                    text = "잠긴 온실",
-                    color = ghInk,
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                )
+                Text("🔒", fontSize = 16.sp)
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -304,7 +294,6 @@ fun GreenhouseScreen(
                         .clickable {
                             if (selectedGhId != def.id) {
                                 onSelectGreenhouse(def.id)
-                                restoreFlash = 0
                                 sfx.play(Sfx.SELECT, volume = 0.65f)
                             }
                         }
@@ -312,17 +301,10 @@ fun GreenhouseScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        text = def.name,
+                        text = if (open) def.name else "🔒 ${def.name}",
                         color = if (open) (if (sel) Sunlit.Ink else Sunlit.InkSoft) else Sunlit.InkSoft.copy(alpha = 0.65f),
                         fontSize = 10.5.sp,
                         fontWeight = if (sel) FontWeight.Black else FontWeight.Bold,
-                        maxLines = 1,
-                    )
-                    Text(
-                        text = if (open) "열림" else "잠김",
-                        color = if (open) greenhouseInkAccent(def.id) else Sunlit.Warning.copy(alpha = 0.85f),
-                        fontSize = 8.5.sp,
-                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                     )
                 }
@@ -632,73 +614,8 @@ fun GreenhouseScreen(
                 }
             }
 
-            // 복원 진행도 패널 (v12: 밝은 크림 유리 패널) — 장면 위모서리에 작게 둔다.
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(10.dp)
-                    .widthIn(max = 196.dp)
-                    .creamPanel(
-                        corner = 14.dp,
-                        top = Color(0xF7FFFDF4),
-                        mid = Color(0xF2F7F4E8),
-                        bottom = Color(0xEEEAF4EC),
-                        accent = ghInk,
-                        accentAlpha = 0.85f,
-                        elevation = 4.dp,
-                        sheen = 0.8f,
-                    )
-                    .padding(horizontal = 9.dp, vertical = 6.dp),
-            ) {
-                Text(
-                    text = "${gh.name} 복원 $restoreStep / ${Garden.RESTORE_MAX_STEPS}",
-                    color = ghInk,
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Black,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (ghUnlocked) {
-                    Text(
-                        text = Garden.restoreStepName(gh.id, restoreStep),
-                        color = Sunlit.Ink.copy(alpha = 0.88f),
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    for (k in 0 until Garden.RESTORE_MAX_STEPS) {
-                        Box(
-                            Modifier
-                                .width(24.dp)
-                                .height(5.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(
-                                    if (k < restoreStep) ghInk else Color(0xFFD8E5DD),
-                                )
-                                .border(
-                                    1.dp,
-                                    ghInk.copy(alpha = if (k < restoreStep) 0.85f else 0.25f),
-                                    RoundedCornerShape(50),
-                                ),
-                        )
-                    }
-                }
-                if (restoreFlash > 0 && ghUnlocked) {
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = "온실이 ${Garden.restoreStepName(gh.id, restoreFlash)} 단계로 복원됐어요!",
-                        color = Sunlit.Emerald,
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+            // v13: 무대 위 복원 진행도 패널은 상단 `✨ 0/4` 배지와 중복이라 걷어냈다.
+            // 이제 유리 온실 장면이 무대의 주인공으로 시원하게 드러난다.
 
             if (!ghUnlocked) {
                 // ---- 잠긴 온실 안내 (밝은 크림 카드) ----
@@ -976,108 +893,10 @@ fun GreenhouseScreen(
 
         Spacer(Modifier.height(8.dp))
 
-        if (!ghUnlocked) {
-            // 잠긴 온실: 식물 카드 대신 해금 안내 (밝은 크림 카드)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .creamPanel(
-                        corner = 18.dp,
-                        accent = Sunlit.Brass,
-                        accentAlpha = 0.85f,
-                        oakRim = true,
-                        oakWidth = 3.dp,
-                        elevation = 8.dp,
-                    )
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-            ) {
-                Text(
-                    text = "${gh.name} 열기",
-                    color = ghInk,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Black,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = when (gh.id) {
-                        Garden.GREENHOUSE_WINTER ->
-                            "달빛 온실 복원을 4단계까지 마치면 겨울 온실이 열리고, 그 안에서 새로운 식물 3종을 키울 수 있어요. 스테이지 21~30 클리어로 겨울 온실을 복원하세요."
-                        Garden.GREENHOUSE_MOONLIT ->
-                            "가을 온실 복원을 4단계까지 마치면 달빛 온실이 열리고, 그 안에서 새로운 식물 3종을 키울 수 있어요. 스테이지 16~20 클리어로 달빛 온실을 복원하세요."
-                        else ->
-                            "햇살 온실 복원을 4단계까지 마치면 가을 온실이 열리고, 그 안에서 새로운 식물 3종을 키울 수 있어요. 스테이지 11~15 클리어로 가을 온실을 복원하세요."
-                    },
-                    color = Sunlit.Ink.copy(alpha = 0.92f),
-                    fontSize = 11.5.sp,
-                    lineHeight = 16.sp,
-                )
-                Spacer(Modifier.height(8.dp))
-                for (def in ghPlants) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(ghAccent),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(def.name, color = Sunlit.Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.width(6.dp))
-                        Text(def.tagline, color = Sunlit.InkSoft, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-            Spacer(Modifier.height(4.dp))
-        } else {
-            // ---- 식물 3종 선택 카드 (밝은 크림 칩) ----
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (def in ghPlants) {
-                    val isSel = def.id == selectedId
-                    val unlockedPlant = unlocked[def.id] == true
-                    val st = stages[def.id] ?: 0
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .creamChip(
-                                corner = 14.dp,
-                                accent = if (isSel) Sunlit.Brass else Sunlit.Brass.copy(alpha = 0.50f),
-                                top = if (isSel) Color(0xFFFFFAE8) else Sunlit.CardTop,
-                                bottom = if (isSel) Color(0xFFE4F4E9) else Sunlit.CardPale,
-                                accentAlpha = if (isSel) 0.90f else 0.45f,
-                            )
-                            .clickable { tapPlant(def) }
-                            .padding(horizontal = 6.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = def.name,
-                                color = if (unlockedPlant) Sunlit.Ink else Sunlit.InkSoft.copy(alpha = 0.72f),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = if (unlockedPlant) Garden.stageName(st) else "씨앗으로 깨우기",
-                                color = if (unlockedPlant) Sunlit.Emerald else Sunlit.InkSoft.copy(alpha = 0.75f),
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(8.dp))
-
-            // ---- 선택한 식물 상세 패널 (v2.10 크림 유리 + 황동 테두리) ----
+        // v13: 잠긴 온실의 긴 안내 카드는 무대 위 잠금 카드와 중복이라 걷어냈고,
+        // 식물 3종 선택 칩 줄도 무대 위 화분(탭 선택)과 중복이라 없앴다.
+        if (ghUnlocked) {
+            // ---- 선택한 식물 상세 패널 (v13: 문장을 덜어낸 크림 유리 카드) ----
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1139,32 +958,28 @@ fun GreenhouseScreen(
                                         ),
                                 )
                             }
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = Garden.STAGE_NAMES.joinToString(" → "),
-                                color = Sunlit.InkSoft,
-                                fontSize = 9.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
                         }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Text(selected.description, color = Sunlit.Ink.copy(alpha = 0.92f), fontSize = 12.sp, lineHeight = 17.sp)
-                Spacer(Modifier.height(6.dp))
-                Text("획득 경로 · ${selected.source}", color = Sunlit.Bronze, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = selected.description,
+                    color = Sunlit.Ink.copy(alpha = 0.92f),
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Spacer(Modifier.height(10.dp))
 
                 when {
                     !selectedUnlocked -> {
                         val canUnlock = seeds >= Garden.UNLOCK_SEED_COST
                         GlassButton(
-                            text = "씨앗 ${Garden.UNLOCK_SEED_COST}개로 깨우기",
-                            sub = if (canUnlock) "마일스톤 스테이지(5·10·15·20·30)와 일일 도전 연속 보상으로 씨앗을 얻어요"
-                            else "씨앗이 부족해요 · 현재 씨앗 ${seeds}개",
+                            text = "🌱 ${Garden.UNLOCK_SEED_COST}개로 깨우기",
+                            sub = if (canUnlock) "보유 🌱 $seeds" else "부족 · 보유 🌱 $seeds",
                             height = 56.dp,
-                            subMaxLines = 2,
+                            subMaxLines = 1,
                             onClick = {
                                 if (store.unlockPlant(selected.id)) {
                                     sfx.play(Sfx.GROW, volume = 0.9f)
@@ -1205,7 +1020,7 @@ fun GreenhouseScreen(
                         val nextStage = selectedStage + 1
                         val canGrow = droplets >= cost
                         GlassButton(
-                            text = "물 주기 · 물방울 -$cost",
+                            text = "💧 $cost 물 주기",
                             // v12: 부족할 때도 2줄로 넘치지 않게 컴팩트한 1줄 문구
                             sub = wateringSubText(canGrow, droplets, cost, selectedStage, nextStage),
                             height = 56.dp,

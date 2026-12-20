@@ -39,7 +39,11 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-enum class IconKind { BACK, SOUND_ON, SOUND_OFF, MUSIC_ON, MUSIC_OFF, VIBE_ON, VIBE_OFF, RESTART, SETTINGS, TROPHY, HELP }
+enum class IconKind {
+    BACK, SOUND_ON, SOUND_OFF, MUSIC_ON, MUSIC_OFF, VIBE_ON, VIBE_OFF, RESTART, SETTINGS, TROPHY, HELP,
+    // v13: 미니멀 허브·결과 팝업용 아이콘
+    ARROW_RIGHT, CLOSE, CALENDAR, GRID, LEAF,
+}
 
 /** 상단 바·팝업에 쓰는 작은 유리 버튼(아이콘은 직접 그린다). [light] = v2.10 밝은 크림 유리 톤. */
 @Composable
@@ -51,6 +55,8 @@ fun GlassIconButton(
     highlighted: Boolean = true,
     contentDescription: String? = null,
     light: Boolean = true,
+    // v13: 허브 보조 버튼처럼 둥근 원형 버튼이 필요할 때
+    circle: Boolean = false,
 ) {
     Box(
         modifier = modifier
@@ -61,7 +67,7 @@ fun GlassIconButton(
                 } else Modifier,
             )
             .glassChip(
-                corner = 12.dp,
+                corner = if (circle) 50.dp else 12.dp,
                 accent = if (light) {
                     if (highlighted) Sunlit.Brass else Sunlit.Brass.copy(alpha = 0.55f)
                 } else {
@@ -85,7 +91,7 @@ fun GlassIconButton(
         Canvas(
             Modifier
                 .fillMaxSize()
-                .padding(size * 0.20f),
+                .padding(size * if (circle) 0.23f else 0.20f),
         ) {
             val w = this.size.width
             val h = this.size.height
@@ -282,8 +288,130 @@ fun GlassIconButton(
                     drawLine(tint, p(0.50f, 0.56f), p(0.50f, 0.67f), strokeWidth = sw, cap = StrokeCap.Round)
                     drawCircle(tint, radius = w * 0.075f, center = p(0.50f, 0.85f))
                 }
+
+                IconKind.ARROW_RIGHT -> {
+                    val path = Path().apply {
+                        moveTo(0.36f * w, 0.20f * h)
+                        lineTo(0.66f * w, 0.50f * h)
+                        lineTo(0.36f * w, 0.80f * h)
+                    }
+                    drawPath(path, tint, style = stroke)
+                }
+
+                IconKind.CLOSE -> {
+                    drawLine(tint, p(0.26f, 0.26f), p(0.74f, 0.74f), strokeWidth = w * 0.13f, cap = StrokeCap.Round)
+                    drawLine(tint, p(0.74f, 0.26f), p(0.26f, 0.74f), strokeWidth = w * 0.13f, cap = StrokeCap.Round)
+                }
+
+                IconKind.CALENDAR -> {
+                    // 달력: 둥근 사각 틀 + 위 고리 2개 + 머리 줄 + 가운데 체크
+                    drawRoundRect(
+                        color = tint,
+                        topLeft = p(0.14f, 0.24f),
+                        size = Size(0.72f * w, 0.62f * h),
+                        cornerRadius = CornerRadius(w * 0.12f),
+                        style = Stroke(width = w * 0.10f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    )
+                    drawLine(tint, p(0.34f, 0.12f), p(0.34f, 0.30f), strokeWidth = w * 0.10f, cap = StrokeCap.Round)
+                    drawLine(tint, p(0.66f, 0.12f), p(0.66f, 0.30f), strokeWidth = w * 0.10f, cap = StrokeCap.Round)
+                    drawLine(tint.copy(alpha = 0.65f), p(0.18f, 0.44f), p(0.82f, 0.44f), strokeWidth = w * 0.07f, cap = StrokeCap.Round)
+                    val check = Path().apply {
+                        moveTo(0.35f * w, 0.62f * h)
+                        lineTo(0.46f * w, 0.73f * h)
+                        lineTo(0.67f * w, 0.52f * h)
+                    }
+                    drawPath(check, tint, style = Stroke(width = w * 0.10f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                }
+
+                IconKind.GRID -> {
+                    // 2×2 격자: 스테이지 1~30 목록
+                    val cells = listOf(0.14f to 0.14f, 0.54f to 0.14f, 0.14f to 0.54f, 0.54f to 0.54f)
+                    for ((cx, cy) in cells) {
+                        drawRoundRect(
+                            color = tint.copy(alpha = if (cx < 0.5f && cy < 0.5f) 1f else 0.78f),
+                            topLeft = p(cx, cy),
+                            size = Size(0.32f * w, 0.32f * h),
+                            cornerRadius = CornerRadius(w * 0.08f),
+                            style = Stroke(width = w * 0.095f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                        )
+                    }
+                }
+
+                IconKind.LEAF -> {
+                    // 온실 잎사귀: 잎 몸통 + 잎맥
+                    val leaf = Path().apply {
+                        moveTo(0.18f * w, 0.80f * h)
+                        cubicTo(0.16f * w, 0.32f * h, 0.52f * w, 0.14f * h, 0.84f * w, 0.16f * h)
+                        cubicTo(0.82f * w, 0.52f * h, 0.66f * w, 0.82f * h, 0.18f * w, 0.80f * h)
+                        close()
+                    }
+                    drawPath(leaf, tint.copy(alpha = 0.22f))
+                    drawPath(leaf, tint, style = stroke)
+                    drawLine(tint, p(0.24f, 0.76f), p(0.63f, 0.37f), strokeWidth = w * 0.085f, cap = StrokeCap.Round)
+                }
             }
         }
+    }
+}
+
+/**
+ * v13: 글자 대신 아이콘(이모지)·숫자만 담는 미니멀 배지 — 상단 HUD `💧 25` · `⭐ 12/90`,
+ * 퍼즐 목표 `💥 0/2`, 온실 `✨ 0/4` 등에 쓴다. [light] = 크림 유리 톤, false = 다크 유리 톤.
+ */
+@Composable
+fun IconBadge(
+    glyph: String,
+    text: String,
+    modifier: Modifier = Modifier,
+    accent: Color = Sunlit.Brass,
+    light: Boolean = true,
+    done: Boolean = false,
+    contentDescription: String? = null,
+) {
+    Row(
+        modifier = modifier
+            .then(
+                if (contentDescription != null) {
+                    Modifier.semantics { this.contentDescription = contentDescription }
+                } else Modifier,
+            )
+            .then(
+                if (light) {
+                    Modifier.creamChip(
+                        corner = 50.dp,
+                        accent = accent,
+                        top = if (done) Color(0xFFFFFAE4) else Sunlit.CardTop,
+                        bottom = if (done) Color(0xFFF3EACF) else Sunlit.CardPale,
+                        accentAlpha = if (done) 0.90f else 0.62f,
+                    )
+                } else {
+                    Modifier.glassChip(
+                        corner = 50.dp,
+                        accent = accent,
+                        top = if (done) Color(0xFF4B3D17) else Color(0xFF1A4A55),
+                        bottom = if (done) Color(0xFF2B230C) else Color(0xFF0A2A32),
+                        accentAlpha = if (done) 0.85f else 0.40f,
+                    )
+                },
+            )
+            .padding(horizontal = 9.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+    ) {
+        Text(glyph, fontSize = 12.sp, maxLines = 1)
+        Text(
+            text = text,
+            color = when {
+                light && done -> Sunlit.GoldText
+                light -> Sunlit.Ink
+                done -> GT.GoldLight
+                else -> GT.Text
+            },
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Black,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 
