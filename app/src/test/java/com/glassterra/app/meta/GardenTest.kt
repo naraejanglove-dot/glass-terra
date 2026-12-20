@@ -285,4 +285,58 @@ class GardenTest {
             assertEquals(plant.tapComments[0], Garden.tapComment(plant, plant.tapComments.size))
         }
     }
+    @Test
+    fun `온실 꾸미기 장식 스냅 슬롯은 4곳이고 복원 1~4단계에 하나씩 해금된다`() {
+        assertEquals(4, Garden.DECO_SLOTS.size)
+        assertEquals(
+            listOf(Garden.DECO_BENCH, Garden.DECO_FOUNTAIN, Garden.DECO_LANTERN, Garden.DECO_ARCH),
+            Garden.DECO_SLOTS.map { it.id },
+        )
+        assertEquals(4, Garden.DECO_SLOTS.map { it.id }.toSet().size)
+        // 복원 단계 1~4에 하나씩 해금된다.
+        assertEquals(listOf(1, 2, 3, 4), Garden.DECO_SLOTS.map { it.unlockStep })
+        for (slot in Garden.DECO_SLOTS) {
+            assertEquals(slot, Garden.decoSlot(slot.id))
+            assertTrue("${slot.id}: 이름", slot.name.isNotBlank())
+            assertTrue("${slot.id}: 설명", slot.caption.isNotBlank())
+            // 테마별 스타일 3종(기본·유리·오크)
+            assertEquals(3, slot.styles.size)
+            assertEquals(
+                listOf(Garden.DECO_STYLE_DEFAULT, Garden.DECO_STYLE_GLASS, Garden.DECO_STYLE_OAK),
+                slot.styles.map { it.id },
+            )
+            assertEquals(3, slot.styles.map { it.name }.toSet().size)
+            assertTrue(slot.styles.all { it.name.isNotBlank() && it.caption.isNotBlank() })
+        }
+        // 해금 목록
+        assertTrue(Garden.unlockedDecoSlots(0).isEmpty())
+        assertEquals(listOf(Garden.DECO_BENCH), Garden.unlockedDecoSlots(1).map { it.id })
+        assertEquals(listOf(Garden.DECO_BENCH, Garden.DECO_FOUNTAIN), Garden.unlockedDecoSlots(2).map { it.id })
+        assertEquals(
+            listOf(Garden.DECO_BENCH, Garden.DECO_FOUNTAIN, Garden.DECO_LANTERN),
+            Garden.unlockedDecoSlots(3).map { it.id },
+        )
+        assertEquals(4, Garden.unlockedDecoSlots(4).size)
+        assertEquals(4, Garden.unlockedDecoSlots(99).size)
+        for (slot in Garden.DECO_SLOTS) {
+            assertFalse(Garden.isDecoSlotUnlocked(slot, slot.unlockStep - 1))
+            assertTrue(Garden.isDecoSlotUnlocked(slot, slot.unlockStep))
+            assertEquals(slot.unlockStep, Garden.restoreStepsUntilDecoUnlock(slot, 0))
+            assertEquals(1, Garden.restoreStepsUntilDecoUnlock(slot, slot.unlockStep - 1))
+            assertEquals(0, Garden.restoreStepsUntilDecoUnlock(slot, slot.unlockStep))
+            assertEquals(0, Garden.restoreStepsUntilDecoUnlock(slot, 4))
+        }
+        // 스타일 조회: 모르는 id·null 이면 기본 스타일
+        val bench = Garden.decoSlot(Garden.DECO_BENCH)
+        assertEquals(Garden.DECO_STYLE_GLASS, Garden.decoStyle(bench, Garden.DECO_STYLE_GLASS).id)
+        assertEquals(Garden.DECO_STYLE_OAK, Garden.decoStyle(bench, Garden.DECO_STYLE_OAK).id)
+        assertEquals(Garden.DECO_STYLE_DEFAULT, Garden.decoStyle(bench, "unknown").id)
+        assertEquals(Garden.DECO_STYLE_DEFAULT, Garden.decoStyle(bench, null).id)
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun `알 수 없는 장식 슬롯 id 는 거부한다`() {
+        Garden.decoSlot("statue")
+    }
+
 }

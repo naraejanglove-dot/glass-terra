@@ -92,8 +92,8 @@
           "target": 2
         }
       ],
-      "star2Score": 620,
-      "star3Score": 640,
+      "star2Score": 600,
+      "star3Score": 620,
       "dropletsClear": 10,
       "seedFirstClear": 0
     },
@@ -200,7 +200,7 @@
           "target": 3
         }
       ],
-      "star2Score": 700,
+      "star2Score": 680,
       "star3Score": 720,
       "dropletsClear": 10,
       "seedFirstClear": 0
@@ -835,7 +835,7 @@
         }
       ],
       "star2Score": 800,
-      "star3Score": 820,
+      "star3Score": 800,
       "dropletsClear": 10,
       "seedFirstClear": 0
     },
@@ -1012,8 +1012,8 @@
           "target": 2
         }
       ],
-      "star2Score": 1440,
-      "star3Score": 1480,
+      "star2Score": 1420,
+      "star3Score": 1460,
       "dropletsClear": 12,
       "seedFirstClear": 1
     },
@@ -1175,7 +1175,7 @@
         }
       ],
       "star2Score": 1000,
-      "star3Score": 1020,
+      "star3Score": 1000,
       "dropletsClear": 10,
       "seedFirstClear": 0
     },
@@ -1254,7 +1254,7 @@
         }
       ],
       "star2Score": 1620,
-      "star3Score": 1640,
+      "star3Score": 1660,
       "dropletsClear": 10,
       "seedFirstClear": 0,
       "sunflowerEnabled": true,
@@ -1351,7 +1351,7 @@
         }
       ],
       "star2Score": 1000,
-      "star3Score": 1020,
+      "star3Score": 1000,
       "dropletsClear": 10,
       "seedFirstClear": 0
     },
@@ -1627,7 +1627,7 @@
         }
       ],
       "star2Score": 900,
-      "star3Score": 920,
+      "star3Score": 900,
       "dropletsClear": 10,
       "seedFirstClear": 0,
       "prismRate": 0.1,
@@ -1878,7 +1878,7 @@
         }
       ],
       "star2Score": 1000,
-      "star3Score": 1020,
+      "star3Score": 1000,
       "dropletsClear": 10,
       "seedFirstClear": 0,
       "scissorStart": 1,
@@ -1956,7 +1956,7 @@
         }
       ],
       "star2Score": 1620,
-      "star3Score": 1640,
+      "star3Score": 1660,
       "dropletsClear": 10,
       "seedFirstClear": 0,
       "prismRate": 0.08,
@@ -2138,7 +2138,7 @@
         }
       ],
       "star2Score": 1000,
-      "star3Score": 1020,
+      "star3Score": 1000,
       "dropletsClear": 10,
       "seedFirstClear": 0,
       "prismRate": 0.08,
@@ -2503,8 +2503,8 @@
           "target": 2
         }
       ],
-      "star2Score": 1220,
-      "star3Score": 1240,
+      "star2Score": 1200,
+      "star3Score": 1220,
       "dropletsClear": 10,
       "seedFirstClear": 0,
       "prismRate": 0.1,

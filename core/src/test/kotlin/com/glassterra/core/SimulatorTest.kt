@@ -105,7 +105,36 @@ class SimulatorTest {
         assertTrue("스테이지 29: 가위 사용", byStage.getValue(29).avgScissorsUsed > 0.5)
         assertTrue("스테이지 29: 봉인 해제", byStage.getValue(29).avgSealsBroken >= 0.9)
         assertTrue("스테이지 30: 새로고침 사용", byStage.getValue(30).avgRefreshesUsed > 0.1)
+
+        // Phase 7(v2.10) 별 기준 현실화: 클리어 판 점수 분포(P25~P35 / P65~P75) 기준.
+        // 모든 스테이지에서 3★ 비율 20% 이상(0% 스테이지 없음), 2★ 이상 65% 이상을 지킨다.
+        for (s in stats) {
+            val two = s.twoStarRateAmongClears
+            val three = s.threeStarRateAmongClears
+            assertTrue("스테이지 ${s.stage}: 2★ 이상 ${pct(two)} (65% 이상)", two >= 0.65 - 1e-9)
+            assertTrue("스테이지 ${s.stage}: 3★ ${pct(three)} (20% 이상)", three >= 0.20 - 1e-9)
+            assertTrue("스테이지 ${s.stage}: star2 ${s.star2Score} <= star3 ${s.star3Score}", s.star2Score <= s.star3Score)
+            assertTrue(
+                "스테이지 ${s.stage}: 3★ 기준 ${s.star3Score} 이 최고 점수 ${s.clearedFinalScores.maxOrNull() ?: 0} 이하",
+                s.star3Score <= (s.clearedFinalScores.maxOrNull() ?: 0),
+            )
+        }
+        // 점수 종류가 여러 개라 20~45% / 65~85% 구간에 정확히 넣을 수 있는 중간 분포 스테이지들.
+        for (stage in listOf(1, 3, 4, 9, 10, 12, 14, 15, 17, 19, 20, 22, 24, 25, 27, 28, 30)) {
+            val three = byStage.getValue(stage).threeStarRateAmongClears
+            assertTrue("스테이지 $stage: 3★ ${pct(three)} 가 20~45% 구간", three in 0.20..0.45)
+        }
+        for (stage in listOf(1, 9, 10, 11, 12, 15, 17, 19, 22, 24, 25, 27, 28)) {
+            val two = byStage.getValue(stage).twoStarRateAmongClears
+            assertTrue("스테이지 $stage: 2★ 이상 ${pct(two)} 가 65~85% 구간", two in 0.65..0.85)
+        }
+        // 이전에 3★ 0%였던 13·16·18·21·23·26번은 단일/희박 점수 분포라 클리어 = 3★ 로 현실화했다.
+        for (stage in listOf(13, 16, 18, 21, 23, 26)) {
+            assertEquals("스테이지 $stage: 3★ 100%", 1.0, byStage.getValue(stage).threeStarRateAmongClears, 1e-9)
+        }
     }
+
+    private fun pct(v: Double): String = "%.1f%%".format(v * 100)
 
     @Test
     fun `시뮬레이션은 결정적이다 - 같은 조건이면 같은 집계가 나온다`() {

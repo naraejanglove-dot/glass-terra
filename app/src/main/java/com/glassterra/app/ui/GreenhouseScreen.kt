@@ -114,6 +114,12 @@ fun GreenhouseScreen(
     onToggleSfx: () -> Unit,
     onToggleHaptics: () -> Unit,
     onOpenSettings: (() -> Unit)? = null,
+    selectedGhId: String = Garden.GREENHOUSE_SUNLIT,
+    onSelectGreenhouse: (String) -> Unit = {},
+    decoSheetOpen: Boolean = false,
+    decoFlashSlot: String? = null,
+    decoFlashAt: Long = 0L,
+    onOpenDeco: (() -> Unit)? = null,
 ) {
     val version = store.version
     val droplets = remember(version) { store.droplets() }
@@ -126,9 +132,14 @@ fun GreenhouseScreen(
     }
     val unlocked = remember(version) { Garden.PLANTS.associate { it.id to store.isPlantUnlocked(it.id) } }
     val stages = remember(version) { store.plantStages() }
-
-    var selectedGhId by remember { mutableStateOf(Garden.GREENHOUSE_SUNLIT) }
     val gh: GreenhouseDef = Garden.greenhouse(selectedGhId)
+    // Phase 7(v2.10): 온실 꾸미기 — 장식 스냅 슬롯 4곳의 배치 여부·스타일
+    val decoEnabledMap = remember(version, gh.id) {
+        Garden.DECO_SLOTS.associate { it.id to store.decoEnabled(gh.id, it.id) }
+    }
+    val decoStyleMap = remember(version, gh.id) {
+        Garden.DECO_SLOTS.associate { it.id to store.decoStyleId(gh.id, it.id) }
+    }
     val ghUnlocked = greenhouseUnlocked[gh.id] == true
     val ghPlants = remember(gh.id) { Garden.plantsFor(gh.id) }
     val restoreStep = ghSteps[gh.id] ?: 0
@@ -244,7 +255,7 @@ fun GreenhouseScreen(
                         )
                         .clickable {
                             if (selectedGhId != def.id) {
-                                selectedGhId = def.id
+                                onSelectGreenhouse(def.id)
                                 restoreFlash = 0
                                 sfx.play(Sfx.SELECT, volume = 0.65f)
                             }
@@ -355,6 +366,31 @@ fun GreenhouseScreen(
                     size = Size(size.width * 1.16f, size.height * 0.62f),
                     style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
                 )
+            }
+            // Phase 7(v2.10): 장식 스냅 슬롯 4곳 — 복원 1~4단계에 하나씩 해금, 꾸미기 시트로 배치·스타일 선택
+            if (ghUnlocked) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val t = clock.nowMs / 1000f
+                    val flash = if (decoFlashSlot != null && decoFlashAt > 0L) {
+                        val p = ((clock.nowMs - decoFlashAt) / 900f).coerceIn(0f, 1f)
+                        if (p < 1f) decoFlashSlot to p else null
+                    } else null
+                    drawGreenhouseDecor(
+                        restoreStep = restoreStep,
+                        enabled = decoEnabledMap,
+                        styles = decoStyleMap,
+                        showSlots = decoSheetOpen,
+                        flashSlot = flash?.first,
+                        flashProgress = flash?.second ?: 1f,
+                        t = t,
+                        themeTint = when {
+                            isWinter -> Color(0xFFDFF6FF)
+                            isMoonlit -> Color(0xFFC8DCFF)
+                            isAutumn -> Color(0xFFFFE2A8)
+                            else -> Color(0xFFFFF0C0)
+                        },
+                    )
+                }
             }
             // 반딧불·달빛 입자 (복원 단계가 오를수록 많아진다)
             if (ghUnlocked) {
@@ -586,6 +622,54 @@ fun GreenhouseScreen(
                                 fontWeight = FontWeight.Bold,
                             )
                         }
+                    }
+                }
+            }
+
+            // Phase 7(v2.10): 꾸미기 버튼 — 밝은 유리 알약 (v2.10 콘셉트의 맑고 화사한 톤)
+            if (ghUnlocked && onOpenDeco != null && !decoSheetOpen) {
+                val decoUnlocked = remember(restoreStep) { Garden.unlockedDecoSlots(restoreStep).size }
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(12.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0xF7FFFFFF), Color(0xF2E7F7EF)),
+                            ),
+                        )
+                        .border(1.4.dp, Color.White.copy(alpha = 0.95f), RoundedCornerShape(50))
+                        .clickable {
+                            sfx.play(Sfx.SELECT, volume = 0.72f)
+                            haptics.place()
+                            onOpenDeco()
+                        }
+                        .padding(start = 10.dp, end = 7.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Canvas(Modifier.size(15.dp)) {
+                        val c = Offset(size.width / 2f, size.height / 2f)
+                        for (k in 0 until 5) {
+                            val a = k * (2.0 * Math.PI / 5.0) - Math.PI / 2.0
+                            drawCircle(
+                                color = Color(0xFFFF9FBB),
+                                radius = size.minDimension * 0.19f,
+                                center = Offset(c.x + (kotlin.math.cos(a) * size.width * 0.22f).toFloat(), c.y + (sin(a) * size.height * 0.22f).toFloat()),
+                            )
+                        }
+                        drawCircle(Color(0xFFF2C66D), radius = size.minDimension * 0.14f, center = c)
+                    }
+                    Spacer(Modifier.width(5.dp))
+                    Text("꾸미기", color = Color(0xFF174D46), fontSize = 11.5.sp, fontWeight = FontWeight.Black)
+                    Spacer(Modifier.width(4.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0xFF6CC2A6))
+                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                    ) {
+                        Text("$decoUnlocked/${Garden.DECO_SLOTS.size}", color = Color.White, fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }

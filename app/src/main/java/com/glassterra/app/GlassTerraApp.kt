@@ -28,12 +28,14 @@ import com.glassterra.app.audio.SfxPlayer
 import com.glassterra.app.game.FrameClock
 import com.glassterra.app.game.GameSession
 import com.glassterra.app.meta.AchievementDef
+import com.glassterra.app.meta.Garden
 import com.glassterra.app.ui.AchievementToast
 import com.glassterra.app.ui.AchievementsSheet
 import com.glassterra.app.ui.CodexScreen
 import com.glassterra.app.ui.GT
 import com.glassterra.app.ui.GameScreen
 import com.glassterra.app.ui.GreenhouseBackground
+import com.glassterra.app.ui.GreenhouseDecoSheet
 import com.glassterra.app.ui.GreenhouseScreen
 import com.glassterra.app.ui.HomeScreen
 import com.glassterra.app.ui.HomeTab
@@ -83,10 +85,16 @@ fun GlassTerraApp() {
         bgm.volumeScale = bgmVolume
     }
 
+    val storeVersion = store.version
     var tab by remember { mutableStateOf(HomeTab.PUZZLE) }
     var playing by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showAchievements by remember { mutableStateOf(false) }
+    // Phase 7(v2.10): 선택한 온실(온실별 BGM 전환) · 온실 꾸미기 시트 · 장식 반짝임
+    var greenhouseId by remember { mutableStateOf(Garden.GREENHOUSE_SUNLIT) }
+    var showDeco by remember { mutableStateOf(false) }
+    var decoFlashSlot by remember { mutableStateOf<String?>(null) }
+    var decoFlashAt by remember { mutableLongStateOf(0L) }
     var achievementToast by remember { mutableStateOf<List<AchievementDef>>(emptyList()) }
     var achievementToastUntil by remember { mutableLongStateOf(0L) }
 
@@ -100,17 +108,27 @@ fun GlassTerraApp() {
         }
     }
 
-    // 화면에 맞는 BGM: 퍼즐 중에는 퍼즐 음악, 홈(온실·도감·스테이지 선택)에는 온실 음악.
-    LaunchedEffect(playing, bgmOn) {
+    // v2.10 §7 화면에 맞는 BGM 4곡 (Phase 7):
+    //  - 퍼즐 플레이(스테이지·일일 도전): PUZZLE
+    //  - 가을 온실: AUTUMN · 달빛/겨울 온실: MOONLIT
+    //  - 메뉴·스테이지 선택·햇살 온실·도감: GREENHOUSE (맑은 유리 정원 앰비언트)
+    val bgmTrack: BgmTrack = when {
+        playing -> BgmTrack.PUZZLE
+        tab == HomeTab.GREENHOUSE && greenhouseId == Garden.GREENHOUSE_AUTUMN -> BgmTrack.AUTUMN
+        tab == HomeTab.GREENHOUSE && (greenhouseId == Garden.GREENHOUSE_MOONLIT || greenhouseId == Garden.GREENHOUSE_WINTER) -> BgmTrack.MOONLIT
+        else -> BgmTrack.GREENHOUSE
+    }
+    LaunchedEffect(bgmTrack, bgmOn) {
         bgm.enabled = bgmOn
         bgm.volumeScale = bgmVolume
-        if (bgmOn) bgm.play(if (playing) BgmTrack.PUZZLE else BgmTrack.GREENHOUSE)
+        if (bgmOn) bgm.play(bgmTrack)
     }
 
-    BackHandler(enabled = showSettings) { showSettings = false }
-    BackHandler(enabled = !showSettings && showAchievements) { showAchievements = false }
-    BackHandler(enabled = playing && !showSettings && !showAchievements) { playing = false }
-    BackHandler(enabled = !playing && !showSettings && !showAchievements && tab != HomeTab.PUZZLE) { tab = HomeTab.PUZZLE }
+    BackHandler(enabled = showDeco) { showDeco = false }
+    BackHandler(enabled = !showDeco && showSettings) { showSettings = false }
+    BackHandler(enabled = !showDeco && !showSettings && showAchievements) { showAchievements = false }
+    BackHandler(enabled = !showDeco && playing && !showSettings && !showAchievements) { playing = false }
+    BackHandler(enabled = !showDeco && !playing && !showSettings && !showAchievements && tab != HomeTab.PUZZLE) { tab = HomeTab.PUZZLE }
 
     val toggleSfx = {
         val next = !sfxOn
@@ -194,6 +212,12 @@ fun GlassTerraApp() {
                             onToggleSfx = toggleSfx,
                             onToggleHaptics = toggleHaptics,
                             onOpenSettings = openSettings,
+                            selectedGhId = greenhouseId,
+                            onSelectGreenhouse = { greenhouseId = it },
+                            decoSheetOpen = showDeco,
+                            decoFlashSlot = decoFlashSlot,
+                            decoFlashAt = decoFlashAt,
+                            onOpenDeco = { showDeco = true },
                         )
 
                         HomeTab.CODEX -> CodexScreen(
@@ -211,6 +235,47 @@ fun GlassTerraApp() {
                     }
                 }
             }
+        }
+
+        // ---- Phase 7 오버레이: 온실 꾸미기 시트 (밝은 유리·정원 감성) ----
+        if (showDeco && !playing && tab == HomeTab.GREENHOUSE) {
+            val gh = Garden.greenhouse(greenhouseId)
+            val step = store.restoreStepOf(greenhouseId)
+            // storeVersion 을 읽어 꾸미기 값이 바뀔 때마다 시트가 즉시 다시 그려지게 한다.
+            @Suppress("UNUSED_VARIABLE") val v = storeVersion
+            val enabledMap = Garden.DECO_SLOTS.associate { it.id to store.decoEnabled(greenhouseId, it.id) }
+            val styleMap = Garden.DECO_SLOTS.associate { it.id to store.decoStyleId(greenhouseId, it.id) }
+            GreenhouseDecoSheet(
+                gh = gh,
+                restoreStep = step,
+                modifier = Modifier
+                    .windowInsetsPadding(WindowInsets.safeDrawing),
+                enabled = enabledMap,
+                styles = styleMap,
+                onToggle = { slotId, on ->
+                    if (store.setDecoEnabled(greenhouseId, slotId, on)) {
+                        decoFlashSlot = slotId
+                        decoFlashAt = clock.nowMs
+                        if (on) {
+                            sfx.play(Sfx.CHIME, volume = 0.82f, rate = 1.06f)
+                            haptics.place()
+                        } else {
+                            sfx.play(Sfx.SELECT, volume = 0.7f)
+                        }
+                    } else {
+                        sfx.play(Sfx.ERROR)
+                        haptics.error()
+                    }
+                },
+                onStyle = { slotId, styleId ->
+                    store.setDecoStyle(greenhouseId, slotId, styleId)
+                    decoFlashSlot = slotId
+                    decoFlashAt = clock.nowMs
+                    sfx.play(Sfx.CHIME, volume = 0.86f, rate = 1.0f + 0.04f * (Garden.decoSlot(slotId).styles.indexOfFirst { it.id == styleId }.coerceAtLeast(0)))
+                    haptics.place()
+                },
+                onClose = { showDeco = false },
+            )
         }
 
         // ---- Phase 4 오버레이: 설정 시트·업적 시트·업적 토스트 ----

@@ -6,12 +6,21 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import com.glassterra.app.R
 
-/** v2.9 §10 배경음악 두 곡. `tools/generate_bgm.py` 가 만든 54초 무한 반복 ogg 다. */
+/**
+ * v2.10 §7 배경음악 네 곡 (Phase 7). `tools/generate_bgm.py` 가 원본 4곡을 54초~3분 무한 반복 ogg 로 만든다.
+ * 모두 RMS -21 dBFS 기준으로 정규화되어 있어 곡을 바꿔도 음량 차이가 작다.
+ */
 enum class BgmTrack(val resId: Int, val volume: Float) {
-    /** 메인(햇살 온실·도감·스테이지 선택): 따뜻하고 편안한 피아노·현악·유리 차임. */
+    /** 메뉴·스테이지 선택·햇살 온실·도감: 맑고 화사한 유리 정원 앰비언트 (petals_under_glass). */
     GREENHOUSE(R.raw.bgm_greenhouse, 0.62f),
 
-    /** 퍼즐 플레이: 조금 더 리듬감 있는 마림바·하프 플럭. */
+    /** 가을 온실: 단풍과 호박빛이 머무는 따뜻한 오후 (terracotta_afternoon). */
+    AUTUMN(R.raw.bgm_autumn, 0.62f),
+
+    /** 달빛·겨울 온실: 은빛 밤 정원 (glasshouse_moon). */
+    MOONLIT(R.raw.bgm_moon, 0.58f),
+
+    /** 퍼즐 플레이(스테이지·일일 도전): 반복에 질리지 않는 퍼즐 전용 트랙 (Glass_Terra_Puzzle_BGM_01). */
     PUZZLE(R.raw.bgm_puzzle, 0.52f),
 }
 

@@ -300,6 +300,59 @@ class ProgressStore(context: Context) {
         Garden.isGreenhouseUnlocked(greenhouseId, { restoreStepOf(it) }, unlockAll)
 
     // ------------------------------------------------------------------
+    // 온실 꾸미기 — 장식 스냅 슬롯 (Phase 7 · v2.10 5장)
+    // ------------------------------------------------------------------
+
+    private fun decoKey(greenhouseId: String, slotId: String, field: String): String =
+        "deco_${greenhouseId}_${slotId}_$field"
+
+    /**
+     * [greenhouseId] 온실의 [slotId] 장식이 배치되어 있는가.
+     * 저장된 값이 없으면 해금된 슬롯은 기본으로 켜져 있고(복원이 눈에 보이도록), 잠긴 슬롯은 꺼져 있다.
+     */
+    fun decoEnabled(greenhouseId: String, slotId: String): Boolean {
+        val key = decoKey(greenhouseId, slotId, "on")
+        if (prefs.contains(key)) return prefs.getBoolean(key, true)
+        val slot = Garden.decoSlot(slotId)
+        return Garden.isDecoSlotUnlocked(slot, restoreStepOf(greenhouseId))
+    }
+
+    /** [slotId] 장식을 켜거나 끈다(로컬 저장). 해금되지 않은 슬롯은 켤 수 없다. */
+    fun setDecoEnabled(greenhouseId: String, slotId: String, enabled: Boolean): Boolean {
+        val slot = Garden.decoSlot(slotId)
+        if (enabled && !Garden.isDecoSlotUnlocked(slot, restoreStepOf(greenhouseId))) return false
+        prefs.edit().putBoolean(decoKey(greenhouseId, slotId, "on"), enabled).apply()
+        bump()
+        return true
+    }
+
+    /** [slotId] 장식의 스타일 id(기본/유리/오크). 저장된 값이 없거나 모르는 id 면 기본 스타일. */
+    fun decoStyleId(greenhouseId: String, slotId: String): String {
+        val slot = Garden.decoSlot(slotId)
+        val raw = prefs.getString(decoKey(greenhouseId, slotId, "style"), Garden.DECO_STYLE_DEFAULT)
+        return Garden.decoStyle(slot, raw).id
+    }
+
+    /** [slotId] 장식의 스타일을 바꾼다(로컬 저장). 모르는 스타일 id 는 기본 스타일로 저장된다. */
+    fun setDecoStyle(greenhouseId: String, slotId: String, styleId: String) {
+        val slot = Garden.decoSlot(slotId)
+        val safe = Garden.decoStyle(slot, styleId).id
+        prefs.edit().putString(decoKey(greenhouseId, slotId, "style"), safe).apply()
+        bump()
+    }
+
+    /** [greenhouseId] 온실의 꾸미기 설정을 처음 상태(해금된 슬롯은 기본 스타일로 켜짐)로 되돌린다. */
+    fun resetDeco(greenhouseId: String) {
+        val edit = prefs.edit()
+        for (slot in Garden.DECO_SLOTS) {
+            edit.remove(decoKey(greenhouseId, slot.id, "on"))
+            edit.remove(decoKey(greenhouseId, slot.id, "style"))
+        }
+        edit.apply()
+        bump()
+    }
+
+    // ------------------------------------------------------------------
     // 식물 성장·도감 (온실 4곳 · 식물 12종)
     // ------------------------------------------------------------------
 

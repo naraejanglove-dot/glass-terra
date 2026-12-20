@@ -7,9 +7,10 @@
 **Phase 3 (v2.7 부스터 2종(가지치기 가위·트레이 새로고침) + 전용 SFX 2종 · 날짜 시드 일일 도전 + 연속 클리어 보상 · 달빛 온실 + 식물 3종 추가(총 6종) + 도감 확장 · 스테이지 16~20)**,
 **Phase 4 (겨울 온실 + 식물 3종 추가(총 9종, 도감 완성) + 탭 인터랙션 · 스테이지 21~30 + 30,000판 시뮬레이션 · 업적 12종 + 물방울/씨앗 보상 · 실패 이어하기(+3이동, 물방울 15개, 판당 1회) · 설정 시트(BGM/SFX 켜기·끄기·볼륨) + SFX 3종)**,
 **Phase 5 (v2.3 4온실 순서 햇살 → 가을 → 달빛 → 겨울 — 가을 온실 배경·식물 3종 추가로 총 12종 도감 완성 · 스테이지별 복원 포인트 매핑 1~10 햇살 · 11~15 가을 · 16~20 달빛 · 21~30 겨울 · 업적 "도감의 절반" 6종·"도감 완성" 12종 기준 갱신)**,
-**Phase 6 (v2.2 비주얼 퀄리티 업그레이드 — 식물 12종 보태니컬 일러스트 에셋 `plant_{id}.webp` + 성장 4단계 연동 · 퍼즐 보드·트레이·HUD·팝업·온실의 반투명 유리+따뜻한 오크 나무 UI · 보석 타일 입체 베벨/스페큘러/프리즘 빛 번짐 · 온실 God rays·오크 선반 · 스테이지 11~15 가을 온실 제목 정리)** 결과물이다.
+**Phase 6 (v2.2 비주얼 퀄리티 업그레이드 — 식물 12종 보태니컬 일러스트 에셋 `plant_{id}.webp` + 성장 4단계 연동 · 퍼즐 보드·트레이·HUD·팝업·온실의 반투명 유리+따뜻한 오크 나무 UI · 보석 타일 입체 베벨/스페큘러/프리즘 빛 번짐 · 온실 God rays·오크 선반 · 스테이지 11~15 가을 온실 제목 정리)**,
+**Phase 7 (v2.10 통합 — 별 2·3개 점수 기준 현실화(시뮬레이터 클리어 분포 P25~35/P65~75) · BGM 4곡(퍼즐 전용 + 메뉴·햇살/가을/달빛·겨울 온실, `-21 dBFS` 정규화 OGG 루프) · 온실 꾸미기(장식 스냅 슬롯 4곳 × 기본/유리/오크 3스타일, 복원 1~4단계 해금, 밝은 유리 꾸미기 시트·로컬 저장))** 결과물이다.
 
-- 규칙 전문(1~17장 규칙 v1 + 18~22장 Phase 2 + 23~27장 Phase 3 + 28~32장 Phase 4 + 33~36장 Phase 5 + 37장 Phase 6): [`docs/glass-terra-rules-v1.md`](docs/glass-terra-rules-v1.md)
+- 규칙 전문(1~17장 규칙 v1 + 18~22장 Phase 2 + 23~27장 Phase 3 + 28~32장 Phase 4 + 33~36장 Phase 5 + 37장 Phase 6 + 38장 Phase 7): [`docs/glass-terra-rules-v1.md`](docs/glass-terra-rules-v1.md)
 - 스테이지 1~30 데이터: [`core/src/main/resources/stages.json`](core/src/main/resources/stages.json)
 - 앱: [`app/`](app/)
 - CI 워크플로 예시(복사용): [`docs/ci-build.yml`](docs/ci-build.yml)
@@ -37,16 +38,16 @@ core/                                       순수 Kotlin 모듈 (Android 의존
     MiniJson.kt        의존성 없는 최소 JSON 파서
     HeuristicPlayer.kt / Simulator.kt / sim/SimulatorMain.kt   1,000판 자동 플레이 시뮬레이터(가위·새로고침 평가 포함)
   src/main/resources/stages.json            스테이지 1~30 (21~30 겨울 온실)
-  src/test/kotlin/com/glassterra/core/      JUnit 4 테스트 101개 (Phase4Test 포함)
+  src/test/kotlin/com/glassterra/core/      JUnit 4 테스트 102개 (Phase4Test · 별 기준 검증 포함)
 app/                                        Android 모듈 (Kotlin + Jetpack Compose + Material3)
   src/main/java/com/glassterra/app/
     MainActivity.kt / GlassTerraApp.kt      진입점, 홈 탭(퍼즐·온실·도감)·플레이 전환, BGM 전환, 토글, 설정/업적 시트, 업적 토스트
-    ProgressStore.kt                        별·점수·물방울/씨앗·식물 12종 성장·온실 4곳 복원·부스터 재고·일일 기록·업적·볼륨 설정 (SharedPreferences)
-    meta/Garden.kt                          온실 4곳(햇살·가을·달빛·겨울) 정의·식물 12종·성장 비용(10/20/30)·복원 단계(10스테이지 챕터 8pt·5스테이지 챕터 4pt/단계)·해금 체인·탭 코멘트
+    ProgressStore.kt                        별·점수·물방울/씨앗·식물 12종 성장·온실 4곳 복원·부스터 재고·일일 기록·업적·볼륨 설정·꾸미기 장식 상태(SharedPreferences)
+    meta/Garden.kt                          온실 4곳(햇살·가을·달빛·겨울) 정의·식물 12종·성장 비용(10/20/30)·복원 단계(10스테이지 챕터 8pt·5스테이지 챕터 4pt/단계)·해금 체인·탭 코멘트·장식 스냅 슬롯 4곳(벤치·분수·랜턴·아치 × 기본/유리/오크)
     meta/DailyProgress.kt                   일일 도전 연속 클리어·보상 규칙 (순수 Kotlin, DailyProgressTest)
     meta/Boosters.kt                        부스터 표시 정보·물방울 충전 비용(10)·재고 상한(9)
     meta/Achievements.kt                    Phase 4 업적 12종 정의·진행도 판정·보상 합계 (순수 Kotlin, AchievementsTest)
-    audio/BgmPlayer.kt                      MediaPlayer 무한 루프 BGM 2곡 (온실·퍼즐, ducking, 볼륨 배율, 백그라운드 정지)
+    audio/BgmPlayer.kt                      MediaPlayer 무한 루프 BGM 4곡 (GREENHOUSE 메뉴·햇살·도감 / AUTUMN 가을 / MOONLIT 달빛·겨울 / PUZZLE 퍼즐, ducking, 볼륨 배율, 백그라운드 정지)
     audio/SfxPlayer.kt / Haptics.kt         SoundPool SFX 24종(차임·업적·이어하기 포함) · Vibrator/VibratorManager 햅틱 3종
     game/Timeline.kt                        MoveResult(events) → 연출 큐(MoveTimeline), v2.9 타이밍 밴드 + 가위/새로고침 큐
     game/GameSession.kt                     GameEngine 연결, withFrameNanos 프레임 루프, 입력 처리, 가위 확인 바·일일 보상·이어하기·업적
@@ -58,29 +59,30 @@ app/                                        Android 모듈 (Kotlin + Jetpack Com
     ui/GameScreen.kt / ResultOverlay.kt     HUD·힌트·태양꽃 버튼·부스터 바·가위 확인 바·프리즘 색 선택·일일/클리어/실패 팝업·이어하기 버튼·새 업적
     ui/StageSelectScreen.kt                 스테이지 1~30 선택 / 이어하기 / 오늘의 일일 도전 카드 / 부스터 충전 칩 / 업적·설정 버튼
     ui/HomeScreen.kt                        하단 탭(퍼즐·온실·도감)
-    ui/GreenhouseScreen.kt                 온실 4곳(햇살·가을·달빛·겨울 전환, 잠금 안내, 탭 반짝임·한줄 코멘트, God rays·오크 선반) + 물 주기·해금·복원
+    ui/GreenhouseScreen.kt                 온실 4곳(햇살·가을·달빛·겨울 전환, 잠금 안내, 탭 반짝임·한줄 코멘트, God rays·오크 선반) + 물 주기·해금·복원 + 장식 스냅 슬롯 레이어·"꾸미기" 버튼
+    ui/GreenhouseDeco.kt                   v2.10 온실 꾸미기 — 장식 4종(벤치·분수·랜턴·아치)×3스타일 Canvas 아트, 스냅 슬롯 마커·반짝임, 밝은 유리 꾸미기 시트(GreenhouseDecoSheet)
     ui/PlantArt.kt                         식물 12종 4단계 렌더링 — 0~1단계 Canvas 씨앗·새싹, 2~3단계 보태니컬 일러스트 에셋 + 오라·반짝임·개화 연출 (온실·도감 공용)
     ui/GlassStyle.kt                       v2.2 유리+오크 공통 스타일(`glassPanel`/`glassChip`), God rays, 오크 선반 드로잉
     ui/CodexScreen.kt                       식물 도감 (온실별 묶음 3+3+3+3, 발견/개화·단계·설명·획득 경로, 총 12종)
     ui/SettingsSheet.kt                     Phase 4 설정 시트 (배경음악·효과음 켜기/끄기 + 볼륨 슬라이더, 햅틱)
     ui/AchievementsSheet.kt                 Phase 4 업적 시트(12종 진행도·보상) + 업적 토스트
     ui/Buttons.kt / Theme.kt / Labels.kt    유리 버튼·아이콘(트로피·톱니 포함)·테마·목표 문구
-  src/main/res/raw/*.ogg                    유리 ASMR 효과음 키트 SFX 24개 + BGM 루프 2곡 (tools/render_kit_sfx.py · generate_bgm.py)
+  src/main/res/raw/*.ogg                    유리 ASMR 효과음 키트 SFX 24개 + BGM 루프 4곡 (bgm_greenhouse·bgm_autumn·bgm_moon·bgm_puzzle, tools/render_kit_sfx.py · generate_bgm.py)
   src/main/res/drawable-nodpi/greenhouse_bg.webp         햇살 온실 배경 (AI 생성, tools/art/greenhouse_bg_raw.png)
   src/main/res/drawable-nodpi/autumn_greenhouse_bg.webp  가을 온실 배경 (AI 생성, tools/art/autumn_greenhouse_bg_raw.png, 인물 없음)
   src/main/res/drawable-nodpi/moon_greenhouse_bg.webp    달빛 온실 배경 (AI 생성, tools/art/moon_greenhouse_bg_raw.png)
   src/main/res/drawable-nodpi/winter_greenhouse_bg.webp  겨울 온실 배경 (AI 생성, tools/art/winter_greenhouse_bg_raw.png, 인물 없음)
   src/main/res/drawable-nodpi/plant_{id}.webp             식물 12종 보태니컬 일러스트 (AI 생성, 흰 배경 제거·알파, tools/plant_cutout.py, 인물 없음)
   src/test/java/.../MoveTimelineTest.kt     연출 타이밍·큐 재생 일치·부스터 큐 JUnit 12개
-  src/test/java/.../meta/GardenTest.kt      온실 4곳·식물 12종 성장 비용·복원 단계·해금 체인 JUnit 9개
+  src/test/java/.../meta/GardenTest.kt      온실 4곳·식물 12종 성장 비용·복원 단계·해금 체인·장식 스냅 슬롯 JUnit 11개
   src/test/java/.../meta/DailyProgressTest.kt 일일 연속 클리어·보상·부스터 상수 JUnit 6개
   src/test/java/.../meta/AchievementsTest.kt  업적 12종 판정·보상 JUnit 5개
 tools/render_kit_sfx.py                     유리 ASMR 효과음 키트 HTML 의 Web Audio 합성 엔진을 헤드리스 Chromium OfflineAudioContext 로 렌더링 → SFX 24종 OGG (kit 에 없는 슬롯은 키트 음색으로 파생)
 tools/generate_sfx.py                       (이전) numpy 합성 + 스테레오 리버브 SFX 생성 스크립트 — 현재 raw SFX 는 render_kit_sfx.py 결과물
-tools/generate_bgm.py                       tools/bgm_src/*.mp3 → 54초 무한 루프 OGG (eq-power 크로스페이드)
+tools/generate_bgm.py                       tools/bgm_src/* 4곡(petals_under_glass·terracotta_afternoon·glasshouse_moon·puzzle_bgm_01) → -21 dBFS 무한 루프 OGG 4곡 (eq-power 크로스페이드)
 tools/plant_cutout.py                       tools/art/plant_{id}_raw.png(흰 배경) → 외곽선 정리·알파 투명화 → 600×800 WebP (Pillow+OpenCV)
-tools/bgm_src/*.mp3 · tools/art/*.png       BGM 원본(60초 인스트루멘탈) · 온실 배경 원본 이미지 4장
-docs/glass-terra-rules-v1.md               규칙 v1(1~17장) + Phase 2(18~22장) + Phase 3(23~27장) + Phase 4(28~32장) + Phase 5(33~36장)
+tools/bgm_src/* · tools/art/*.png           BGM 원본 4곡(사용자 제공) · 온실 배경 원본 이미지 4장
+docs/glass-terra-rules-v1.md               규칙 v1(1~17장) + Phase 2(18~22장) + Phase 3(23~27장) + Phase 4(28~32장) + Phase 5(33~36장) + Phase 6(37장) + Phase 7(38장)
 docs/ci-build.yml                          `.github/workflows/build.yml` 로 복사해 쓰는 CI 워크플로 예시
 ```
 
@@ -90,16 +92,16 @@ JDK 17과 Android SDK(플랫폼 android-36, build-tools 35.0.0)가 필요하다
 (`JAVA_HOME`, `ANDROID_HOME` 또는 루트 `local.properties` 의 `sdk.dir`).
 
 ```bash
-# 단위 테스트 + 1,000판 시뮬레이션 테스트 (core 101개)
+# 단위 테스트 + 1,000판 시뮬레이션 테스트 (core 102개)
 ./gradlew :core:test
 
 # 1,000판 시뮬레이션 표만 따로 보기 (스테이지 1~30 × 1,000판 = 30,000판)
 ./gradlew :core:simulate
 ./gradlew :core:simulate -Pgames="500 2026 16"
 
-# Phase 6: 코어 테스트 + 앱 타임라인/가든/일일/업적 테스트(32개) + 디버그 APK 빌드
+# Phase 7: 코어 테스트 + 앱 타임라인/가든/일일/업적 테스트(34개) + 디버그 APK 빌드
 ./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug -Duser.home=$HOME
-# → app/build/outputs/apk/debug/app-debug.apk  (0.6.0-polish)
+# → app/build/outputs/apk/debug/app-debug.apk  (0.7.0-v210)
 
 # 식물 일러스트 다시 만들기 (tools/art/plant_{id}_raw.png → plant_{id}.webp)
 python3 tools/plant_cutout.py
@@ -259,3 +261,25 @@ python3 tools/generate_bgm.py
 - **온실**: 유리 돔 God rays · 오크 나무 선반 · 오크 프레임.
 - **스테이지 11~15 제목**: 가을 온실 테마로 정리(11 첫 단풍과 프리즘 · 12 호박빛 태양꽃 · 13 단풍 숲의 봉인 유리 · 14 수확의 시험 · 15 가을 온실 완성). 규칙·수치·시뮬레이션 결과는 그대로.
 - **빌드**: `versionCode 6`, `versionName "0.6.0-polish"` — `downloads/glass-terra-v6-polish-debug.apk`.
+
+## Phase 7 앱 — v2.10 별 밸런스 · BGM 4곡 · 온실 꾸미기
+
+- **별 2·3개 점수 기준 현실화** (`stages.json` + `DailyChallenge.kt`): 시뮬레이터 클리어 점수 분포 기준
+  `star2Score ≈ P25~P35`(클리어 중 2★ 이상 65~85%) · `star3Score ≈ P65~P75`(3★ 20~45%).
+  **모든 30개 스테이지에서 2★ 이상 ≥ 65% · 3★ ≥ 20% · 3★ 0% 스테이지 없음**. 클리어 점수가 하나뿐인
+  13·16·18·21·23·26번은 `star2Score = star3Score` 로 두어 클리어 = 3★ 로 현실화했다. 일일 도전 템플릿 4종도 같은 기준
+  (온실지기의 도구 1620/1660 · 연쇄의 노래 1420/1440 · 봉인의 아침 900/920 · 프리즘 정원 820/860). 전체 표는 규칙 문서 §38.1.
+- **BGM 4곡 (v2.10 §7)**: `tools/generate_bgm.py` 가 원본 4곡을 곡 끝 페이드아웃을 잘라 내고 앞부분과 eq-power 크로스페이드한
+  무한 루프 OGG(RMS **-21.0 dBFS**, 피크 ≤ -1 dBFS)로 만든다.
+  - `bgm_greenhouse.ogg` (petals_under_glass, 169초) → 메뉴·스테이지 선택·햇살 온실·도감
+  - `bgm_autumn.ogg` (terracotta_afternoon, 167.5초) → 가을 온실
+  - `bgm_moon.ogg` (glasshouse_moon, 168.5초) → 달빛·겨울 온실
+  - `bgm_puzzle.ogg` (Glass_Terra_Puzzle_BGM_01, 38.5초) → 퍼즐 플레이(스테이지·일일 도전)
+  - `BgmTrack` 4종 + 화면별 자동 전환. 기존 ducking · BGM 토글 · 설정 볼륨 슬라이더 · 백그라운드 정지를 그대로 적용.
+- **온실 꾸미기 — 장식 스냅 슬롯 4곳 (v2.10 5장)**: 온실 장면의 고정 위치에 **벤치·쉼터(복원 1단계) · 분수·수조(2단계) · 랜턴·조명(3단계) · 아치·정원 장식(4단계)**
+  슬롯이 하나씩 해금된다. 온실 우상단 **"꾸미기 n/4"** 버튼 → 밝은 유리·정원 감성의 꾸미기 시트에서 슬롯별 켜기/끄기와
+  **기본/유리/오크** 3스타일을 고르면 장면과 로컬(`deco_{온실}_{슬롯}_on`·`_style`)에 즉시 저장된다.
+  장식은 Canvas 벡터 아트(인물·미소녀 없음)이며 퍼즐 밸런스·점수에 영향을 주지 않는다.
+- **설정**: BGM·SFX 개별 볼륨 슬라이더(0~100%, 5% 단위)와 켜기/끄기(음소거)가 함께 동작하고 값이 기기에 저장된다(기존 구현 유지·점검).
+  기존 유리 ASMR 효과음 키트 SFX 24종은 그대로 유지했다.
+- **빌드**: `versionCode 7`, `versionName "0.7.0-v210"` — `downloads/glass-terra-v7-debug.apk`.

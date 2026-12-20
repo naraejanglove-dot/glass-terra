@@ -57,6 +57,23 @@ data class GreenhouseDef(
     val restorePointsPerStep: Int = 8,
 )
 
+/** 장식 스타일 하나(기본·유리·오크). */
+data class DecoStyle(val id: String, val name: String, val caption: String)
+
+/**
+ * 온실 꾸미기(v2.10 5장) 장식 스냅 슬롯 하나.
+ *
+ * 온실 장면에 미리 정해 둔 고정 위치(스냅 슬롯)에 놓이는 장식으로, 복원 [unlockStep] 단계(1~4)에 해금된다.
+ * 장식은 시각 요소만 바꾸며 퍼즐 밸런스·점수에는 영향을 주지 않는다(인물·미소녀 없음).
+ */
+data class DecoSlotDef(
+    val id: String,
+    val name: String,
+    val unlockStep: Int,
+    val caption: String,
+    val styles: List<DecoStyle>,
+)
+
 object Garden {
 
     // ---- 온실 id ----
@@ -470,4 +487,85 @@ object Garden {
     /** 특정 온실의 개화 수. */
     fun bloomedCountIn(greenhouseId: String, stageOf: (String) -> Int): Int =
         plantsFor(greenhouseId).count { stageOf(it.id) >= MAX_STAGE }
+
+    // ------------------------------------------------------------------
+    // 온실 꾸미기 — 장식 스냅 슬롯 4곳 (v2.10 5장 · Phase 7)
+    // ------------------------------------------------------------------
+
+    /** 장식 스냅 슬롯 id (v2.10 5장 예시: 벤치·분수·조명·아치/정원 장식). */
+    const val DECO_BENCH = "bench"
+    const val DECO_FOUNTAIN = "fountain"
+    const val DECO_LANTERN = "lantern"
+    const val DECO_ARCH = "arch"
+
+    /** 장식 스타일 id (기본·유리·오크 3종). */
+    const val DECO_STYLE_DEFAULT = "default"
+    const val DECO_STYLE_GLASS = "glass"
+    const val DECO_STYLE_OAK = "oak"
+
+    /** 장식 스냅 슬롯 4곳 — 복원 1~4단계에 하나씩 해금된다. */
+    val DECO_SLOTS: List<DecoSlotDef> = listOf(
+        DecoSlotDef(
+            id = DECO_BENCH,
+            name = "벤치 · 쉼터",
+            unlockStep = 1,
+            caption = "지친 발을 쉬게 하는 작은 정원 벤치",
+            styles = listOf(
+                DecoStyle(DECO_STYLE_DEFAULT, "기본", "아이보리 프레임과 세이지 쿠션"),
+                DecoStyle(DECO_STYLE_GLASS, "유리", "맑은 유리 등받이와 크리스털 다리"),
+                DecoStyle(DECO_STYLE_OAK, "오크", "따뜻한 오크 나무와 단풍 쿠션"),
+            ),
+        ),
+        DecoSlotDef(
+            id = DECO_FOUNTAIN,
+            name = "분수 · 수조",
+            unlockStep = 2,
+            caption = "잔잔한 물소리가 울리는 두 단 분수",
+            styles = listOf(
+                DecoStyle(DECO_STYLE_DEFAULT, "기본", "크림빛 돌 분수와 맑은 물줄기"),
+                DecoStyle(DECO_STYLE_GLASS, "유리", "유리 대야와 무지갯빛 물방울"),
+                DecoStyle(DECO_STYLE_OAK, "오크", "오크 나무 대야와 황동 물길"),
+            ),
+        ),
+        DecoSlotDef(
+            id = DECO_LANTERN,
+            name = "랜턴 · 조명",
+            unlockStep = 3,
+            caption = "온실에 포근한 빛을 더하는 등불",
+            styles = listOf(
+                DecoStyle(DECO_STYLE_DEFAULT, "기본", "아이보리 기둥과 따뜻한 노란 불빛"),
+                DecoStyle(DECO_STYLE_GLASS, "유리", "수정 유리 등불과 푸른빛"),
+                DecoStyle(DECO_STYLE_OAK, "오크", "오크 기둥과 황동 캡 등불"),
+            ),
+        ),
+        DecoSlotDef(
+            id = DECO_ARCH,
+            name = "아치 · 정원 장식",
+            unlockStep = 4,
+            caption = "온실 가운데를 감싸는 꽃 덩굴 아치",
+            styles = listOf(
+                DecoStyle(DECO_STYLE_DEFAULT, "기본", "아이보리 아치와 흰 꽃 덩굴"),
+                DecoStyle(DECO_STYLE_GLASS, "유리", "유리 아치와 금빛 테두리"),
+                DecoStyle(DECO_STYLE_OAK, "오크", "오크 아치와 단풍 덩굴"),
+            ),
+        ),
+    )
+
+    fun decoSlot(id: String): DecoSlotDef = DECO_SLOTS.firstOrNull { it.id == id }
+        ?: error("알 수 없는 장식 슬롯: $id")
+
+    /** [restoreStep] 복원 단계에서 [slot] 장식이 해금되는가. */
+    fun isDecoSlotUnlocked(slot: DecoSlotDef, restoreStep: Int): Boolean = restoreStep >= slot.unlockStep
+
+    /** [restoreStep] 에서 해금된 장식 슬롯 목록. */
+    fun unlockedDecoSlots(restoreStep: Int): List<DecoSlotDef> =
+        DECO_SLOTS.filter { isDecoSlotUnlocked(it, restoreStep) }
+
+    /** [restoreStep] 에서 [slot] 이 해금되기까지 남은 복원 단계(이미 해금이면 0). */
+    fun restoreStepsUntilDecoUnlock(slot: DecoSlotDef, restoreStep: Int): Int =
+        (slot.unlockStep - restoreStep).coerceAtLeast(0)
+
+    /** [slot] 에서 [styleId] 스타일을 찾는다. 모르는 id 면 첫 번째(기본) 스타일. */
+    fun decoStyle(slot: DecoSlotDef, styleId: String?): DecoStyle =
+        slot.styles.firstOrNull { it.id == styleId } ?: slot.styles.first()
 }

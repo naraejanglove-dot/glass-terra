@@ -263,7 +263,7 @@ object DailyChallenge {
             scissorStart = 1,
             refreshStart = 1,
             star2Score = 1620,
-            star3Score = 1640,
+            star3Score = 1660,
         ),
     )
 
