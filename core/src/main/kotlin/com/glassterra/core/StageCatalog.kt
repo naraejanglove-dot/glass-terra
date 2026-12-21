@@ -78,6 +78,10 @@ object StageCatalog {
             refreshStart = obj["refreshStart"]?.asJsonInt() ?: 0,
             scissorReward = obj["scissorReward"]?.asJsonInt() ?: 0,
             refreshReward = obj["refreshReward"]?.asJsonInt() ?: 0,
+            droughtGuardColors = (obj["droughtGuardColors"] ?: emptyList<Any?>()).asJsonArray().map { c ->
+                TileColor.fromCode(c.asJsonString())
+            },
+            droughtGuardMaxGap = obj["droughtGuardMaxGap"]?.asJsonInt() ?: 0,
         )
     }
 
@@ -165,6 +169,12 @@ object StageCatalog {
             if (s.refreshStart > 0) append("      \"refreshStart\": ").append(s.refreshStart).append(",\n")
             if (s.scissorReward > 0) append("      \"scissorReward\": ").append(s.scissorReward).append(",\n")
             if (s.refreshReward > 0) append("      \"refreshReward\": ").append(s.refreshReward).append(",\n")
+            if (s.droughtGuardMaxGap > 0) {
+                append("      \"droughtGuardColors\": [")
+                append(s.droughtGuardColors.joinToString(", ") { "\"${it.code}\"" })
+                append("],\n")
+                append("      \"droughtGuardMaxGap\": ").append(s.droughtGuardMaxGap).append(",\n")
+            }
             append("      \"dropletsClear\": ").append(s.dropletsClear).append(",\n")
             append("      \"seedFirstClear\": ").append(s.seedFirstClear).append("\n")
             append("    }")

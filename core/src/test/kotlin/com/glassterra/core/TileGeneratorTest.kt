@@ -120,4 +120,40 @@ class TileGeneratorTest {
         assertEquals(3, gen.bagSnapshot().size)
         assertEquals(2, gen.reshuffleCount)
     }
+
+    @Test
+    fun `가뭄 완화 옵션을 켜면 기준 색이 maxGap 번 넘게 연속으로 빠지지 않는다`() {
+        for (seed in 1L..30L) {
+            val gen = TileGenerator(seed, droughtGuardColors = listOf(TileColor.GOLD), droughtGuardMaxGap = 4)
+            val seq = List(200) { gen.draw(allColors) }
+            var miss = 0
+            for (c in seq) {
+                if (c == TileColor.GOLD) miss = 0 else {
+                    miss++
+                    assertTrue("시드 $seed: 골드가 $miss 번 연속 빠졌다", miss <= 4)
+                }
+            }
+            assertTrue("시드 $seed: 가뭄 완화가 실제로 발동해야 한다", gen.droughtGuardCount > 0)
+        }
+    }
+
+    @Test
+    fun `가뭄 완화 옵션은 기본값에서 꺼져 있어 예전과 같은 순서를 만든다`() {
+        val a = TileGenerator(2026L)
+        val b = TileGenerator(2026L, droughtGuardColors = listOf(TileColor.CORAL), droughtGuardMaxGap = 0)
+        val seqA = List(40) { a.draw(allColors) }
+        val seqB = List(40) { b.draw(allColors) }
+        assertEquals(seqA, seqB)
+        assertEquals(0, b.droughtGuardCount)
+    }
+
+    @Test
+    fun `가뭄 완화를 켜도 한 가방에 네 색이 한 장씩 든 셔플백 성질은 유지된다`() {
+        val gen = TileGenerator(77L, droughtGuardColors = listOf(TileColor.MINT), droughtGuardMaxGap = 3)
+        // 첫 가방은 섞기만 하고 아직 뽑지 않았으므로, 가방 단위(4장)가 아니라 전체 공급 수로 확인한다.
+        val counts = IntArray(TileColor.entries.size)
+        val seq = List(4_000) { c -> gen.draw(allColors).also { counts[it.ordinal]++ } }
+        for (c in TileColor.entries) assertEquals("색 ${c.code} 공급 수", 1_000, counts[c.ordinal])
+        assertTrue("시퀀스 길이", seq.size == 4_000)
+    }
 }

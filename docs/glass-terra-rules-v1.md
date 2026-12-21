@@ -287,7 +287,9 @@ v2.5·v2.8의 학습 순서(기본 → 색 → 공간 → 연쇄 → 특정 색 
 
 ---
 
-## 15. 시뮬레이션 — 방법과 최종 결과
+## 15. 시뮬레이션 — 방법과 최종 결과 (Phase 0 기록)
+
+> **R1(2026-12-21) 이후**: 스테이지 1~10 은 `docs/glass-terra-r1-design.md` 와 §48 대로 재설계되어 이 장의 1~10 수치(목표 커브 65~90%, 셔플백 부분 가방 튜닝)는 **재설계 전 기록**이다. 11~30 수치는 그대로 유효하다. R1 지표는 `./gradlew :core:r1` 로 다시 잰다.
 
 ### 15.1 방법
 
@@ -1759,3 +1761,48 @@ Galaxy S21 실기기 녹화 영상(`v0.8.0-guide`)에서 확인된 UI 겹침·�
 ```
 - APK: `downloads/glass-terra-v16-debug.apk` (`versionCode 16`, `versionName 1.0.0-rc5`, v2 서명, 20,058,912 bytes, SHA-256 `1be9723ed7dfcfab6ff571fbe4b012e83c3d6092161498a686a23bf5a8bf4e8f`, 디버그 인증서 SHA-256 `1c0db064…2e0b6` — v15 와 동일). `apksigner verify` 통과.
 - 실제 기기(에뮬레이터 포함) 실행·시각 확인·60fps 체감은 이 작업 환경에 기기가 없어 **미확인**이다.
+
+---
+
+## 48장. R0·R1 — 퍼즐 1~10 재설계와 검증 (2026-12-21)
+
+R0 결정문(`docs/glass-terra-r0-decisions.md`)과 R1 리포트(`docs/glass-terra-r1-design.md`)을 코드·데이터에 반영했다. 요약:
+
+### 48.1 규칙·데이터
+
+- **규칙 v1.1 공식 승인**: 폭발 파문(+1)·연쇄 폭발, 이동 횟수(`moves`) 소진 시 목표 미달 = 실패. 규칙 수치 변경 없음.
+- **`stages.json` 1~10 재작성**(11~30 유지): 1~2 기본 배치·폭발, 3 9-8 쌍 연쇄, 4 9-8-9 3연쇄(20칸), 5 봉인 입문(hp1), 6 봉인 2개(18칸), 7 프리즘(8%, 초기 트레이에 프리즘), 8 태양꽃(초기 1개, 9-8-9 가운데 8을 터뜨림), 9 봉인+태양꽃+프리즘(22칸), 10 챕터 보스(봉인 2·태양꽃·프리즘, 22칸, 목표: 봉인 2·3연쇄·연쇄 4·폭발 12, 이동 12).
+- 초기 타일 11~22개(점유율 37~73%), 별 기준점은 새 1,000판 점수 분포에서 재산정(2★ ≥65%, 3★ ≥20%).
+- **가뭄 완화 옵션**(`TileGenerator.droughtGuardColors/MaxGap`, 기본 꺼짐): A/B 결과 1~10 차이 ≤0.5%p, 기존 27번도 개선 없음 → 1~10 미적용.
+
+### 48.2 검증 도구
+
+- `core/.../R1Analysis.kt` · `Players.kt`(`RandomPlayer`, `SimplePlayer`) · `MovePlayer.kt` · `HeuristicPlayer.evaluateChoices()` · `sim/R1Main.kt` · gradle `:core:r1`.
+- 지표: 평균 유효 선택지(최선과 100점 이내, 같은 색 이웃 구성이 같은 빈 칸은 1개로 접음)·2개+ 비율·최선−차선 격차, 휴리스틱/랜덤/단순 클리어율·점수 격차, 평균·최고 보드 점유율·빈 칸 10개 이하 비율, 시드 20묶음 표준편차, 개장 부분 가방 운 좋음/나쁨 차이.
+- `Simulator.targetBand`: 1~2 95~100%, 3~6 90~100%, 7~10 85~100% (11~30 기존 유지).
+
+### 48.3 결과 (1,000판, 시드 2026 — 자세한 표는 R1 리포트)
+
+| | 재설계 전 1~10 | 재설계 후 1~10 |
+|---|---|---|
+| 휴리스틱 클리어율 | 74.5~100% (평균 88.5%) | 99.1~100% (평균 99.8%) |
+| 단순 탐욕 클리어율 | 1~4·6·7·9번은 휴리스틱과 동일 | 1~2번 100%, **3~10번 0%** |
+| 평균 유효 선택지 | 1.99 | **2.47** |
+| 유효 선택지 2개+ 비율 | 59.5% | **64.6%** |
+| 평균 보드 점유율 | 13.3% (11.7~18.4%) | **50.2%** (36.7~63.7%) |
+| 운 좋음/나쁨 차이 | 5~8번 -22.2~-33.5%p | **-0.8~+1.0%p** |
+
+### 48.4 구현 모듈·검증
+
+| 파일 | 변경 |
+|---|---|
+| `stages.json` | 1~10 재작성 |
+| `R1Analysis.kt` · `Players.kt` · `MovePlayer.kt` · `sim/R1Main.kt` | **신규** |
+| `HeuristicPlayer.kt` | `evaluateChoices()` 공개(동작 동일) |
+| `TileGenerator.kt` · `StageConfig.kt` · `StageCatalog.kt` · `GameEngine.kt` | 가뭄 완화 옵션(기본 꺼짐) |
+| `Simulator.kt` | `MovePlayer` 수용, `GameRecord.endScore`, `targetBand` 1~10 |
+| `core/build.gradle.kts` | `r1` 태스크 |
+| `R1DesignTest.kt`(신규) · `SimulatorTest.kt` · `StageCatalogTest.kt` · `GameEventTest.kt` · `TileGeneratorTest.kt` | 테스트 갱신·추가 |
+| `app/src/test/.../MoveTimelineTest.kt` | 3연쇄 시나리오 → 새 스테이지 4(2수) |
+
+검증: `./gradlew :core:test` **112개 통과**, `./gradlew :app:testDebugUnitTest` **133개 통과**. APK 빌드·실기기·사람 플레이 테스트는 R1 범위 밖(미확인, R2에서 진행).

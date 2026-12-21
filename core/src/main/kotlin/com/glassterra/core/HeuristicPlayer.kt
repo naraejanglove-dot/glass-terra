@@ -16,7 +16,7 @@ package com.glassterra.core
  */
 class HeuristicPlayer(
     private val weights: Weights = Weights(),
-) {
+) : MovePlayer {
     /** 휴리스틱 가중치. 기본값은 docs/glass-terra-rules-v1.md 15장의 시뮬레이션 설정과 같다. */
     data class Weights(
         val goalWeightTotal: Double = 900.0,
@@ -105,11 +105,27 @@ class HeuristicPlayer(
     )
 
     /** 지금 둘 수 있는 수 중 가장 좋은 하나. 둘 수 있는 수가 없으면 null. */
-    fun chooseMove(engine: GameEngine): Choice? {
-        val scratch = engine.board.copy()
+    override fun chooseMove(engine: GameEngine): Choice? = bestOf(evaluateChoices(engine))
+
+    /** 평가값이 가장 높은 수(동점이면 먼저 발견한 수). 후보가 없으면 null. */
+    private fun bestOf(choices: List<Choice>): Choice? {
         var best: Choice? = null
+        for (c in choices) {
+            if (best == null || c.value > best.value) best = c
+        }
+        return best
+    }
+
+    /**
+     * 지금 둘 수 있는 **모든** 수와 그 평가값(1수 탐색 기준).
+     * [chooseMove] 와 같은 후보·같은 평가값을 쓰며, R1 시뮬레이터가 "평균 유효 선택지 수" 같은
+     * 전략성 지표를 잴 때 이 목록을 읽는다.
+     */
+    fun evaluateChoices(engine: GameEngine): List<Choice> {
+        val scratch = engine.board.copy()
+        val choices = ArrayList<Choice>(48)
         fun consider(c: Choice) {
-            if (best == null || c.value > best!!.value) best = c
+            choices += c
         }
 
         for (slot in 0 until Rules.TRAY_SIZE) {
@@ -173,7 +189,7 @@ class HeuristicPlayer(
 
         // Phase 3 — 트레이 새로고침: 마음에 드는 수가 없을 때만 고려한다(교체 결과는 무작위라 기대값으로 평가).
         if (engine.canUseRefresh()) {
-            val bestValue = best?.value
+            val bestValue = bestOf(choices)?.value
             if (bestValue == null || bestValue < weights.refreshWeakMoveThreshold) {
                 val value = (bestValue ?: 0.0) + weights.refreshTriggerBonus - weights.refreshUsePenalty
                 consider(
@@ -187,7 +203,7 @@ class HeuristicPlayer(
                 )
             }
         }
-        return best
+        return choices
     }
 
     private fun evaluatePlacement(

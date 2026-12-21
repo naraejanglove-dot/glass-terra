@@ -21,6 +21,8 @@ data class GameRecord(
     val scissorsUsed: Int = 0,
     /** 트레이 새로고침 사용 횟수 (Phase 3). */
     val refreshesUsed: Int = 0,
+    /** 판 종료 시점의 누적 폭발 점수(클리어 보너스 전, R1 점수 비교용). */
+    val endScore: Int = 0,
 ) {
     enum class Outcome { CLEARED, FAILED_MOVES, FAILED_BLOCKED, STUCK }
 }
@@ -100,7 +102,7 @@ object Simulator {
     fun playOne(
         config: StageConfig,
         seed: Long,
-        player: HeuristicPlayer = HeuristicPlayer(),
+        player: MovePlayer = HeuristicPlayer(),
     ): GameRecord {
         val engine = GameEngine(config, seed, firstClear = false)
         var guard = 0
@@ -137,6 +139,7 @@ object Simulator {
             prismPlaced = engine.prismTilesPlaced,
             scissorsUsed = engine.scissorsUsed,
             refreshesUsed = engine.refreshesUsed,
+            endScore = engine.score,
         )
     }
 
@@ -144,7 +147,7 @@ object Simulator {
         config: StageConfig,
         games: Int = DEFAULT_GAMES_PER_STAGE,
         baseSeed: Long = 2026L,
-        player: HeuristicPlayer = HeuristicPlayer(),
+        player: MovePlayer = HeuristicPlayer(),
     ): StageStats {
         var clears = 0
         var movesFails = 0
@@ -211,19 +214,24 @@ object Simulator {
         stages: List<StageConfig>,
         games: Int = DEFAULT_GAMES_PER_STAGE,
         baseSeed: Long = 2026L,
-        player: HeuristicPlayer = HeuristicPlayer(),
+        player: MovePlayer = HeuristicPlayer(),
     ): List<StageStats> = stages.map { runStage(it, games, baseSeed, player) }
 
     /**
      * 목표 커브(클리어율) 구간.
-     * 1~4: 95%+ · 5~8: 80~90% · 9~10: 65~80%
-     * 11(프리즘 입문): 80~92% · 12(태양꽃 입문): 70~92% · 13~15(봉인·종합): 65~85%
-     * 16~20(부스터·종합): 70~88% · 21~30(Phase 4 겨울 온실·종합): 65~88%.
+     *
+     * R1(2026-12-21)에서 스테이지 1~10을 "계획대로 두면 운과 무관하게 클리어되는 퍼즐"로 재설계했다.
+     * 예전처럼 셔플백 부분 가방에 목표 색이 끼는지(보장 수량+1)로 65~90%를 맞추지 않고,
+     * 휴리스틱(계획대로 두는 플레이)은 85% 이상 안정적으로 클리어하고 그보다 단순·랜덤 플레이는 크게 떨어지는지를 본다.
+     * - 1~2(기본 배치·폭발): 95~100% · 3~6(연쇄·봉인·공간): 90~100% · 7~10(프리즘·태양꽃·복합): 85~100%
+     * - 11~30 은 기존 목표 커브 유지:
+     *   11(프리즘 입문): 80~92% · 12(태양꽃 입문): 70~92% · 13~15(봉인·종합): 65~85%
+     *   16~20(부스터·종합): 70~88% · 21~30(Phase 4 겨울 온실·종합): 65~88%.
      */
     fun targetBand(stage: Int): ClosedFloatingPointRange<Double> = when (stage) {
-        in 1..4 -> 0.95..1.0
-        in 5..8 -> 0.80..0.90
-        in 9..10 -> 0.65..0.80
+        in 1..2 -> 0.95..1.0
+        in 3..6 -> 0.90..1.0
+        in 7..10 -> 0.85..1.0
         11 -> 0.80..0.92
         12 -> 0.70..0.92
         in 13..15 -> 0.65..0.85

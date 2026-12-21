@@ -16,8 +16,8 @@ class StageCatalogTest {
         assertEquals((1..30).toList(), stages.map { it.stage })
         assertEquals(
             listOf(
-                "첫 번째 정원", "같은 색의 힘", "세 가지 선택", "공간을 생각하자", "첫 번째 연쇄",
-                "새로운 목표", "선택과 판단", "연쇄를 노려라", "정원의 시험", "첫 번째 온실의 시작",
+                "첫 번째 정원", "같은 색의 힘", "파문의 길", "공간의 균형", "봉인의 문",
+                "두 겹의 봉인", "무지갯빛 조각", "태양꽃의 노래", "정원의 시험", "햇살 온실의 문",
                 "첫 단풍과 프리즘", "호박빛 태양꽃", "단풍 숲의 봉인 유리", "수확의 시험", "가을 온실 완성",
                 "가위의 등장", "새로고침의 바람", "봉인의 정원", "수정의 연쇄", "달빛 온실의 문",
                 "서리의 첫걸음", "고드름 꽃", "눈보라의 가위", "얼음 정원의 바람", "서리꽃의 시험",
@@ -25,16 +25,36 @@ class StageCatalogTest {
             ),
             stages.map { it.title },
         )
-        // 1~10 규칙 v1 스테이지는 Phase 2·3 기믹이 꺼져 있다.
-        for (s in stages.take(10)) {
+        // R1 재설계(2026-12-21): 1~10 은 1~4 기본 규칙, 5~6 봉인 유리, 7 프리즘, 8 태양꽃, 9~10 복합 기믹 순서다.
+        val byStage = stages.associateBy { it.stage }
+        for (s in stages.take(4)) {
             assertEquals("스테이지 ${s.stage}: 프리즘", 0.0, s.prismRate, 0.0)
             assertFalse("스테이지 ${s.stage}: 태양꽃", s.sunflowerEnabled)
             assertTrue("스테이지 ${s.stage}: 봉인", s.sealed.isEmpty())
-            assertEquals("스테이지 ${s.stage}: 가위", 0, s.scissorStart)
-            assertEquals("스테이지 ${s.stage}: 새로고침", 0, s.refreshStart)
         }
+        for (n in listOf(5, 6)) {
+            val s = byStage.getValue(n)
+            assertTrue("스테이지 $n: 봉인", s.sealed.isNotEmpty())
+            assertEquals("스테이지 $n: 봉인 내구도 1 (입문)", 1, s.sealed.first().hp)
+            assertEquals("스테이지 $n: 프리즘", 0.0, s.prismRate, 0.0)
+            assertFalse("스테이지 $n: 태양꽃", s.sunflowerEnabled)
+        }
+        val s7 = byStage.getValue(7)
+        assertTrue("스테이지 7: 프리즘", s7.hasPrism)
+        assertTrue("스테이지 7: 초기 트레이 프리즘", s7.initialTray!!.any { it.isPrism })
+        assertTrue("스테이지 7: 봉인 없음", s7.sealed.isEmpty())
+        assertFalse("스테이지 7: 태양꽃 없음", s7.sunflowerEnabled)
+        val s8 = byStage.getValue(8)
+        assertTrue("스테이지 8: 태양꽃", s8.sunflowerEnabled)
+        assertTrue("스테이지 8: 태양꽃 시작 개수", s8.sunflowerStart in 1..Rules.SUNFLOWER_MAX_CHARGES)
+        assertEquals("스테이지 8: 프리즘 없음", 0.0, s8.prismRate, 0.0)
+        assertTrue("스테이지 8: 봉인 없음", s8.sealed.isEmpty())
+        val s9 = byStage.getValue(9)
+        assertTrue("스테이지 9: 프리즘·태양꽃·봉인", s9.hasPrism && s9.sunflowerEnabled && s9.sealed.size == 1)
+        val s10 = byStage.getValue(10)
+        assertTrue("스테이지 10: 프리즘·태양꽃·봉인 2", s10.hasPrism && s10.sunflowerEnabled && s10.sealed.size == 2)
+        assertEquals("스테이지 10: 챕터 보스 목표", 4, s10.goals.size)
         // 11~15 Phase 2 스테이지: 프리즘·태양꽃·봉인이 자연스럽게 등장한다.
-        val byStage = stages.associateBy { it.stage }
         val s11 = byStage.getValue(11)
         assertTrue(s11.hasPrism)
         assertTrue(s11.initialTray!!.any { it.isPrism })
@@ -147,27 +167,36 @@ class StageCatalogTest {
     @Test
     fun `스테이지별 목표 유형과 마일스톤 보상이 설계와 같다`() {
         val stages = StageCatalog.loadDefault().associateBy { it.stage }
+        // R1 재설계 스테이지 1~10 의 목표 구성
         assertEquals(listOf(GoalType.TOTAL_EXPLOSIONS), stages.getValue(1).goals.map { it.type })
         assertEquals(listOf(GoalType.TOTAL_EXPLOSIONS), stages.getValue(2).goals.map { it.type })
-        assertEquals(listOf(GoalType.TOTAL_EXPLOSIONS), stages.getValue(3).goals.map { it.type })
-        assertEquals(listOf(GoalType.TOTAL_EXPLOSIONS), stages.getValue(4).goals.map { it.type })
-        assertEquals(setOf(GoalType.TOTAL_EXPLOSIONS, GoalType.CHAIN_BURSTS), stages.getValue(5).goals.map { it.type }.toSet())
-        assertEquals(setOf(GoalType.COLOR_EXPLOSIONS, GoalType.TOTAL_EXPLOSIONS), stages.getValue(6).goals.map { it.type }.toSet())
-        assertEquals(TileColor.BLUE, stages.getValue(6).goals.first { it.type == GoalType.COLOR_EXPLOSIONS }.color)
+        assertEquals(setOf(GoalType.CHAIN_BURSTS, GoalType.TOTAL_EXPLOSIONS), stages.getValue(3).goals.map { it.type }.toSet())
+        assertEquals(setOf(GoalType.MAX_CHAIN, GoalType.TOTAL_EXPLOSIONS), stages.getValue(4).goals.map { it.type }.toSet())
+        assertEquals(3, stages.getValue(4).goals.first { it.type == GoalType.MAX_CHAIN }.target)
         assertEquals(
-            setOf(TileColor.CORAL, TileColor.MINT),
-            stages.getValue(7).goals.filter { it.type == GoalType.COLOR_EXPLOSIONS }.map { it.color }.toSet(),
+            setOf(GoalType.SEAL_BREAKS, GoalType.CHAIN_BURSTS, GoalType.TOTAL_EXPLOSIONS),
+            stages.getValue(5).goals.map { it.type }.toSet(),
         )
+        assertEquals(1, stages.getValue(5).goals.first { it.type == GoalType.SEAL_BREAKS }.target)
+        assertEquals(
+            setOf(GoalType.SEAL_BREAKS, GoalType.CHAIN_BURSTS, GoalType.TOTAL_EXPLOSIONS),
+            stages.getValue(6).goals.map { it.type }.toSet(),
+        )
+        assertEquals(2, stages.getValue(6).goals.first { it.type == GoalType.SEAL_BREAKS }.target)
+        assertEquals(setOf(GoalType.CHAIN_BURSTS, GoalType.TOTAL_EXPLOSIONS), stages.getValue(7).goals.map { it.type }.toSet())
+        assertEquals(2, stages.getValue(7).goals.first { it.type == GoalType.CHAIN_BURSTS }.target)
         assertEquals(setOf(GoalType.MAX_CHAIN, GoalType.TOTAL_EXPLOSIONS), stages.getValue(8).goals.map { it.type }.toSet())
         assertEquals(3, stages.getValue(8).goals.first { it.type == GoalType.MAX_CHAIN }.target)
         assertEquals(
-            setOf(GoalType.COLOR_EXPLOSIONS, GoalType.CHAIN_BURSTS, GoalType.TOTAL_EXPLOSIONS),
+            setOf(GoalType.SEAL_BREAKS, GoalType.MAX_CHAIN, GoalType.CHAIN_BURSTS, GoalType.TOTAL_EXPLOSIONS),
             stages.getValue(9).goals.map { it.type }.toSet(),
         )
         assertEquals(
-            setOf(GoalType.COLOR_EXPLOSIONS, GoalType.MAX_CHAIN, GoalType.TOTAL_EXPLOSIONS),
+            setOf(GoalType.SEAL_BREAKS, GoalType.MAX_CHAIN, GoalType.CHAIN_BURSTS, GoalType.TOTAL_EXPLOSIONS),
             stages.getValue(10).goals.map { it.type }.toSet(),
         )
+        assertEquals(4, stages.getValue(10).goals.first { it.type == GoalType.CHAIN_BURSTS }.target)
+        assertEquals(12, stages.getValue(10).goals.first { it.type == GoalType.TOTAL_EXPLOSIONS }.target)
         // 마일스톤(5·10·15·20·30)만 최초 클리어 씨앗 1개
         assertEquals(1, stages.getValue(5).seedFirstClear)
         assertEquals(1, stages.getValue(10).seedFirstClear)
@@ -178,25 +207,49 @@ class StageCatalogTest {
     }
 
     @Test
-    fun `연쇄를 배우는 스테이지는 연쇄 준비 배치를 초기 보드에 갖고 있다`() {
+    fun `연쇄를 배우는 스테이지는 9-8 쌍과 9-8-9 배치를 초기 보드에 갖고 있다`() {
         val stages = StageCatalog.loadDefault().associateBy { it.stage }
-        // 스테이지 5: 폭발하면 바로 파문이 이어지는 같은 색 9 세 칸
-        val s5 = stages.getValue(5).createBoard()
-        assertEquals(TileColor.CORAL, s5[HexCoord(-1, 0)]?.color)
-        assertEquals(9, s5.countAt(HexCoord(-1, 0)))
-        assertEquals(TileColor.CORAL, s5[HexCoord(0, 0)]?.color)
-        assertEquals(9, s5.countAt(HexCoord(0, 0)))
-        assertEquals(TileColor.CORAL, s5[HexCoord(1, 0)]?.color)
-        assertEquals(9, s5.countAt(HexCoord(1, 0)))
+        // 스테이지 3: 산호 9-8 쌍(8을 먼저 9로 채워야 연쇄), 민트 9-8 쌍
+        val s3 = stages.getValue(3).createBoard()
+        assertEquals(TileStack(TileColor.CORAL, 9), s3[HexCoord(-1, 0)])
+        assertEquals(TileStack(TileColor.CORAL, 8), s3[HexCoord(0, 0)])
+        assertEquals(TileStack(TileColor.MINT, 9), s3[HexCoord(-1, 1)])
+        assertEquals(TileStack(TileColor.MINT, 8), s3[HexCoord(0, 1)])
 
-        // 스테이지 8: 9-8-9 배치(가운데를 채우면 3연쇄)
+        // 스테이지 4: 산호 9-8-9(가운데를 채우면 3연쇄) + 민트 9-8-9
+        val s4 = stages.getValue(4).createBoard()
+        for (color in listOf(TileColor.CORAL, TileColor.MINT)) {
+            val row = if (color == TileColor.CORAL) 0 else 1
+            assertEquals(color, s4[HexCoord(-1, row)]?.color)
+            assertEquals(9, s4.countAt(HexCoord(-1, row)))
+            assertEquals(8, s4.countAt(HexCoord(0, row)))
+            assertEquals(9, s4.countAt(HexCoord(1, row)))
+        }
+        // 스테이지 8: 산호 9-8-9, 태양꽃으로 가운데 8을 터뜨리면 3연쇄
         val s8 = stages.getValue(8).createBoard()
         assertEquals(9, s8.countAt(HexCoord(-1, 0)))
         assertEquals(8, s8.countAt(HexCoord(0, 0)))
         assertEquals(9, s8.countAt(HexCoord(1, 0)))
-        assertEquals(9, s8.countAt(HexCoord(-1, 1)))
-        assertEquals(8, s8.countAt(HexCoord(0, 1)))
-        assertEquals(9, s8.countAt(HexCoord(1, 1)))
+    }
+
+    @Test
+    fun `가뭄 완화 옵션은 스테이지 설정에 없으면 기본 꺼짐이고 켤 때 색이 필요하다`() {
+        val stages = StageCatalog.loadDefault()
+        for (s in stages) {
+            assertEquals("스테이지 ${s.stage}: 기본 가뭄 완화 꺼짐", 0, s.droughtGuardMaxGap)
+            assertTrue(s.droughtGuardColors.isEmpty())
+        }
+        val s1 = stages.first()
+        var threw = false
+        try {
+            s1.copy(droughtGuardMaxGap = 4)
+        } catch (e: IllegalArgumentException) {
+            threw = true
+        }
+        assertTrue("색 없이 maxGap 만 켜면 거부", threw)
+        val guarded = s1.copy(droughtGuardColors = listOf(TileColor.CORAL), droughtGuardMaxGap = 4)
+        val parsed = StageCatalog.parse(StageCatalog.toJson(listOf(guarded) + stages.drop(1)))
+        assertEquals(guarded, parsed.first())
     }
 
     @Test

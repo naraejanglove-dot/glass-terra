@@ -71,6 +71,8 @@ data class Goal(val type: GoalType, val target: Int, val color: TileColor? = nul
  * @param scissorReward 최초 클리어 보상 가위 개수
  * @param refreshReward 최초 클리어 보상 트레이 새로고침 개수
  * @param dailyDate 일일 도전이면 그 날짜(YYYY-MM-DD), 일반 스테이지면 null(Phase 3)
+ * @param droughtGuardColors 목표 색 가뭄 완화 대상 색(R1 옵션, 기본 꺼짐)
+ * @param droughtGuardMaxGap 대상 색이 나오지 않아도 되는 최대 연속 횟수(0 = 꺼짐, R1 옵션)
  */
 data class StageConfig(
     val stage: Int,
@@ -94,6 +96,8 @@ data class StageConfig(
     val scissorReward: Int = 0,
     val refreshReward: Int = 0,
     val dailyDate: String? = null,
+    val droughtGuardColors: List<TileColor> = emptyList(),
+    val droughtGuardMaxGap: Int = 0,
 ) {
     init {
         require(moves > 0) { "moves 는 1 이상이어야 합니다." }
@@ -110,6 +114,10 @@ data class StageConfig(
         require(refreshReward >= 0) { "refreshReward 는 0 이상이어야 합니다: $refreshReward" }
         if (dailyDate != null) {
             require(Regex("\\d{4}-\\d{2}-\\d{2}").matches(dailyDate)) { "dailyDate 형식은 YYYY-MM-DD 입니다: $dailyDate" }
+        }
+        require(droughtGuardMaxGap in 0..7) { "droughtGuardMaxGap 은 0~7 이어야 합니다: $droughtGuardMaxGap" }
+        require(droughtGuardMaxGap == 0 || droughtGuardColors.isNotEmpty()) {
+            "droughtGuardMaxGap 을 켜려면 droughtGuardColors 가 필요합니다."
         }
     }
 

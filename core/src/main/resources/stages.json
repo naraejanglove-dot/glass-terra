@@ -4,9 +4,9 @@
     {
       "stage": 1,
       "title": "첫 번째 정원",
-      "subtitle": "기본 배치와 첫 폭발",
-      "hint": "빈 칸에는 아무 색, 같은 색 칸에는 같은 색만 놓을 수 있어요.",
-      "moves": 8,
+      "subtitle": "더 가까운 스택에 몰아 주기",
+      "hint": "같은 색이 10개가 되면 폭발해요. 더 많이 쌓인 칸부터 채워 보세요.",
+      "moves": 7,
       "initialTray": [
         "coral",
         "mint",
@@ -22,20 +22,62 @@
         {
           "q": -1,
           "r": 0,
+          "color": "coral",
+          "count": 5
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "color": "mint",
+          "count": 6
+        },
+        {
+          "q": 0,
+          "r": 1,
           "color": "mint",
           "count": 4
         },
         {
           "q": 1,
-          "r": 0,
+          "r": -1,
+          "color": "mint",
+          "count": 3
+        },
+        {
+          "q": -1,
+          "r": 1,
+          "color": "blue",
+          "count": 5
+        },
+        {
+          "q": -2,
+          "r": 1,
           "color": "blue",
           "count": 4
         },
         {
-          "q": 0,
+          "q": 1,
           "r": 1,
-          "color": "gold",
+          "color": "blue",
           "count": 3
+        },
+        {
+          "q": -2,
+          "r": 0,
+          "color": "gold",
+          "count": 5
+        },
+        {
+          "q": -1,
+          "r": -1,
+          "color": "gold",
+          "count": 4
+        },
+        {
+          "q": 2,
+          "r": 0,
+          "color": "gold",
+          "count": 4
         }
       ],
       "goals": [
@@ -44,113 +86,17 @@
           "target": 1
         }
       ],
-      "star2Score": 480,
-      "star3Score": 520,
+      "star2Score": 460,
+      "star3Score": 500,
       "dropletsClear": 10,
       "seedFirstClear": 0
     },
     {
       "stage": 2,
       "title": "같은 색의 힘",
-      "subtitle": "같은 색 10개를 모아 폭발",
-      "hint": "같은 색이 10개가 되면 저절로 폭발해요.",
-      "moves": 14,
-      "initialTray": [
-        "coral",
-        "mint",
-        "blue"
-      ],
-      "initialTiles": [
-        {
-          "q": 0,
-          "r": 0,
-          "color": "coral",
-          "count": 7
-        },
-        {
-          "q": 1,
-          "r": 0,
-          "color": "mint",
-          "count": 7
-        },
-        {
-          "q": -1,
-          "r": 0,
-          "color": "blue",
-          "count": 3
-        },
-        {
-          "q": 0,
-          "r": 1,
-          "color": "gold",
-          "count": 3
-        }
-      ],
-      "goals": [
-        {
-          "type": "TOTAL_EXPLOSIONS",
-          "target": 2
-        }
-      ],
-      "star2Score": 600,
-      "star3Score": 620,
-      "dropletsClear": 10,
-      "seedFirstClear": 0
-    },
-    {
-      "stage": 3,
-      "title": "세 가지 선택",
-      "subtitle": "트레이 3개를 원하는 순서로",
-      "hint": "트레이 세 타일은 원하는 순서로 골라 쓸 수 있어요.",
-      "moves": 18,
-      "initialTray": [
-        "coral",
-        "mint",
-        "blue"
-      ],
-      "initialTiles": [
-        {
-          "q": -1,
-          "r": 0,
-          "color": "coral",
-          "count": 6
-        },
-        {
-          "q": 0,
-          "r": 0,
-          "color": "mint",
-          "count": 6
-        },
-        {
-          "q": 1,
-          "r": 0,
-          "color": "blue",
-          "count": 6
-        },
-        {
-          "q": 0,
-          "r": 1,
-          "color": "gold",
-          "count": 4
-        }
-      ],
-      "goals": [
-        {
-          "type": "TOTAL_EXPLOSIONS",
-          "target": 3
-        }
-      ],
-      "star2Score": 700,
-      "star3Score": 720,
-      "dropletsClear": 10,
-      "seedFirstClear": 0
-    },
-    {
-      "stage": 4,
-      "title": "공간을 생각하자",
-      "subtitle": "보드 빈 칸 관리하기",
-      "hint": "빈 칸이 줄면 놓을 곳이 막혀요. 같은 색 스택에 합쳐 보세요.",
-      "moves": 20,
+      "subtitle": "두 색을 번갈아 두 번 폭발",
+      "hint": "트레이에 있는 색부터 채우고, 다음 타일이 올 자리를 남겨 두세요.",
+      "moves": 7,
       "initialTray": [
         "coral",
         "mint",
@@ -159,62 +105,98 @@
       "initialTiles": [
         {
           "q": 0,
-          "r": -1,
+          "r": 0,
           "color": "coral",
-          "count": 6
+          "count": 8
         },
         {
           "q": -1,
           "r": 0,
           "color": "coral",
-          "count": 5
+          "count": 6
         },
         {
           "q": 0,
+          "r": -1,
+          "color": "coral",
+          "count": 4
+        },
+        {
+          "q": 1,
           "r": 0,
+          "color": "mint",
+          "count": 8
+        },
+        {
+          "q": 0,
+          "r": 1,
           "color": "mint",
           "count": 6
         },
         {
           "q": 1,
-          "r": 0,
+          "r": -1,
+          "color": "mint",
+          "count": 4
+        },
+        {
+          "q": -1,
+          "r": 1,
           "color": "blue",
           "count": 6
         },
         {
-          "q": 0,
+          "q": -2,
           "r": 1,
+          "color": "blue",
+          "count": 4
+        },
+        {
+          "q": 1,
+          "r": 1,
+          "color": "blue",
+          "count": 3
+        },
+        {
+          "q": -2,
+          "r": 0,
           "color": "gold",
           "count": 5
         },
         {
-          "q": 1,
+          "q": -1,
           "r": -1,
           "color": "gold",
-          "count": 3
+          "count": 4
+        },
+        {
+          "q": 2,
+          "r": 0,
+          "color": "gold",
+          "count": 4
         }
       ],
       "goals": [
         {
           "type": "TOTAL_EXPLOSIONS",
-          "target": 3
+          "target": 2
         }
       ],
-      "star2Score": 680,
-      "star3Score": 720,
+      "star2Score": 540,
+      "star3Score": 560,
       "dropletsClear": 10,
       "seedFirstClear": 0
     },
     {
-      "stage": 5,
-      "title": "첫 번째 연쇄",
-      "subtitle": "폭발의 파문으로 연쇄 폭발",
-      "hint": "폭발 옆의 같은 색 스택은 1개 늘어나요. 9개 옆에서 터뜨려 보세요!",
-      "moves": 15,
+      "stage": 3,
+      "title": "파문의 길",
+      "subtitle": "8을 9로 채운 뒤 터뜨리기",
+      "hint": "9 옆의 8을 먼저 9로 채우세요. 그다음 9를 터뜨리면 파문이 이어져요!",
+      "moves": 7,
       "initialTray": [
         "coral",
         "mint",
-        "blue"
+        "gold"
       ],
       "initialTiles": [
         {
@@ -227,199 +209,541 @@
           "q": 0,
           "r": 0,
           "color": "coral",
-          "count": 9
-        },
-        {
-          "q": 1,
-          "r": 0,
-          "color": "coral",
-          "count": 9
-        },
-        {
-          "q": 1,
-          "r": -1,
-          "color": "mint",
-          "count": 7
-        },
-        {
-          "q": 0,
-          "r": -1,
-          "color": "mint",
-          "count": 7
+          "count": 8
         },
         {
           "q": -1,
           "r": 1,
-          "color": "blue",
-          "count": 7
+          "color": "mint",
+          "count": 9
         },
         {
           "q": 0,
           "r": 1,
-          "color": "blue",
-          "count": 7
+          "color": "mint",
+          "count": 8
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "color": "gold",
+          "count": 8
         },
         {
           "q": 1,
           "r": 1,
           "color": "gold",
-          "count": 7
+          "count": 6
+        },
+        {
+          "q": -2,
+          "r": 0,
+          "color": "blue",
+          "count": 8
+        },
+        {
+          "q": 0,
+          "r": -1,
+          "color": "blue",
+          "count": 6
+        },
+        {
+          "q": 1,
+          "r": -1,
+          "color": "blue",
+          "count": 5
+        },
+        {
+          "q": 2,
+          "r": 0,
+          "color": "blue",
+          "count": 5
+        },
+        {
+          "q": -2,
+          "r": 1,
+          "color": "gold",
+          "count": 4
+        },
+        {
+          "q": -1,
+          "r": -1,
+          "color": "gold",
+          "count": 5
+        },
+        {
+          "q": 0,
+          "r": -2,
+          "color": "gold",
+          "count": 5
+        },
+        {
+          "q": -2,
+          "r": -1,
+          "color": "blue",
+          "count": 4
         }
       ],
       "goals": [
-        {
-          "type": "TOTAL_EXPLOSIONS",
-          "target": 7
-        },
         {
           "type": "CHAIN_BURSTS",
           "target": 1
-        }
-      ],
-      "star2Score": 1300,
-      "star3Score": 1320,
-      "dropletsClear": 10,
-      "seedFirstClear": 1
-    },
-    {
-      "stage": 6,
-      "title": "새로운 목표",
-      "subtitle": "블루 타일 2번 폭발시키기",
-      "hint": "이번엔 블루 타일 폭발이 목표예요.",
-      "moves": 15,
-      "initialTray": [
-        "blue",
-        "coral",
-        "mint"
-      ],
-      "initialTiles": [
-        {
-          "q": 0,
-          "r": 0,
-          "color": "blue",
-          "count": 8
-        },
-        {
-          "q": 1,
-          "r": 0,
-          "color": "blue",
-          "count": 8
-        },
-        {
-          "q": -1,
-          "r": 0,
-          "color": "mint",
-          "count": 5
-        },
-        {
-          "q": 0,
-          "r": 1,
-          "color": "gold",
-          "count": 6
-        },
-        {
-          "q": 1,
-          "r": -1,
-          "color": "coral",
-          "count": 3
-        }
-      ],
-      "goals": [
-        {
-          "type": "COLOR_EXPLOSIONS",
-          "target": 2,
-          "color": "blue"
         },
         {
           "type": "TOTAL_EXPLOSIONS",
           "target": 3
         }
       ],
-      "star2Score": 600,
-      "star3Score": 620,
+      "star2Score": 940,
+      "star3Score": 960,
       "dropletsClear": 10,
       "seedFirstClear": 0
     },
     {
-      "stage": 7,
-      "title": "선택과 판단",
-      "subtitle": "산호·민트를 각각 2번 폭발",
-      "hint": "어느 색부터 채울지 계획해 보세요.",
-      "moves": 15,
+      "stage": 4,
+      "title": "공간의 균형",
+      "subtitle": "빡빡한 보드에서 3연쇄 만들기",
+      "hint": "빈 칸이 열두 개예요. 9-8-9 가운데 8을 먼저 채운 뒤 양옆 9를 터뜨리면 3연쇄가 돼요.",
+      "moves": 7,
       "initialTray": [
         "coral",
         "mint",
-        "blue"
+        "gold"
       ],
       "initialTiles": [
         {
           "q": -1,
           "r": 0,
           "color": "coral",
-          "count": 8
+          "count": 9
         },
         {
           "q": 0,
-          "r": -1,
+          "r": 0,
           "color": "coral",
           "count": 8
         },
         {
-          "q": 0,
-          "r": 0,
-          "color": "mint",
-          "count": 8
-        },
-        {
           "q": 1,
           "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": -1,
+          "r": 1,
           "color": "mint",
-          "count": 8
+          "count": 9
         },
         {
           "q": 0,
           "r": 1,
-          "color": "blue",
+          "color": "mint",
+          "count": 8
+        },
+        {
+          "q": 1,
+          "r": 1,
+          "color": "mint",
+          "count": 9
+        },
+        {
+          "q": -2,
+          "r": 0,
+          "color": "gold",
+          "count": 8
+        },
+        {
+          "q": -2,
+          "r": 1,
+          "color": "gold",
+          "count": 6
+        },
+        {
+          "q": -1,
+          "r": -1,
+          "color": "gold",
           "count": 5
+        },
+        {
+          "q": -2,
+          "r": -1,
+          "color": "gold",
+          "count": 5
+        },
+        {
+          "q": 0,
+          "r": -1,
+          "color": "blue",
+          "count": 8
         },
         {
           "q": 1,
           "r": -1,
-          "color": "gold",
+          "color": "blue",
           "count": 6
+        },
+        {
+          "q": 2,
+          "r": 0,
+          "color": "blue",
+          "count": 5
+        },
+        {
+          "q": 2,
+          "r": -1,
+          "color": "blue",
+          "count": 4
+        },
+        {
+          "q": 0,
+          "r": -2,
+          "color": "blue",
+          "count": 4
+        },
+        {
+          "q": -1,
+          "r": 2,
+          "color": "gold",
+          "count": 4
+        },
+        {
+          "q": 0,
+          "r": 2,
+          "color": "blue",
+          "count": 4
+        },
+        {
+          "q": -2,
+          "r": 2,
+          "color": "gold",
+          "count": 3
+        },
+        {
+          "q": 2,
+          "r": -2,
+          "color": "gold",
+          "count": 4
+        },
+        {
+          "q": 1,
+          "r": -2,
+          "color": "blue",
+          "count": 4
         }
       ],
       "goals": [
         {
-          "type": "COLOR_EXPLOSIONS",
-          "target": 2,
-          "color": "coral"
-        },
-        {
-          "type": "COLOR_EXPLOSIONS",
-          "target": 2,
-          "color": "mint"
+          "type": "MAX_CHAIN",
+          "target": 3
         },
         {
           "type": "TOTAL_EXPLOSIONS",
           "target": 5
         }
       ],
-      "star2Score": 800,
-      "star3Score": 820,
+      "star2Score": 1540,
+      "star3Score": 1560,
       "dropletsClear": 10,
       "seedFirstClear": 0
     },
     {
-      "stage": 8,
-      "title": "연쇄를 노려라",
-      "subtitle": "한 번에 3연쇄 폭발",
-      "hint": "9개 사이의 8개를 채우면 3연쇄가 준비돼요.",
-      "moves": 15,
+      "stage": 5,
+      "title": "봉인의 문",
+      "subtitle": "파문으로 봉인 유리 깨뜨리기",
+      "hint": "봉인된 8을 9로 채운 뒤 이웃 9를 터뜨리면, 파문이 봉인 유리를 깨뜨려요.",
+      "moves": 6,
+      "initialTray": [
+        "coral",
+        "gold",
+        "mint"
+      ],
+      "initialTiles": [
+        {
+          "q": 0,
+          "r": 0,
+          "color": "coral",
+          "count": 8
+        },
+        {
+          "q": -1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "color": "gold",
+          "count": 8
+        },
+        {
+          "q": 1,
+          "r": 1,
+          "color": "gold",
+          "count": 6
+        },
+        {
+          "q": -2,
+          "r": 0,
+          "color": "gold",
+          "count": 5
+        },
+        {
+          "q": -1,
+          "r": 1,
+          "color": "mint",
+          "count": 8
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "color": "mint",
+          "count": 6
+        },
+        {
+          "q": -2,
+          "r": 1,
+          "color": "mint",
+          "count": 5
+        },
+        {
+          "q": 1,
+          "r": -1,
+          "color": "blue",
+          "count": 6
+        },
+        {
+          "q": 2,
+          "r": 0,
+          "color": "blue",
+          "count": 5
+        },
+        {
+          "q": 0,
+          "r": -2,
+          "color": "blue",
+          "count": 5
+        },
+        {
+          "q": 0,
+          "r": -1,
+          "color": "blue",
+          "count": 5
+        },
+        {
+          "q": -1,
+          "r": -1,
+          "color": "blue",
+          "count": 4
+        },
+        {
+          "q": -2,
+          "r": -1,
+          "color": "gold",
+          "count": 4
+        },
+        {
+          "q": -1,
+          "r": 2,
+          "color": "blue",
+          "count": 4
+        },
+        {
+          "q": 0,
+          "r": 2,
+          "color": "gold",
+          "count": 4
+        }
+      ],
+      "goals": [
+        {
+          "type": "SEAL_BREAKS",
+          "target": 1
+        },
+        {
+          "type": "CHAIN_BURSTS",
+          "target": 1
+        },
+        {
+          "type": "TOTAL_EXPLOSIONS",
+          "target": 3
+        }
+      ],
+      "sealed": [
+        {
+          "q": 0,
+          "r": 0,
+          "hp": 1
+        }
+      ],
+      "star2Score": 720,
+      "star3Score": 740,
+      "dropletsClear": 10,
+      "seedFirstClear": 1
+    },
+    {
+      "stage": 6,
+      "title": "두 겹의 봉인",
+      "subtitle": "두 봉인을 연쇄로 차례로",
+      "hint": "각 봉인 옆의 9는 아껴 두고, 봉인된 8을 먼저 9로 채우세요. 그다음 옆 9를 터뜨리면 연쇄로 깨져요.",
+      "moves": 7,
       "initialTray": [
         "coral",
         "mint",
         "blue"
+      ],
+      "initialTiles": [
+        {
+          "q": 0,
+          "r": 0,
+          "color": "coral",
+          "count": 8
+        },
+        {
+          "q": -1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 1,
+          "r": 1,
+          "color": "mint",
+          "count": 8
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "color": "mint",
+          "count": 9
+        },
+        {
+          "q": -1,
+          "r": 1,
+          "color": "blue",
+          "count": 6
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "color": "blue",
+          "count": 5
+        },
+        {
+          "q": -1,
+          "r": -1,
+          "color": "blue",
+          "count": 5
+        },
+        {
+          "q": 1,
+          "r": -1,
+          "color": "blue",
+          "count": 4
+        },
+        {
+          "q": 2,
+          "r": 0,
+          "color": "blue",
+          "count": 4
+        },
+        {
+          "q": 0,
+          "r": -1,
+          "color": "blue",
+          "count": 4
+        },
+        {
+          "q": -2,
+          "r": 0,
+          "color": "gold",
+          "count": 5
+        },
+        {
+          "q": -2,
+          "r": 1,
+          "color": "gold",
+          "count": 5
+        },
+        {
+          "q": -2,
+          "r": -1,
+          "color": "gold",
+          "count": 5
+        },
+        {
+          "q": -1,
+          "r": 2,
+          "color": "gold",
+          "count": 4
+        },
+        {
+          "q": 0,
+          "r": 2,
+          "color": "gold",
+          "count": 4
+        },
+        {
+          "q": 2,
+          "r": -1,
+          "color": "gold",
+          "count": 4
+        },
+        {
+          "q": -2,
+          "r": 2,
+          "color": "blue",
+          "count": 3
+        },
+        {
+          "q": 0,
+          "r": -2,
+          "color": "gold",
+          "count": 3
+        }
+      ],
+      "goals": [
+        {
+          "type": "SEAL_BREAKS",
+          "target": 2
+        },
+        {
+          "type": "CHAIN_BURSTS",
+          "target": 1
+        },
+        {
+          "type": "TOTAL_EXPLOSIONS",
+          "target": 4
+        }
+      ],
+      "sealed": [
+        {
+          "q": 0,
+          "r": 0,
+          "hp": 1
+        },
+        {
+          "q": 1,
+          "r": 1,
+          "hp": 1
+        }
+      ],
+      "star2Score": 940,
+      "star3Score": 960,
+      "dropletsClear": 10,
+      "seedFirstClear": 0
+    },
+    {
+      "stage": 7,
+      "title": "무지갯빛 조각",
+      "subtitle": "프리즘으로 8을 채워 연쇄",
+      "hint": "프리즘은 어떤 색으로도 쓸 수 있어요. 모자란 색을 프리즘으로 채워 연쇄를 두 번 만드세요.",
+      "moves": 7,
+      "initialTray": [
+        "coral",
+        "mint",
+        "prism"
       ],
       "initialTiles": [
         {
@@ -435,12 +759,6 @@
           "count": 8
         },
         {
-          "q": 1,
-          "r": 0,
-          "color": "coral",
-          "count": 9
-        },
-        {
           "q": -1,
           "r": 1,
           "color": "mint",
@@ -453,10 +771,10 @@
           "count": 8
         },
         {
-          "q": 1,
-          "r": 1,
+          "q": -2,
+          "r": 0,
           "color": "mint",
-          "count": 9
+          "count": 5
         },
         {
           "q": 0,
@@ -466,9 +784,194 @@
         },
         {
           "q": 1,
-          "r": -1,
+          "r": 0,
+          "color": "gold",
+          "count": 9
+        },
+        {
+          "q": 1,
+          "r": 1,
           "color": "gold",
           "count": 6
+        },
+        {
+          "q": -2,
+          "r": 1,
+          "color": "blue",
+          "count": 8
+        },
+        {
+          "q": -2,
+          "r": -1,
+          "color": "blue",
+          "count": 6
+        },
+        {
+          "q": 1,
+          "r": -1,
+          "color": "blue",
+          "count": 5
+        },
+        {
+          "q": 2,
+          "r": 0,
+          "color": "blue",
+          "count": 5
+        },
+        {
+          "q": -1,
+          "r": -1,
+          "color": "gold",
+          "count": 5
+        },
+        {
+          "q": 0,
+          "r": -2,
+          "color": "gold",
+          "count": 5
+        },
+        {
+          "q": -1,
+          "r": 2,
+          "color": "blue",
+          "count": 4
+        },
+        {
+          "q": 0,
+          "r": 2,
+          "color": "gold",
+          "count": 4
+        }
+      ],
+      "goals": [
+        {
+          "type": "CHAIN_BURSTS",
+          "target": 2
+        },
+        {
+          "type": "TOTAL_EXPLOSIONS",
+          "target": 5
+        }
+      ],
+      "prismRate": 0.08,
+      "star2Score": 1020,
+      "star3Score": 1040,
+      "dropletsClear": 10,
+      "seedFirstClear": 0
+    },
+    {
+      "stage": 8,
+      "title": "태양꽃의 노래",
+      "subtitle": "태양꽃으로 9-8-9 3연쇄",
+      "hint": "태양꽃은 스택을 수량과 상관없이 터뜨려요. 가운데 8을 터뜨리면 양옆 9가 이어서 터져요.",
+      "moves": 6,
+      "initialTray": [
+        "coral",
+        "mint",
+        "gold"
+      ],
+      "initialTiles": [
+        {
+          "q": -1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 0,
+          "r": 0,
+          "color": "coral",
+          "count": 8
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": -1,
+          "r": 1,
+          "color": "mint",
+          "count": 8
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "color": "mint",
+          "count": 6
+        },
+        {
+          "q": 1,
+          "r": 1,
+          "color": "mint",
+          "count": 5
+        },
+        {
+          "q": -2,
+          "r": 0,
+          "color": "gold",
+          "count": 8
+        },
+        {
+          "q": -2,
+          "r": 1,
+          "color": "gold",
+          "count": 6
+        },
+        {
+          "q": -1,
+          "r": -1,
+          "color": "gold",
+          "count": 5
+        },
+        {
+          "q": 0,
+          "r": -1,
+          "color": "blue",
+          "count": 7
+        },
+        {
+          "q": 1,
+          "r": -1,
+          "color": "blue",
+          "count": 6
+        },
+        {
+          "q": 2,
+          "r": 0,
+          "color": "blue",
+          "count": 5
+        },
+        {
+          "q": 0,
+          "r": -2,
+          "color": "blue",
+          "count": 5
+        },
+        {
+          "q": -2,
+          "r": -1,
+          "color": "blue",
+          "count": 4
+        },
+        {
+          "q": -1,
+          "r": 2,
+          "color": "gold",
+          "count": 4
+        },
+        {
+          "q": 0,
+          "r": 2,
+          "color": "gold",
+          "count": 4
+        },
+        {
+          "q": -2,
+          "r": 2,
+          "color": "blue",
+          "count": 3
         }
       ],
       "goals": [
@@ -478,167 +981,374 @@
         },
         {
           "type": "TOTAL_EXPLOSIONS",
-          "target": 7
+          "target": 5
         }
       ],
-      "star2Score": 1600,
-      "star3Score": 1620,
-      "dropletsClear": 10,
-      "seedFirstClear": 0
-    },
-    {
-      "stage": 9,
-      "title": "정원의 시험",
-      "subtitle": "배운 규칙을 모두 활용",
-      "hint": "블루 2번, 연쇄 1번, 그리고 총 7번의 폭발!",
-      "moves": 16,
-      "initialTray": [
-        "blue",
-        "coral",
-        "mint"
-      ],
-      "initialTiles": [
-        {
-          "q": 0,
-          "r": 0,
-          "color": "blue",
-          "count": 8
-        },
-        {
-          "q": 1,
-          "r": 0,
-          "color": "blue",
-          "count": 8
-        },
-        {
-          "q": -1,
-          "r": 1,
-          "color": "coral",
-          "count": 9
-        },
-        {
-          "q": 0,
-          "r": 1,
-          "color": "coral",
-          "count": 8
-        },
-        {
-          "q": 1,
-          "r": 1,
-          "color": "coral",
-          "count": 9
-        },
-        {
-          "q": -1,
-          "r": 0,
-          "color": "mint",
-          "count": 7
-        },
-        {
-          "q": 0,
-          "r": -1,
-          "color": "mint",
-          "count": 7
-        }
-      ],
-      "goals": [
-        {
-          "type": "COLOR_EXPLOSIONS",
-          "target": 2,
-          "color": "blue"
-        },
-        {
-          "type": "CHAIN_BURSTS",
-          "target": 1
-        },
-        {
-          "type": "TOTAL_EXPLOSIONS",
-          "target": 7
-        }
-      ],
+      "sunflowerEnabled": true,
+      "sunflowerStart": 1,
       "star2Score": 1120,
       "star3Score": 1140,
       "dropletsClear": 10,
       "seedFirstClear": 0
     },
     {
-      "stage": 10,
-      "title": "첫 번째 온실의 시작",
-      "subtitle": "챕터의 마지막 시험",
-      "hint": "골드 2번, 3연쇄, 그리고 총 8번의 폭발까지!",
-      "moves": 16,
+      "stage": 9,
+      "title": "정원의 시험",
+      "subtitle": "봉인·태양꽃·프리즘의 합주",
+      "hint": "태양꽃으로 민트 9-8-9의 3연쇄를 만들고, 봉인된 산호 8과 골드·블루 9-8 중 하나를 연쇄로 채우세요.",
+      "moves": 7,
       "initialTray": [
-        "gold",
+        "prism",
         "coral",
-        "mint"
+        "gold"
       ],
       "initialTiles": [
         {
-          "q": -1,
+          "q": 0,
           "r": 0,
-          "color": "gold",
-          "count": 7
+          "color": "coral",
+          "count": 8
         },
         {
-          "q": 0,
-          "r": -1,
-          "color": "gold",
-          "count": 7
+          "q": -1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
         },
         {
           "q": -1,
           "r": 1,
-          "color": "coral",
+          "color": "mint",
           "count": 9
         },
         {
           "q": 0,
           "r": 1,
-          "color": "coral",
+          "color": "mint",
           "count": 8
         },
         {
           "q": 1,
           "r": 1,
-          "color": "coral",
+          "color": "mint",
           "count": 9
         },
         {
           "q": 1,
           "r": 0,
-          "color": "mint",
+          "color": "gold",
           "count": 8
         },
         {
-          "q": 1,
-          "r": -1,
-          "color": "mint",
-          "count": 8
+          "q": 2,
+          "r": 0,
+          "color": "gold",
+          "count": 9
         },
         {
-          "q": 0,
+          "q": -2,
           "r": 0,
           "color": "blue",
+          "count": 9
+        },
+        {
+          "q": -1,
+          "r": -1,
+          "color": "blue",
           "count": 8
+        },
+        {
+          "q": -2,
+          "r": -1,
+          "color": "gold",
+          "count": 5
+        },
+        {
+          "q": -3,
+          "r": 0,
+          "color": "gold",
+          "count": 5
+        },
+        {
+          "q": -3,
+          "r": 1,
+          "color": "gold",
+          "count": 4
+        },
+        {
+          "q": -2,
+          "r": 1,
+          "color": "gold",
+          "count": 5
+        },
+        {
+          "q": -2,
+          "r": 2,
+          "color": "gold",
+          "count": 4
+        },
+        {
+          "q": -1,
+          "r": 2,
+          "color": "gold",
+          "count": 4
+        },
+        {
+          "q": 0,
+          "r": -3,
+          "color": "blue",
+          "count": 5
+        },
+        {
+          "q": 1,
+          "r": -3,
+          "color": "blue",
+          "count": 4
+        },
+        {
+          "q": 1,
+          "r": -1,
+          "color": "blue",
+          "count": 6
+        },
+        {
+          "q": 2,
+          "r": -1,
+          "color": "blue",
+          "count": 5
+        },
+        {
+          "q": 0,
+          "r": 2,
+          "color": "blue",
+          "count": 5
+        },
+        {
+          "q": -3,
+          "r": 2,
+          "color": "blue",
+          "count": 4
+        },
+        {
+          "q": 1,
+          "r": -2,
+          "color": "blue",
+          "count": 5
         }
       ],
       "goals": [
         {
-          "type": "COLOR_EXPLOSIONS",
-          "target": 2,
-          "color": "gold"
+          "type": "SEAL_BREAKS",
+          "target": 1
         },
         {
           "type": "MAX_CHAIN",
           "target": 3
         },
         {
+          "type": "CHAIN_BURSTS",
+          "target": 2
+        },
+        {
           "type": "TOTAL_EXPLOSIONS",
-          "target": 8
+          "target": 7
         }
       ],
-      "star2Score": 1420,
-      "star3Score": 1440,
+      "prismRate": 0.08,
+      "sunflowerEnabled": true,
+      "sunflowerStart": 1,
+      "sealed": [
+        {
+          "q": 0,
+          "r": 0,
+          "hp": 1
+        }
+      ],
+      "star2Score": 1460,
+      "star3Score": 1640,
+      "dropletsClear": 10,
+      "seedFirstClear": 0
+    },
+    {
+      "stage": 10,
+      "title": "햇살 온실의 문",
+      "subtitle": "겹겹의 봉인과 다단 연쇄",
+      "hint": "태양꽃은 골드 9-8-9에, 두 봉인과 블루 9-8은 각각 9-8 쌍 연쇄로 깨우세요. 남는 8 세 개도 채워 열두 번의 폭발을!",
+      "moves": 12,
+      "initialTray": [
+        "prism",
+        "coral",
+        "mint"
+      ],
+      "initialTiles": [
+        {
+          "q": 0,
+          "r": 0,
+          "color": "coral",
+          "count": 8
+        },
+        {
+          "q": -1,
+          "r": 0,
+          "color": "coral",
+          "count": 9
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "color": "mint",
+          "count": 8
+        },
+        {
+          "q": 2,
+          "r": 0,
+          "color": "mint",
+          "count": 9
+        },
+        {
+          "q": -1,
+          "r": 1,
+          "color": "gold",
+          "count": 9
+        },
+        {
+          "q": 0,
+          "r": 1,
+          "color": "gold",
+          "count": 8
+        },
+        {
+          "q": 1,
+          "r": 1,
+          "color": "gold",
+          "count": 9
+        },
+        {
+          "q": -2,
+          "r": 0,
+          "color": "blue",
+          "count": 9
+        },
+        {
+          "q": -1,
+          "r": -1,
+          "color": "blue",
+          "count": 8
+        },
+        {
+          "q": 0,
+          "r": -1,
+          "color": "gold",
+          "count": 8
+        },
+        {
+          "q": 1,
+          "r": -1,
+          "color": "blue",
+          "count": 8
+        },
+        {
+          "q": 0,
+          "r": 2,
+          "color": "mint",
+          "count": 8
+        },
+        {
+          "q": -2,
+          "r": -1,
+          "color": "gold",
+          "count": 5
+        },
+        {
+          "q": -3,
+          "r": 0,
+          "color": "gold",
+          "count": 5
+        },
+        {
+          "q": -3,
+          "r": 1,
+          "color": "gold",
+          "count": 4
+        },
+        {
+          "q": -3,
+          "r": 2,
+          "color": "gold",
+          "count": 4
+        },
+        {
+          "q": 0,
+          "r": -2,
+          "color": "gold",
+          "count": 4
+        },
+        {
+          "q": -1,
+          "r": -2,
+          "color": "gold",
+          "count": 4
+        },
+        {
+          "q": 2,
+          "r": -1,
+          "color": "blue",
+          "count": 5
+        },
+        {
+          "q": -1,
+          "r": 2,
+          "color": "blue",
+          "count": 5
+        },
+        {
+          "q": 2,
+          "r": -2,
+          "color": "blue",
+          "count": 4
+        },
+        {
+          "q": 1,
+          "r": -2,
+          "color": "blue",
+          "count": 4
+        }
+      ],
+      "goals": [
+        {
+          "type": "SEAL_BREAKS",
+          "target": 2
+        },
+        {
+          "type": "MAX_CHAIN",
+          "target": 3
+        },
+        {
+          "type": "CHAIN_BURSTS",
+          "target": 4
+        },
+        {
+          "type": "TOTAL_EXPLOSIONS",
+          "target": 12
+        }
+      ],
+      "prismRate": 0.08,
+      "sunflowerEnabled": true,
+      "sunflowerStart": 1,
+      "sealed": [
+        {
+          "q": 0,
+          "r": 0,
+          "hp": 1
+        },
+        {
+          "q": 1,
+          "r": 0,
+          "hp": 1
+        }
+      ],
+      "star2Score": 2140,
+      "star3Score": 2160,
       "dropletsClear": 10,
       "seedFirstClear": 1
     },

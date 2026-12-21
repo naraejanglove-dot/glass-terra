@@ -59,8 +59,9 @@ class GameEventTest {
 
     @Test
     fun `규칙 v1 게임에서 발생하는 이벤트는 P0 이벤트 8종 안에 있다`() {
+        // R1 재설계 후 5·6번은 봉인 이벤트가 나므로, 기본 규칙만 쓰는 3번(연쇄 입문)으로 검증한다.
         val engine = GameEngine(
-            StageCatalog.loadDefault().first { it.stage == 5 },
+            StageCatalog.loadDefault().first { it.stage == 3 },
             seed = 2026L,
         )
         val seen = LinkedHashSet<GameEventType>()

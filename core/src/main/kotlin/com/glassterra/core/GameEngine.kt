@@ -109,7 +109,12 @@ class GameEngine(
     initialScissors: Int = config.scissorStart,
     initialRefreshes: Int = config.refreshStart,
 ) {
-    private val generator = TileGenerator(seed, prismRate = config.prismRate)
+    private val generator = TileGenerator(
+        seed = seed,
+        prismRate = config.prismRate,
+        droughtGuardColors = config.droughtGuardColors,
+        droughtGuardMaxGap = config.droughtGuardMaxGap,
+    )
 
     var board: Board = config.createBoard()
         private set

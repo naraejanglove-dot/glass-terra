@@ -59,9 +59,20 @@ class MoveTimelineTest {
 
     @Test
     fun `3연쇄 - 폭발 250~400ms, 파문 100~180ms, 2연쇄 강조 정지 50~80ms`() {
-        // 스테이지 5: (-1,0)·(0,0)·(1,0) 산호 9 일직선, 초기 트레이 [산호, 민트, 블루]
-        val engine = GameEngine(stages[4], seed = 7L)
-        val move = engine.place(0, HexCoord(-1, 0))
+        // R1 스테이지 4: (-1,0)·(0,0)·(1,0) 산호 9-8-9 일직선, 초기 트레이 [산호, 민트, 골드].
+        // 1수: 가운데 8을 9로 채운다(폭발 없음). 2수: (-1,0) 9를 터뜨리면 파문이 가운데→(1,0)으로 이어져 3연쇄.
+        val stage4 = stages[3]
+        val seed = (0L..200L).first { s ->
+            val probe = GameEngine(stage4, s)
+            probe.place(0, HexCoord(0, 0))
+            probe.tray.colors().contains(TileColor.CORAL)
+        }
+        val engine = GameEngine(stage4, seed = seed)
+        val fill = engine.place(0, HexCoord(0, 0)) // 산호 8 → 9 (폭발 없음)
+        assertTrue(fill.accepted)
+        assertEquals(0, fill.explosionCount)
+        val coralSlot = engine.tray.colors().indexOf(TileColor.CORAL)
+        val move = engine.place(coralSlot, HexCoord(-1, 0))
         assertTrue(move.accepted)
         assertEquals(3, move.explosionCount)
 
@@ -106,7 +117,7 @@ class MoveTimelineTest {
         assertEquals(HexCoord(1, 0), arrives[1].to)
         assertEquals(10, arrives[1].newCount)
 
-        // 스테이지 5 목표(총 7 + 연쇄 1)는 아직 미달 → 결과 큐 없음
+        // 스테이지 4 목표(3연쇄 + 총 5회)는 아직 미달(폭발 3회) → 결과 큐 없음
         assertFalse(tl.hasResult)
     }
 

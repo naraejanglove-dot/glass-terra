@@ -27,3 +27,11 @@ tasks.register<JavaExec>("simulate") {
     classpath = sourceSets["main"].runtimeClasspath
     args = (project.findProperty("games")?.toString() ?: "1000").split(" ")
 }
+
+tasks.register<JavaExec>("r1") {
+    group = "verification"
+    description = "R1 전략성 지표(유효 선택지·정책 격차·점유율·운 민감도) 시뮬레이션을 실행한다."
+    mainClass.set("com.glassterra.core.sim.R1MainKt")
+    classpath = sourceSets["main"].runtimeClasspath
+    args = ((project.findProperty("r1args") ?: project.findProperty("games"))?.toString() ?: "1000").split(" ")
+}
