@@ -40,6 +40,8 @@ fun Modifier.glassPanel(
     sheen: Float = 1f,
     shadowColor: Color = Color(0xD0010A0D),
     hairline: Color = Color.White.copy(alpha = 0.08f),
+    /** v16: true 면 몸통 그라디언트를 완전 불투명(alpha 1)으로 채운다(결과 팝업 카드 뒤 보드 비침 방지). */
+    solidBody: Boolean = false,
 ): Modifier {
     val outerCorner = if (oakRim) corner + oakWidth else corner
     val outerShape = androidx.compose.foundation.shape.RoundedCornerShape(outerCorner)
@@ -109,13 +111,17 @@ fun Modifier.glassPanel(
                 val h = size.height - oak * 2f
                 if (w <= 0f || h <= 0f) return@drawBehind
                 val rIn = corner.toPx()
-                // ---- 반투명 유리 본체 (호출부가 넘긴 알파를 살려 반투명도를 조절한다) ----
+                // ---- 유리 본체 (호출부가 넘긴 알파를 살려 반투명도를 조절한다) ----
+                // v16: solidBody = true 면 바탕을 완전 불투명하게 채운다.
+                val topA = if (solidBody) 1f else 0.95f
+                val midA = if (solidBody) 1f else 0.95f
+                val botA = if (solidBody) 1f else 0.97f
                 drawRoundRect(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            top.copy(alpha = top.alpha * 0.95f),
-                            mid.copy(alpha = mid.alpha * 0.95f),
-                            bottom.copy(alpha = bottom.alpha * 0.97f),
+                            top.copy(alpha = (top.alpha * topA).coerceAtMost(1f)),
+                            mid.copy(alpha = (mid.alpha * midA).coerceAtMost(1f)),
+                            bottom.copy(alpha = (bottom.alpha * botA).coerceAtMost(1f)),
                         ),
                         startY = tl.y,
                         endY = tl.y + h,
@@ -222,11 +228,13 @@ fun Modifier.creamPanel(
     oakWidth: Dp = 4.dp,
     elevation: Dp = 8.dp,
     sheen: Float = 0.9f,
+    /** v16: true 면 카드 바탕을 완전 불투명 크림 유리로 채운다(뒤 퍼즐 보드 비침 방지). */
+    solid: Boolean = false,
 ): Modifier = glassPanel(
     corner = corner,
-    top = top.copy(alpha = 0.94f),
-    mid = mid.copy(alpha = 0.90f),
-    bottom = bottom.copy(alpha = 0.88f),
+    top = if (solid) top.copy(alpha = 1f) else top.copy(alpha = 0.94f),
+    mid = if (solid) mid.copy(alpha = 1f) else mid.copy(alpha = 0.90f),
+    bottom = if (solid) bottom.copy(alpha = 1f) else bottom.copy(alpha = 0.88f),
     accent = accent,
     accentAlpha = accentAlpha,
     oakRim = oakRim,
@@ -235,6 +243,7 @@ fun Modifier.creamPanel(
     sheen = sheen,
     shadowColor = Sunlit.Shadow,
     hairline = Sunlit.Brass.copy(alpha = 0.26f),
+    solidBody = solid,
 )
 
 /** 작은 크림 유리 알약/칩 — 그림자 없는 가벼운 [creamPanel]. */

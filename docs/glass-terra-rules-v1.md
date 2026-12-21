@@ -1704,3 +1704,58 @@ Galaxy S21 실기기 녹화 영상(`v0.8.0-guide`)에서 확인된 UI 겹침·�
 ```
 - APK: `downloads/glass-terra-v15-debug.apk` (`versionCode 15`, `versionName 1.0.0-rc4`, v2 서명 · v14 와 같은 디버그 인증서 SHA-256 `1c0db064…2e0b6`), `res/drawable-nodpi-v4/gem_{coral,mint,blue,gold,prism}.webp` 5종 포함 확인.
 - 실제 기기(에뮬레이터 포함) 실행·시각 확인·60fps 체감은 이 작업 환경에 기기가 없어 **미확인**이다.
+
+## 47장. v1.0.0-rc5 (v16) — 화려한 폭발·손맛·콤보 말풍선 대개편
+
+`v15` 실기기 영상에서 확인된 `STAGE CLEAR!` 팝업 비침을 고치고, 퍼즐의 착지·합체·폭발·연쇄 순간의 손맛과 연출을 대폭 강화했다(규칙·스테이지·점수 밸런스 `core/` 와 저장 키는 그대로).
+
+### 47.1 구현 내용
+
+- **타일 착지·합체 스프링 손맛** (`game/V16Juice.kt` 신규 · `game/GameSession.kt` · `ui/BoardCanvas.kt`)
+  - `springScale(elapsedMs, kind)`: 0ms `1.0` → 20% `1.18`(오버슈트) → 52% `0.94`(언더슈트) → 74% `1.02` → 100% `1.0`. 길이는 `SpringKind.PLACE` 280ms · `MERGE` 320ms · `RIPPLE` 320ms.
+  - `session.pops` 를 `MutableMap<Int, TileSpringFx>`(startMs + SpringKind)로 바꿔 `Cue.PlaceStart` 에서 `newCount > 1` 이면 `MERGE`, 아니면 `PLACE`; `Cue.RippleArrive` 는 `RIPPLE` 로 기록한다. `springGlow` 가 스프링이 튀는 동안 타일에 은은한 빛무리를 얹는다.
+  - `LandingRingFx` + `landingRingVisual`: 착지·합체·`+1` 도착 지점에서 반지름 `0.78r→1.38r`(강한 도착은 `0.86r→1.60r`) 물결 링 2겹(보석 빛 + 흰빛 고리, Plus)과 6방향 빛 티끌이 퍼지며 `(1-p)²` 로 잦아든다.
+  - `Cue.RippleArrive` 에서 `FloaterFx(text="+1", kind=FLOATER_KIND_PLUS_ONE)` 를 띄워, `+1` 을 받는 인접 타일 위에 선명한 흰색 `+1`(보석 dark 외곽선 + Plus 글로, 580ms, 톡 튀는 스케일)이 뜬다.
+- **다층 폭발·연쇄 이펙트** (`game/V16Juice.kt` · `game/Fx.kt` · `ui/BoardCanvas.kt` · `ui/GameScreen.kt`)
+  - `ImpactFlashFx` + `impactFlashVisual`: 10개 폭발 순간 폭발 칸에서 반지름 `1.55r × (0.85→1.50+)` 방사광(하얀 코어→보석 light→glow, Plus) + 가로·세로 아나모픽 섬광 + 두 겹 4각 별. 지속 `120ms + 14ms×(order-1)`(상한 190ms), 세기 `0.62 + 0.13×(order-1)`(상한 1.0).
+  - `CameraPunchFx` + `cameraPunchFor` / `cameraPunchScale`: 화면 Column `graphicsLayer` 의 `scaleX/scaleY` 를 `1 + strength·sin(2.4πp)·(1-p)²` 로 흔든다. strength = `0.010 + 0.006×(order-1)`(상한 0.032), 지속 `190ms + 16ms×min(order-1,3)`.
+  - **시간 기준 수정**: v12의 `screenShakeOffset`·ComboEdgeFlash·FloatingComboOverlay 가 큐 시각(`startMs = cue.timeMs`)을 벽시계(`clock.nowMs`, 기기 uptime ms)와 비교해 화면 흔들림·가장자리 플래시·플로팅 텍스트가 한 번도 표시되지 않던 버그를 `session.tickMs` 기준으로 통일해 고쳤다(`GameScreen` graphicsLayer·`ComboEdgeFlash(tickMs = { session.tickMs })`).
+  - **이중 충격파 링** (`drawRingFx` 재작성): ① 안쪽 보석 색 밝은 빛 링(보석 light 92% + 흰빛 96.5% + 보석 main 90% 링, 빠르게 팽창) ② 12% 늦게 출발하는 외곽 유리 광채 링(흰빛 링 + 보석 glow 1.07× 후광). 연쇄(strength≥2)는 기존 프리즘 스윕 링 2겹·부챗살 광선·프리즘 섬광을 유지.
+  - **인접 6칸 빛줄기·파문 궤적** (`session.ripples` 그리기 강화): 넓은 Plus 글로(0.52r) + 꼬리 투명→머리 밝은 선형 그라디언트 빔(0.24r) + 흰 코어(0.075r) + 머리 후광·코어·4각 별 + 진행 방향 쐐기 두 줄 + 꼬리 빛 입자 3개.
+  - **유리 슬리버 + 4각 별빛 스파클**: `spawnV16Sparkles` 가 kind 6(4각 별빛, `6 + 2×(tier-1)` 개, drag 1.35)와 kind 7(길쭉한 삼각 유리 슬리버, `4 + 2×(tier-1)` 개, drag 2.1, 회전 `±450°/s`)를 추가한다(tier = order.coerceIn(1,5) → 총 10/14/18/22/26개). 3연쇄 이상은 스파클 일부가 무지갯빛. `ParticleFx.drag` 를 추가해 이동 거리를 `v·(1-e^{-drag·t})/drag` 로 계산하고, 기존 v10 파편(kind 0, drag 1.85)·빛 입자(kind 1, drag 0.7)·프리즘 별(kind 3, drag 0.85)에도 감속을 넣었다. kind 6·7 및 기존 별(kind 3·4·5)은 재사용 Path 버퍼(`buildStarInto` · `drawStarFx`)로 그려 프레임당 Path 할당을 없앴다.
+- **게임풍 입체 콤보 말풍선** (`game/ComboFx.kt` · `ui/ComboOverlay.kt` · `ui/GameScreen.kt`)
+  - `ComboBubbleFx` / `ComboBubbleTier` / `comboBubbleText` / `comboBubbleTier` / `comboBubbleDurationFor` / `comboBubbleFor` / `comboBubbleVisual`.
+    - 1연쇄(0 이하 포함 문구) `BLAST!`(640ms) · 2연쇄 `2 COMBO! ✨`(920ms) · 3연쇄 `3 COMBO! 🌈`(1040ms) · 4연쇄 이상 `MEGA CHAIN xN! 💎`(1240ms).
+    - 스프링: 0.42 → 1.18(등장 10.9% 지점) → 0.94(21.8% 지점) → 1.0(32% 등장 완료), 퇴장 마지막 18% 에서 8% 오므라들며 페이드 아웃. 통통 튀는 기울기 `7°·(1-w)·sin(3πw)`(앞 45% 구간).
+  - `ComboBubbleOverlay` 가 화면 루트 Canvas 에 보드 위쪽 가운데(4연쇄 이상 MEGA 는 보드 중앙 쪽 `cy-1.28s`, 나머지는 `cy-1.74s`)에 캡슐 말풍선을 그린다: 어두운 외곽선 캡슐(0.30·글자크기) + 등급별 몸통(흰빛 유리 / 금빛 / 에메랄드+회전 무지개 테두리 / 대형 황금 이중 금테+회전 빛살) + 말꼬리 + 윗면 유리 광택·하이라이트 + 2겹 외곽선 글자 + 등급별 4각 별가루. 보드 폭을 넘지 않게 글자 크기를 자동 축소한다.
+  - `Cue.ExplodeStart` 마다 `comboBubble = comboBubbleFor(order, timeMs)`; `Cue.ChainStart` 는 말풍선이 살아 있으면 `copy(scoreGained = …)` 로 `+600` 점수를 붙인다. 기존 `FloatingComboFx`·`ChainBannerFx`·`ChainBanner` 텍스트 배너는 제거.
+- **STAGE CLEAR 팝업 비침 수정** (`ui/ResultOverlay.kt` · `ui/GlassStyle.kt`)
+  - `ResultOverlayTuning.SCRIM_ALPHA = 0.68f`, `SCRIM_COLOR = 0xFF071411`, `CARD_SOLID = true`.
+  - 루트 Box 의 `graphicsLayer { alpha = 0.72f · appear }` 를 제거하고 별도 스크림 Box(`alpha = 0.68 · appear` + 어두운 배경)를 깐 뒤, 카드는 자체 레이어(alpha 1)로 완전 불투명 `creamPanel(solid = true)` 로 그린다. `glassPanel(…, solidBody = false)`·`creamPanel(…, solid = false)` 기본값은 기존 모습 그대로다.
+
+### 47.2 구현 모듈·검증
+
+| 파일 | 변경·추가 |
+|---|---|
+| `game/V16Juice.kt` | **신규** — `JuiceTiming` · `SpringKind` · `TileSpringFx` · `springScale`/`springGlow` · `LandingRingFx`/`landingRingVisual` · `ImpactFlashFx`/`impactFlashFor`/`impactFlashVisual` · `CameraPunchFx`/`cameraPunchFor`/`cameraPunchScale` · `spawnV16Sparkles` |
+| `game/ComboFx.kt` | v16 콤보 말풍선 모델(`ComboBubbleFx`·`ComboBubbleTier`·`comboBubbleText`·`comboBubbleFor`·`comboBubbleVisual`). 기존 플로팅 텍스트 모델 제거 |
+| `game/Fx.kt` | `ParticleFx.drag` · `FloaterFx.kind`/`FLOATER_KIND_*` 추가, `ChainBannerFx` 제거, 기존 파편·빛 입자에 drag |
+| `game/GameSession.kt` | `pops` 스프링 맵 · `landingRings` · `impactFlash` · `cameraPunch` · `comboBubble` 상태, PlaceStart/RippleArrive/ExplodeStart/ChainStart 큐 반영, `spawnV16Sparkles` |
+| `ui/BoardCanvas.kt` | 스프링 스케일, 물결 링·임팩트 플래시 드로잉, 이중 충격파 링, Plus 빛줄기 궤적, kind 6/7 파티클 + drag 이동, `+1` 플로터, `drawStarFx` 재사용 버퍼, 연쇄 텍스트 배너 제거 |
+| `ui/ComboOverlay.kt` | `ComboBubbleOverlay` 게임풍 말풍선 드로잉, `ComboEdgeFlash(tickMs)` 시간 기준 수정 |
+| `ui/GameScreen.kt` | 흔들림·카메라 펀치를 `session.tickMs` 기준으로, `ComboBubbleOverlay` 연결 |
+| `ui/ResultOverlay.kt` · `ui/GlassStyle.kt` | 스크림 0.68 분리 레이어 · 불투명 카드(`creamPanel(solid)`/`glassPanel(solidBody)`) · `ResultOverlayTuning` |
+| `ui/BoardArt.kt` | `buildStarInto` (starPath 가 위임) |
+| `ui/StageSelectScreen.kt` · `app/build.gradle.kts` | 버전 `v1.0.0-rc5` · `versionCode 16`, `versionName "1.0.0-rc5"` |
+| `app/src/test/.../game/V16JuiceTest.kt` | **신규** JUnit 14개 — 스프링·글로우·물결 링·임팩트 플래시·카메라 펀치·v16 스파클/슬리버·기존 파편 계약 |
+| `app/src/test/.../game/ComboFxTest.kt` | 콤보 말풍선 문구·등급·지속·보간·기울기·페이드·점수 유지 테스트로 갱신 |
+| `app/src/test/.../ui/V16PolishTest.kt` | **신규** JUnit 3개 — 결과 팝업 스크림 알파·색·카드 불투명 |
+
+검증 명령:
+```bash
+./gradlew :core:test                              # 102개 통과
+./gradlew :app:testDebugUnitTest                  # 133개 통과 (기존 115 + 신규 18)
+./gradlew :app:assembleDebug -Duser.home=$HOME    # BUILD SUCCESSFUL → 1.0.0-rc5 (versionCode 16)
+```
+- APK: `downloads/glass-terra-v16-debug.apk` (`versionCode 16`, `versionName 1.0.0-rc5`, v2 서명, 20,058,912 bytes, SHA-256 `1be9723ed7dfcfab6ff571fbe4b012e83c3d6092161498a686a23bf5a8bf4e8f`, 디버그 인증서 SHA-256 `1c0db064…2e0b6` — v15 와 동일). `apksigner verify` 통과.
+- 실제 기기(에뮬레이터 포함) 실행·시각 확인·60fps 체감은 이 작업 환경에 기기가 없어 **미확인**이다.

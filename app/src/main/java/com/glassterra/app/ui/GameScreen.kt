@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import com.glassterra.app.audio.Sfx
 import com.glassterra.app.game.FrameClock
 import com.glassterra.app.game.GameSession
+import com.glassterra.app.game.cameraPunchScale
 import com.glassterra.app.game.screenShakeOffset
 import com.glassterra.core.Rules
 import com.glassterra.core.TileColor
@@ -151,10 +152,14 @@ fun GameScreen(
             modifier = Modifier
                 .fillMaxSize()
                 // v12: 화면 미세 흔들림 — 일반 폭발 1~2dp(120ms), 2연쇄 이상 3~5dp 탄성 흔들림(220ms)
+                // v16: 흔들림·카메라 펀치를 벽시계가 아니라 타임라인 tick(session.tickMs)과 비교해 실제로 움직이게 수정.
                 .graphicsLayer {
-                    val off = screenShakeOffset(session.screenShake, clock.nowMs)
+                    val off = screenShakeOffset(session.screenShake, session.tickMs)
+                    val punch = cameraPunchScale(session.cameraPunch, session.tickMs)
                     translationX = shakePx(off.dxDp)
                     translationY = shakePx(off.dyDp)
+                    scaleX = punch
+                    scaleY = punch
                 }
                 .padding(horizontal = 12.dp),
         ) {
@@ -377,19 +382,19 @@ fun GameScreen(
             Spacer(Modifier.height(2.dp))
         }
 
-        // ---- v12: 연쇄 화면 가장자리 햇살/프리즘 글로우 플래시 (2연쇄 이상) ----
+        // ---- v12: 연쇄 화면 가장자리 햇살/프리즘 글로우 플래시 (2연쇄 이상, v16 tick 시계로 수정) ----
         ComboEdgeFlash(
             flash = session.flash,
-            clock = clock,
+            tickMs = { session.tickMs },
             modifier = Modifier.fillMaxSize(),
         )
 
-        // ---- v12: 플로팅 콤보 텍스트 — `2연쇄! ✨` · `3연쇄! 🌈` · `대폭발! xN 💎` ----
-        FloatingComboOverlay(
-            list = session.comboFx,
+        // ---- v16: 게임풍 입체 콤보 말풍선 — BLAST! · 2 COMBO! ✨ · 3 COMBO! 🌈 · MEGA CHAIN xN! 💎 ----
+        ComboBubbleOverlay(
+            bubble = session.comboBubble,
             boardGeom = geom(),
             boardOrigin = boardOrigin,
-            clock = clock,
+            tickMs = { session.tickMs },
             modifier = Modifier.fillMaxSize(),
         )
 

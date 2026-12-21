@@ -87,17 +87,30 @@ fun hexPath(center: Offset, radius: Float): Path {
     }
 }
 
-fun starPath(center: Offset, outer: Float, inner: Float, points: Int = 5, rotationDeg: Float = -90f): Path {
-    val p = Path()
+/** v16: 매 프레임 별 Path 를 새로 만들지 않도록 미리 잡아 둔 [path] 에 별을 그려 넣는다(rewind 재사용). */
+fun buildStarInto(
+    path: Path,
+    center: Offset,
+    outer: Float,
+    inner: Float,
+    points: Int = 5,
+    rotationDeg: Float = -90f,
+) {
+    path.rewind()
     val n = points * 2
     for (i in 0 until n) {
         val r = if (i % 2 == 0) outer else inner
         val ang = Math.toRadians(rotationDeg + i * 180.0 / points)
         val x = center.x + (cos(ang) * r).toFloat()
         val y = center.y + (sin(ang) * r).toFloat()
-        if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
     }
-    p.close()
+    path.close()
+}
+
+fun starPath(center: Offset, outer: Float, inner: Float, points: Int = 5, rotationDeg: Float = -90f): Path {
+    val p = Path()
+    buildStarInto(p, center, outer, inner, points, rotationDeg)
     return p
 }
 

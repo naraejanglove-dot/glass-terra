@@ -54,6 +54,22 @@ import kotlinx.coroutines.delay
 import kotlin.math.sin
 
 /**
+ * v16 결과 팝업 시각 튜닝.
+ *
+ * v15 실기기 영상에서 `STAGE CLEAR!` 팝업 카드 뒤의 퍼즐 보드·숫자가 반투명 카드 너머로
+ * 비쳐 어지럽게 겹쳐 보였다. 배경 스크림을 충분히 어둡게 누르고(0.68), 카드 바탕은
+ * 완전 불투명 크림 유리로 그려 팝업 내용만 깔끔하게 돋보이게 한다.
+ */
+internal object ResultOverlayTuning {
+    /** 팝업 뒤 보드를 누르는 어두운 스크림 최종 알파. */
+    const val SCRIM_ALPHA = 0.68f
+    /** 카드 바탕 완전 불투명 여부. */
+    const val CARD_SOLID = true
+    /** 스크림 색(짙은 숲그늘 — Sunlit.Scrim 보다 한 단계 더 어둡다). */
+    val SCRIM_COLOR = Color(0xFF071411)
+}
+
+/**
  * 클리어 / 실패 팝업 오버레이.
  *
  * v13: v2.2 `STAGE CLEAR!` 무드보드처럼 글자를 70% 덜어냈다.
@@ -61,6 +77,7 @@ import kotlin.math.sin
  *    보상 아이콘 배지 2~3개(`⭐ 640`, `💧 +20`)만. 영수증식 점수 내역·긴 안내 문장은 모두 걷어냈다.
  *  - 버튼: 큰 메인 `다음 스테이지` + 짧은 보조 버튼 `다시` · `목록` · `온실`.
  *  - 실패: `아쉬워요!` + 실패 사유 한 줄 + 목표 아이콘 배지 + `다시 도전` / `💧 이어하기`.
+ * v16: 스크림을 따로 어둡게 깔고 카드는 불투명 크림 유리로 그려 뒤 보드가 비치지 않는다.
  */
 @Composable
 fun ResultOverlay(
@@ -83,19 +100,25 @@ fun ResultOverlay(
     fun appearOf(e: Float): Float = easeOutCubic((e / 0.22f).coerceIn(0f, 1f))
 
     Box(
+        // v16: 팝업 바깥 터치가 보드·트레이로 내려가지 않게 막는 투명 터치 레이어.
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = 0.72f * appearOf(el()) }
-            .background(Sunlit.Scrim)
-            // 팝업 바깥 터치가 보드·트레이로 내려가지 않게 막는다
             .pointerInput(Unit) { detectTapGestures { } },
         contentAlignment = Alignment.Center,
     ) {
+        // v16: 어두운 스크림 — 등장 진행도에 맞춰 0 → 0.68 로 짙어져 뒤 보드·숫자를 확실하게 누른다.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = ResultOverlayTuning.SCRIM_ALPHA * appearOf(el()) }
+                .background(ResultOverlayTuning.SCRIM_COLOR),
+        )
         val cleared = result is StageResult.Cleared
         Column(
             modifier = Modifier
                 .padding(horizontal = 16.dp)
                 .fillMaxWidth()
+                // v16: 카드 레이어는 스크림 알파와 분리해 완전 선명하게 등장한다.
                 .graphicsLayer {
                     val a = appearOf(el())
                     val s = 0.86f + 0.14f * easeOutBack(a)
@@ -110,6 +133,7 @@ fun ResultOverlay(
                     oakRim = true,
                     oakWidth = 7.dp,
                     elevation = 20.dp,
+                    solid = ResultOverlayTuning.CARD_SOLID,
                 )
                 .padding(horizontal = 18.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

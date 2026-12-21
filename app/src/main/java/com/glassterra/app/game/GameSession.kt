@@ -149,7 +149,7 @@ class GameSession(
         private set
 
     // ---- 연출 효과 ----
-    val pops = mutableStateMapOf<Int, Long>()      // 보드 칸 index → 시작 tickMs
+    val pops = mutableStateMapOf<Int, TileSpringFx>() // 보드 칸 index → v16 스프링(착지·합체·+1 도착)
     val trayPops = mutableStateMapOf<Int, Long>()  // 트레이 slot → 시작 tickMs
     val ripples = mutableStateListOf<RippleFx>()
     val particles = mutableStateListOf<ParticleFx>()
@@ -159,13 +159,18 @@ class GameSession(
     val sunflowerFx = mutableStateListOf<SunflowerFx>()
     val prismFx = mutableStateListOf<PrismFx>()
     val scissorsFx = mutableStateListOf<ScissorsFx>()
-    // v12: 연쇄 콤보 풀 이펙트 — 터진 칸 위로 떠오르는 플로팅 콤보 텍스트 · 화면 미세 흔들림
-    val comboFx = mutableStateListOf<FloatingComboFx>()
+    // v16: 착지·합체·+1 물결 링 · 임팩트 플래시 · 카메라 펀치 · 게임풍 콤보 말풍선
+    val landingRings = mutableStateListOf<LandingRingFx>()
+    var impactFlash by mutableStateOf<ImpactFlashFx?>(null)
+        private set
+    var cameraPunch by mutableStateOf<CameraPunchFx?>(null)
+        private set
+    var comboBubble by mutableStateOf<ComboBubbleFx?>(null)
+        private set
+    // v12: 화면 미세 흔들림 (v16 연쇄 콤보는 ComboBubbleFx 말풍선이 맡는다)
     var screenShake by mutableStateOf<ScreenShakeFx?>(null)
         private set
     var refreshFlash by mutableStateOf<RefreshFlashFx?>(null)
-        private set
-    var banner by mutableStateOf<ChainBannerFx?>(null)
         private set
     var flash by mutableStateOf<FlashFx?>(null)
         private set
@@ -285,10 +290,12 @@ class GameSession(
         sunflowerFx.clear()
         prismFx.clear()
         scissorsFx.clear()
-        comboFx.clear()
+        landingRings.clear()
+        impactFlash = null
+        cameraPunch = null
+        comboBubble = null
         screenShake = null
         refreshFlash = null
-        banner = null
         flash = null
         cellShake = null
         trayShake = null
@@ -680,7 +687,10 @@ class GameSession(
             is Cue.PlaceStart -> {
                 val idx = Board.INDEX[cue.coord] ?: return
                 cells[idx] = CellView(cue.color, cue.newCount)
-                pops[idx] = cue.timeMs
+                // v16: 빈 칸 착지(1개) 또는 기존 스택 합체(2개 이상) — 스프링 팝 + 착지 물결 링
+                val springKind = if (cue.newCount > 1) SpringKind.MERGE else SpringKind.PLACE
+                pops[idx] = TileSpringFx(cue.timeMs, springKind)
+                landingRings += LandingRingFx(idx, cue.color, cue.timeMs, strong = cue.newCount > 1)
                 if (cue.slot in 0 until Rules.TRAY_SIZE) tray[cue.slot] = null
                 movesRemaining = (movesRemaining - 1).coerceAtLeast(0)
                 if (cue.isPrism) {
@@ -749,6 +759,8 @@ class GameSession(
                 spawnExplosionParticles(particles, cue.coord, cue.color, cue.timeMs, rng, cue.order)
                 // v12: 연쇄일수록 황금/무지개 스파크를 더 선명하게 추가한다.
                 spawnChainSunSparks(particles, cue.coord, cue.timeMs, rng, cue.order)
+                // v16: 각진 유리 슬리버(kind 7) + 반짝이는 4각 별빛 스파클(kind 6) 폭죽
+                spawnV16Sparkles(particles, cue.coord, cue.color, cue.timeMs, rng, cue.order)
                 rings += RingFx(idx, cue.color, cue.timeMs, 420L + 55L * cue.order.coerceAtMost(4), cue.order)
                 floaters += FloaterFx(
                     text = "+$gained",
@@ -756,12 +768,17 @@ class GameSession(
                     cellIndex = idx,
                     color = cue.color,
                     startMs = cue.timeMs,
+                    kind = FLOATER_KIND_SCORE,
                 )
+                // v16: 10개 폭발 순간 짧은 임팩트 플래시 + 카메라 펀치(연쇄가 오를수록 강해진다)
+                impactFlash = impactFlashFor(cue.order, idx, cue.color, cue.timeMs)
+                cameraPunch = cameraPunchFor(cue.order, cue.timeMs)
+                // v16: 게임풍 콤보 말풍선 — 1연쇄 BLAST! · 2연쇄 2 COMBO! ✨ · 3연쇄 3 COMBO! 🌈 · 4연쇄 이상 MEGA CHAIN xN! 💎
+                comboBubble = comboBubbleFor(cue.order, cue.timeMs)
                 // v12: 일반 폭발은 1~2dp 쫀득한 흔들림, 2연쇄 이상은 3~5dp 탄성 흔들림 + 화면 가장자리 프리즘 플래시.
                 screenShake = screenShakeFor(cue.order, cue.timeMs)
                 if (cue.order >= 2) {
                     flash = FlashFx(cue.timeMs, order = cue.order)
-                    floatingComboFor(cue.order, idx, cue.timeMs)?.let { comboFx += it }
                 }
 
                 // 연쇄 상승 차임: 연쇄 묶음에서는 폭발 순서대로 1~4단계 펜타토닉 차임이 올라간다.
@@ -812,12 +829,28 @@ class GameSession(
             is Cue.RippleArrive -> {
                 val idx = Board.INDEX[cue.to] ?: return
                 cells[idx] = CellView(cue.color, cue.newCount)
-                pops[idx] = cue.timeMs
+                // v16: +1 을 받는 타일이 함께 톡 튀고(스프링) 물결 링 + 선명한 `+1` 플로팅 숫자가 뜬다.
+                pops[idx] = TileSpringFx(cue.timeMs, SpringKind.RIPPLE)
+                landingRings += LandingRingFx(idx, cue.color, cue.timeMs, strong = true)
+                floaters += FloaterFx(
+                    text = "+1",
+                    sub = null,
+                    cellIndex = idx,
+                    color = cue.color,
+                    startMs = cue.timeMs,
+                    kind = FLOATER_KIND_PLUS_ONE,
+                )
                 sfx.play(Sfx.RIPPLE, volume = 0.6f, rate = 1.0f + 0.04f * (cue.newCount - 9).coerceAtMost(3))
             }
 
             is Cue.ChainStart -> {
-                banner = ChainBannerFx(cue.burstSize, cue.scoreGained, cue.timeMs, Timing.CHAIN_BANNER_MS + 140L)
+                // v16: 연쇄 요약 배너 대신 콤보 말풍선에 점수(+600)를 채워 넣는다.
+                val prev = comboBubble
+                comboBubble = if (prev != null && cue.timeMs >= prev.startMs && cue.timeMs - prev.startMs <= prev.durationMs) {
+                    prev.copy(scoreGained = cue.scoreGained)
+                } else {
+                    comboBubbleFor(cue.burstSize, cue.timeMs, scoreGained = cue.scoreGained)
+                }
                 chainBursts += 1
                 haptics.chain(cue.burstSize)
                 bgm?.duck()

@@ -15,7 +15,7 @@ import kotlin.math.abs
  * v12 연쇄 콤보 풀 이펙트 단위 테스트.
  *
  * - 화면 미세 흔들림: 일반 폭발 1~2dp·120ms · 2연쇄 이상 3~5dp·220ms 탄성
- * - 플로팅 콤보 문구: `2연쇄! ✨` · `3연쇄! 🌈` · `대폭발! xN 💎`, 약 850ms 팝업 → 페이드 아웃
+ * - v16 콤보 말풍선: `BLAST!` · `2 COMBO! ✨` · `3 COMBO! 🌈` · `MEGA CHAIN xN! 💎`, 스프링 0.42 → 1.18 → 0.94 → 1.0
  * - 연쇄 스파크: 연쇄가 오를수록 황금(kind 4)·무지개(kind 5) 스파크가 더해진다
  */
 class ComboFxTest {
@@ -104,88 +104,124 @@ class ComboFxTest {
         assertTrue(chain.durationMs > normal.durationMs)
     }
 
-    // ---- 플로팅 콤보 텍스트 ----
+    // ---- v16 게임풍 입체 콤보 말풍선 ----
 
     @Test
-    fun `연쇄 콤보 문구는 2연쇄·3연쇄·4연쇄 이상으로 나뉜다`() {
-        assertNull(comboTextFor(0))
-        assertNull(comboTextFor(1))
-        assertEquals("2연쇄! ✨", comboTextFor(2))
-        assertEquals("3연쇄! 🌈", comboTextFor(3))
-        assertEquals("대폭발! x4 💎", comboTextFor(4))
-        assertEquals("대폭발! x7 💎", comboTextFor(7))
+    fun `콤보 말풍선 문구는 BLAST · 2 COMBO · 3 COMBO · MEGA CHAIN 으로 나뉜다`() {
+        assertEquals("BLAST!", comboBubbleText(0))
+        assertEquals("BLAST!", comboBubbleText(1))
+        assertEquals("2 COMBO! ✨", comboBubbleText(2))
+        assertEquals("3 COMBO! 🌈", comboBubbleText(3))
+        assertEquals("MEGA CHAIN x4! 💎", comboBubbleText(4))
+        assertEquals("MEGA CHAIN x9! 💎", comboBubbleText(9))
     }
 
     @Test
-    fun `콤보 스타일은 순서대로 금민트·무지개·다이아몬드다`() {
-        assertEquals(ComboStyle.NONE, comboStyleFor(1))
-        assertEquals(ComboStyle.GOLD_MINT, comboStyleFor(2))
-        assertEquals(ComboStyle.RAINBOW, comboStyleFor(3))
-        assertEquals(ComboStyle.DIAMOND, comboStyleFor(4))
-        assertEquals(ComboStyle.DIAMOND, comboStyleFor(9))
+    fun `콤보 말풍선 등급은 순서대로 BLAST · COMBO2 · COMBO3 · MEGA 이다`() {
+        assertEquals(ComboBubbleTier.BLAST, comboBubbleTier(0))
+        assertEquals(ComboBubbleTier.BLAST, comboBubbleTier(1))
+        assertEquals(ComboBubbleTier.COMBO2, comboBubbleTier(2))
+        assertEquals(ComboBubbleTier.COMBO3, comboBubbleTier(3))
+        assertEquals(ComboBubbleTier.MEGA, comboBubbleTier(4))
+        assertEquals(ComboBubbleTier.MEGA, comboBubbleTier(9))
     }
 
     @Test
-    fun `1연쇄 이하는 플로팅 콤보가 만들어지지 않는다`() {
-        assertNull(floatingComboFor(1, cellIndex = 4, startMs = 100L))
-        val fx = floatingComboFor(2, cellIndex = 4, startMs = 100L)
-        assertNotNull(fx)
-        fx!!
-        assertEquals("2연쇄! ✨", fx.text)
-        assertEquals(2, fx.order)
-        assertEquals(ComboStyle.GOLD_MINT, fx.style)
-        assertEquals(4, fx.cellIndex)
-        assertEquals(850L, fx.durationMs)
+    fun `콤보 말풍선 지속 시간은 연쇄가 오를수록 길다`() {
+        assertEquals(640L, comboBubbleDurationFor(1))
+        assertEquals(920L, comboBubbleDurationFor(2))
+        assertEquals(1040L, comboBubbleDurationFor(3))
+        assertEquals(1240L, comboBubbleDurationFor(4))
+        assertEquals(1240L, comboBubbleDurationFor(12))
+        assertTrue(comboBubbleDurationFor(2) > comboBubbleDurationFor(1))
+        assertTrue(comboBubbleDurationFor(3) > comboBubbleDurationFor(2))
+        assertTrue(comboBubbleDurationFor(4) > comboBubbleDurationFor(3))
     }
 
     @Test
-    fun `플로팅 콤보 보간은 시작 전과 종료 후 비활성이다`() {
-        val fx = floatingComboFor(2, 0, startMs = 1000L)!!
-        assertFalse(floatingComboVisual(fx, 999L).active)
-        assertFalse(floatingComboVisual(fx, 1000L + fx.durationMs + 1L).active)
-        assertTrue(floatingComboVisual(fx, 1000L).active)
-        assertTrue(floatingComboVisual(fx, 1000L + fx.durationMs).active)
+    fun `1연쇄 이상이면 콤보 말풍선이 만들어지고 0 이하는 만들지 않는다`() {
+        assertNull(comboBubbleFor(0, startMs = 100L))
+        assertNull(comboBubbleFor(-3, startMs = 100L))
+        val blast = comboBubbleFor(1, startMs = 100L)!!
+        assertEquals("BLAST!", blast.text)
+        assertEquals(1, blast.order)
+        assertEquals(ComboBubbleTier.BLAST, blast.tier)
+        assertEquals(100L, blast.startMs)
+        assertEquals(640L, blast.durationMs)
+        assertNull(blast.scoreGained)
+        val two = comboBubbleFor(2, startMs = 500L, scoreGained = 600)!!
+        assertEquals("2 COMBO! ✨", two.text)
+        assertEquals(ComboBubbleTier.COMBO2, two.tier)
+        assertEquals(600, two.scoreGained)
+        val four = comboBubbleFor(4, startMs = 700L)!!
+        assertEquals("MEGA CHAIN x4! 💎", four.text)
+        assertEquals(ComboBubbleTier.MEGA, four.tier)
+        assertEquals(1240L, four.durationMs)
     }
 
     @Test
-    fun `플로팅 콤보는 스케일이 톡 튀었다가 1배로 자리 잡는다`() {
-        val fx = floatingComboFor(2, 0, startMs = 0L)!!
-        val atStart = floatingComboVisual(fx, 0L)
-        assertTrue("start scale=${atStart.scale}", atStart.scale in 0.5f..0.6f)
+    fun `콤보 말풍선 보간은 시작 전과 종료 후 비활성이다`() {
+        val fx = comboBubbleFor(2, startMs = 1000L)!!
+        assertFalse(comboBubbleVisual(fx, 999L).active)
+        assertFalse(comboBubbleVisual(fx, 1000L + fx.durationMs + 1L).active)
+        assertTrue(comboBubbleVisual(fx, 1000L).active)
+        assertTrue(comboBubbleVisual(fx, 1000L + fx.durationMs).active)
+    }
+
+    @Test
+    fun `콤보 말풍선은 스프링으로 1_18까지 팡 튀었다가 0_94 반동 후 1배로 자리 잡는다`() {
+        val fx = comboBubbleFor(2, startMs = 0L)!!
+        val atStart = comboBubbleVisual(fx, 0L)
+        assertEquals(0.42f, atStart.scale, 0.01f)
         var peak = 0f
+        var peakAt = 0L
         for (t in 0..fx.durationMs) {
-            val v = floatingComboVisual(fx, t)
-            peak = maxOf(peak, v.scale)
+            val sc = comboBubbleVisual(fx, t).scale
+            if (sc > peak) {
+                peak = sc
+                peakAt = t
+            }
         }
-        assertTrue("peak=$peak", peak >= 1.2f)
-        val settled = floatingComboVisual(fx, (fx.durationMs * 0.30f).toLong())
+        assertTrue("peak=$peak", peak in 1.16f..1.19f)
+        // 등장 32% 구간의 첫 오버슈트(0.34 * 32% ≈ 10.9% 지점)에서 1.18
+        assertTrue("peakAt=$peakAt", peakAt in (fx.durationMs * 0.07).toLong()..(fx.durationMs * 0.16).toLong())
+        // 오버슈트 뒤 언더슈트(0.94)가 온다
+        val dip = comboBubbleVisual(fx, (fx.durationMs * 0.2176f).toLong())
+        assertEquals(0.94f, dip.scale, 0.02f)
+        // 등장이 끝나면(50%) 1배로 자리 잡는다
+        val settled = comboBubbleVisual(fx, (fx.durationMs * 0.50f).toLong())
         assertEquals(1f, settled.scale, 0.02f)
     }
 
     @Test
-    fun `3연쇄부터는 스케일 바운스가 더 크다`() {
-        val two = floatingComboFor(2, 0, 0L)!!
-        val three = floatingComboFor(3, 0, 0L)!!
-        val four = floatingComboFor(4, 0, 0L)!!
-        fun peakOf(fx: FloatingComboFx) = (0..fx.durationMs).maxOf { floatingComboVisual(fx, it).scale }
-        assertTrue(peakOf(three) > peakOf(two))
-        assertTrue(peakOf(four) >= peakOf(three))
+    fun `콤보 말풍선은 통통 튀는 기울기를 갖고 앞 45 퍼센트가 지나면 0이 된다`() {
+        val fx = comboBubbleFor(3, startMs = 0L)!!
+        var maxAbs = 0f
+        var sawNonZero = false
+        for (t in 0..fx.durationMs) {
+            val w = comboBubbleVisual(fx, t).wobbleDeg
+            assertTrue("wobble=$w", abs(w) <= ComboTiming.BUBBLE_WOBBLE_DEG + 0.001f)
+            if (abs(w) > 0.5f) sawNonZero = true
+            maxAbs = maxOf(maxAbs, abs(w))
+            if (t > (fx.durationMs * 0.45f).toLong()) assertEquals("t=$t", 0f, w, 0.0001f)
+        }
+        assertTrue(sawNonZero)
+        assertTrue(maxAbs > 3f)
     }
 
     @Test
-    fun `플로팅 콤보 투명도는 페이드 인 후 유지되고 끝에서 페이드 아웃된다`() {
-        val fx = floatingComboFor(2, 0, startMs = 0L)!!
-        assertEquals(0f, floatingComboVisual(fx, 0L).alpha, 0.001f)
-        val mid = floatingComboVisual(fx, (fx.durationMs * 0.45f).toLong())
+    fun `콤보 말풍선 투명도는 페이드 인 후 유지되고 끝에서 페이드 아웃된다`() {
+        val fx = comboBubbleFor(2, startMs = 0L)!!
+        assertEquals(0f, comboBubbleVisual(fx, 0L).alpha, 0.001f)
+        val mid = comboBubbleVisual(fx, (fx.durationMs * 0.45f).toLong())
         assertEquals(1f, mid.alpha, 0.001f)
-        val nearEnd = floatingComboVisual(fx, fx.durationMs - 20L)
+        val nearEnd = comboBubbleVisual(fx, fx.durationMs - 20L)
         assertTrue("nearEnd alpha=${nearEnd.alpha}", nearEnd.alpha < 0.2f)
-        // 알파는 0..1 범위, 앞에서 켜지고 뒤에서 꺼진다
         var prev = -1f
         var roseOnce = false
         var fellAfterPeak = false
         for (t in 0..fx.durationMs step 10) {
-            val a = floatingComboVisual(fx, t).alpha
+            val a = comboBubbleVisual(fx, t).alpha
             assertTrue("alpha=$a", a in 0f..1f)
             if (prev >= 0f && a > prev + 0.01f) roseOnce = true
             if (prev >= 0f && a < prev - 0.01f && roseOnce) fellAfterPeak = true
@@ -196,21 +232,14 @@ class ComboFxTest {
     }
 
     @Test
-    fun `플로팅 콤보는 위로 부드럽게 떠오른다`() {
-        val fx = floatingComboFor(3, 0, startMs = 0L)!!
-        val start = floatingComboVisual(fx, 0L)
-        val mid = floatingComboVisual(fx, (fx.durationMs * 0.5f).toLong())
-        val end = floatingComboVisual(fx, fx.durationMs)
-        assertEquals(0f, start.riseFraction, 0.001f)
-        assertTrue(mid.riseFraction > 0.5f)
-        assertEquals(1f, end.riseFraction, 0.001f)
-        // 단조 증가
-        var prev = -1f
-        for (t in 0..fx.durationMs step 25) {
-            val r = floatingComboVisual(fx, t).riseFraction
-            assertTrue("t=$t rise=$r prev=$prev", r >= prev - 0.0001f)
-            prev = r
-        }
+    fun `콤보 말풍선은 점수 복사에도 등급과 문구를 유지한다`() {
+        val fx = comboBubbleFor(3, startMs = 400L)!!
+        val withScore = fx.copy(scoreGained = 600)
+        assertEquals(fx.text, withScore.text)
+        assertEquals(fx.tier, withScore.tier)
+        assertEquals(fx.durationMs, withScore.durationMs)
+        assertEquals(600, withScore.scoreGained)
+        assertNull(fx.scoreGained)
     }
 
     // ---- 연쇄 황금·무지개 스파크 ----

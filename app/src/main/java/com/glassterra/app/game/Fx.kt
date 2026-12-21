@@ -46,27 +46,26 @@ data class ParticleFx(
     val rot: Float,
     val vr: Float,
     val color: TileColor,
-    /** 0 = 유리 파편, 1 = 빛 입자 */
+    /** 0 = 유리 파편, 1 = 빛 입자, 2 = 꽃잎, 3 = 프리즘 별, 4 = 황금 스파크, 5 = 무지개 스파크, 6 = v16 별빛, 7 = v16 유리 슬리버 */
     val kind: Int,
     val bornMs: Long,
     val lifeMs: Long,
+    /** v16: 공기 저항(1/초). 0 이면 등속, 클수록 빠르게 감속하며 흩어진다. */
+    val drag: Float = 0f,
 )
 
-/** 폭발 칸 위로 떠오르는 점수 숫자(+100, "2연쇄!" 등). */
+/** 플로팅 숫자 종류 — 점수(+100) 또는 폭발 파문 +1. */
+const val FLOATER_KIND_SCORE = 0
+const val FLOATER_KIND_PLUS_ONE = 1
+
+/** 폭발 칸 위로 떠오르는 점수 숫자(+100, "+1" 등). */
 data class FloaterFx(
     val text: String,
     val sub: String?,
     val cellIndex: Int,
     val color: TileColor,
     val startMs: Long,
-)
-
-/** 연쇄 묶음 강조 배너("3연쇄! +600"). */
-data class ChainBannerFx(
-    val burstSize: Int,
-    val scoreGained: Int,
-    val startMs: Long,
-    val durationMs: Long,
+    val kind: Int = FLOATER_KIND_SCORE,
 )
 
 /** 폭발 충격파 링: 폭발한 칸에서 바깥으로 퍼지는 빛의 고리 (v2.2 반투명 유리 굴절광). */
@@ -186,6 +185,7 @@ fun spawnExplosionParticles(
             kind = 0,
             bornMs = bornMs,
             lifeMs = (320L + rnd.nextInt(90)) + (order - 1).coerceAtMost(3) * 34L,
+            drag = 1.85f,
         )
     }
     // 빛 입자: 더 가볍고 오래 반짝인다.
@@ -205,6 +205,7 @@ fun spawnExplosionParticles(
             kind = 1,
             bornMs = bornMs,
             lifeMs = 290L + rnd.nextInt(150),
+            drag = 0.7f,
         )
     }
     // 연쇄 3 이상: 무지갯빛 프리즘 별가루(4각 별)가 한층 더 영롱하게 흩어진다.
@@ -225,6 +226,7 @@ fun spawnExplosionParticles(
                 kind = 3,
                 bornMs = bornMs + 30 + rnd.nextInt(90).toLong(),
                 lifeMs = 360L + rnd.nextInt(160),
+                drag = 0.85f,
             )
         }
     }

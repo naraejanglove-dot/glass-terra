@@ -23,14 +23,22 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
+import com.glassterra.app.game.FLOATER_KIND_PLUS_ONE
 import com.glassterra.app.game.FrameClock
 import com.glassterra.app.game.GameSession
+import com.glassterra.app.game.ImpactFlashFx
+import com.glassterra.app.game.LandingRingFx
 import com.glassterra.app.game.RingFx
 import com.glassterra.app.game.ShakeKind
+import com.glassterra.app.game.impactFlashVisual
+import com.glassterra.app.game.landingRingVisual
+import com.glassterra.app.game.springGlow
+import com.glassterra.app.game.springScale
 import com.glassterra.core.Board
 import com.glassterra.core.TileColor
 import com.glassterra.core.TrayTile
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.sin
 
 /**
@@ -131,14 +139,12 @@ fun BoardCanvas(
                     if (cell != null) {
                         var scale = 1f
                         var glow = 0f
-                        val popStart = session.pops[i]
-                        if (popStart != null) {
-                            val p = (tick - popStart) / 300f
-                            if (p in 0f..1f) {
-                                // 톡 튀었다가 살짝 오므라드는 젤리 바운스
-                                scale = 1f + 0.26f * (1f - p) * (1f - p) * cos(p * 9f)
-                                glow = (1f - p) * 0.75f
-                            }
+                        // v16 착지·합체·폭발 파문 +1 스프링: 1.0 → 1.18 → 0.94 → 1.0 으로 톡 튀며 자리 잡는다.
+                        val pop = session.pops[i]
+                        if (pop != null) {
+                            val el = tick - pop.startMs
+                            scale = springScale(el, pop.kind)
+                            glow = maxOf(glow, springGlow(el, pop.kind))
                         }
                         if (selColor != null && cell.color == selColor) {
                             glow = maxOf(glow, 0.42f + 0.32f * sin(ambient * 6f + i * 0.5f))
@@ -167,7 +173,7 @@ fun BoardCanvas(
                 if (selPrism) {
                     // 프리즘 선택: 타일이 놓인 칸에 무지갯빛 스펙트럼 링 (v2.9 §5.1) — 빈 칸은 기본 상태 유지
                     for (i in Board.COORDS.indices) {
-                        val cell = session.cells.getOrNull(i) ?: continue
+                        session.cells.getOrNull(i) ?: continue
                         val center = centers[i]
                         drawPath(
                             path = hex0945[i],
@@ -339,7 +345,17 @@ fun BoardCanvas(
                 }
             }
 
-        // ---- 연쇄 순간 화면 번쩍임 + 유리 프리즘 빛 번짐 ----
+        // ---- v16 착지·합체·+1 물결 링 (타일 위에 은은하게 퍼진다) ----
+        for (lr in session.landingRings) {
+            drawLandingRingFx(g, lr, tick)
+        }
+
+        // ---- v16 10개 폭발 순간 임팩트 플래시 (연쇄가 오를수록 더 강하게 번쩍) ----
+        session.impactFlash?.let { fl ->
+            drawImpactFlashFx(g, fl, tick)
+        }
+
+        // ---- 연쇄 순간 화면 번짐 + 유리 프리즘 빛 번짐 ----
         session.flash?.let { fl ->
             val p = (tick - fl.startMs) / fl.durationMs.toFloat()
             if (p in 0f..1f) {
@@ -386,44 +402,75 @@ fun BoardCanvas(
                 )
                 // 꼭대기 4각 별 섬광
                 val flashStar = g.r * 0.9f * (0.6f + 0.6f * (1f - p))
-                drawPath(starPath(c, flashStar, flashStar * 0.12f, points = 4), Color.White.copy(alpha = 0.55f * (1f - p)), blendMode = BlendMode.Plus)
+                drawStarFx(c, flashStar, flashStar * 0.12f, Color.White.copy(alpha = 0.55f * (1f - p)), BlendMode.Plus)
             }
         }
 
-        // ---- 폭발 충격파 링 (v2.2 빛의 파동) ----
+        // ---- 폭발 충격파 링 (v16 이중 충격파: 보석 빛 링 + 외곽 유리 광채 링) ----
         for (rg in session.rings) {
             drawRingFx(g, rg, tick, beamPath)
         }
 
-        // ---- 연쇄 파문 (+1 이동 연출) ----
+        // ---- 인접 6칸 빛줄기·파문 궤적 (+1 전파가 눈에 보이게, v16 Plus 빔 강화) ----
         for (rp in session.ripples) {
             val p = ((tick - rp.startMs) / rp.durationMs.toFloat()).coerceIn(0f, 1f)
             val from = g.center(rp.fromIndex)
             val to = g.center(rp.toIndex)
             val pal = rp.color.palette()
             val headT = easeInOutQuad(p)
-            val tailT = easeInOutQuad((p - 0.38f).coerceAtLeast(0f))
+            val tailT = easeInOutQuad((p - 0.40f).coerceAtLeast(0f))
             val p0 = Offset(from.x + (to.x - from.x) * tailT, from.y + (to.y - from.y) * tailT)
             val p1 = Offset(from.x + (to.x - from.x) * headT, from.y + (to.y - from.y) * headT)
+            val dirX = to.x - from.x
+            val dirY = to.y - from.y
+            val dirLen = kotlin.math.hypot(dirX, dirY).coerceAtLeast(0.001f)
+            val nx = -dirY / dirLen
+            val ny = dirX / dirLen
+            val aHead = (0.35f + 0.65f * sin(p * Math.PI.toFloat())).coerceIn(0f, 1f)
+            // 1) 바깥 가산광 빔 글로 (넓고 부드럽게)
+            drawLine(
+                color = pal.glow.copy(alpha = 0.34f * aHead),
+                start = p0,
+                end = p1,
+                strokeWidth = g.r * 0.52f,
+                cap = StrokeCap.Round,
+                blendMode = BlendMode.Plus,
+            )
+            // 2) 궤적 본체: 꼬리는 투명하게 잦아드는 빛줄기
             drawLine(
                 brush = Brush.linearGradient(
-                    colors = listOf(pal.glow.copy(alpha = 0f), pal.light.copy(alpha = 0.80f)),
+                    colors = listOf(pal.glow.copy(alpha = 0f), pal.main.copy(alpha = 0.85f * aHead), pal.light.copy(alpha = 0.95f)),
                     start = p0,
                     end = p1,
                 ),
                 start = p0,
                 end = p1,
-                strokeWidth = g.r * 0.30f,
+                strokeWidth = g.r * 0.24f,
                 cap = StrokeCap.Round,
+                blendMode = BlendMode.Plus,
             )
-            drawCircle(pal.glow.copy(alpha = 0.38f), radius = g.r * 0.48f, center = p1)
-            drawCircle(pal.light.copy(alpha = 0.95f), radius = g.r * 0.24f, center = p1)
-            drawCircle(Color.White.copy(alpha = 0.95f), radius = g.r * 0.12f, center = p1)
-            // 꼬리를 따라 작은 빛 입자
+            drawLine(
+                color = Color.White.copy(alpha = 0.85f * aHead),
+                start = p0,
+                end = p1,
+                strokeWidth = g.r * 0.075f,
+                cap = StrokeCap.Round,
+                blendMode = BlendMode.Plus,
+            )
+            // 3) 화살촉처럼 꽂히는 머리: 밝은 코어 + 가산광 후광 + 4각 별
+            drawCircle(pal.glow.copy(alpha = 0.55f * aHead), radius = g.r * 0.56f, center = p1, blendMode = BlendMode.Plus)
+            drawCircle(pal.light.copy(alpha = 0.95f), radius = g.r * 0.25f, center = p1, blendMode = BlendMode.Plus)
+            drawCircle(Color.White.copy(alpha = 0.98f), radius = g.r * 0.13f, center = p1)
+            // 진행 방향으로 뻗는 짧은 빛 쐐기 두 줄
+            val wedgeLen = g.r * 0.42f
+            drawLine(pal.light.copy(alpha = 0.65f * aHead), p1, Offset(p1.x - dirX / dirLen * wedgeLen + nx * g.r * 0.20f, p1.y - dirY / dirLen * wedgeLen + ny * g.r * 0.20f), strokeWidth = g.r * 0.07f, cap = StrokeCap.Round, blendMode = BlendMode.Plus)
+            drawLine(pal.light.copy(alpha = 0.65f * aHead), p1, Offset(p1.x - dirX / dirLen * wedgeLen - nx * g.r * 0.20f, p1.y - dirY / dirLen * wedgeLen - ny * g.r * 0.20f), strokeWidth = g.r * 0.07f, cap = StrokeCap.Round, blendMode = BlendMode.Plus)
+            drawStarFx(p1, g.r * 0.42f * (0.6f + 0.4f * aHead), g.r * 0.08f, Color.White.copy(alpha = 0.80f * aHead), BlendMode.Plus)
+            // 4) 꼬리를 따라 작은 빛 입자
             for (k in 1..3) {
-                val tt = (headT - 0.12f * k).coerceAtLeast(tailT)
+                val tt = (headT - 0.11f * k).coerceAtLeast(tailT)
                 val pk = Offset(from.x + (to.x - from.x) * tt, from.y + (to.y - from.y) * tt)
-                drawCircle(pal.light.copy(alpha = 0.5f - 0.12f * k), radius = g.r * (0.10f - 0.02f * k), center = pk)
+                drawCircle(pal.light.copy(alpha = 0.55f - 0.13f * k), radius = g.r * (0.10f - 0.02f * k), center = pk, blendMode = BlendMode.Plus)
             }
         }
 
@@ -481,8 +528,10 @@ fun BoardCanvas(
             val age = ageMs / 1000f
             val q = ageMs / pt.lifeMs.toFloat()
             val hasGravity = pt.kind != 2 // 꽃잎은 천천히 떠내려간다
-            val ux = pt.x0 + pt.vx * age
-            val uy = pt.y0 + pt.vy * age + (if (hasGravity) 0.5f * 6.2f * age * age else 0.5f * 1.6f * age * age)
+            // v16: 공기 저항(drag)이 있으면 속도가 지수적으로 줄며 퍼진다(유리 파편·별가루가 탁 꽂히는 손맛).
+            val travel = if (pt.drag > 0.001f) (1f - exp(-pt.drag * age)) / pt.drag else age
+            val ux = pt.x0 + pt.vx * travel
+            val uy = pt.y0 + pt.vy * travel + (if (hasGravity) 0.5f * 6.2f * age * age else 0.5f * 1.6f * age * age)
             val pos = g.toPx(ux, uy)
             val pal = pt.color.palette()
             val a = (1f - q * q).coerceIn(0f, 1f)
@@ -564,7 +613,7 @@ fun BoardCanvas(
                     val sz = pt.size * g.s * (0.8f + 0.8f * (1f - q))
                     drawCircle(pal.glow.copy(alpha = a * 0.35f), radius = sz * 2.6f, center = pos, blendMode = BlendMode.Plus)
                     rotate(degrees = pt.rot + pt.vr * age, pivot = pos) {
-                        drawPath(starPath(pos, sz * 2.3f, sz * 0.52f, points = 4, rotationDeg = 0f), pal.light.copy(alpha = a), blendMode = BlendMode.Plus)
+                        drawStarFx(pos, sz * 2.3f, sz * 0.52f, pal.light.copy(alpha = a), BlendMode.Plus)
                         drawCircle(Color.White.copy(alpha = a), radius = sz * 0.55f, center = pos)
                     }
                 }
@@ -573,8 +622,8 @@ fun BoardCanvas(
                     val sz = pt.size * g.s * (0.85f + 0.75f * (1f - q))
                     drawCircle(Color(0xFFFFE08A).copy(alpha = a * 0.52f), radius = sz * 3.0f, center = pos, blendMode = BlendMode.Plus)
                     rotate(degrees = pt.rot + pt.vr * age, pivot = pos) {
-                        drawPath(starPath(pos, sz * 3.1f, sz * 0.16f, points = 4, rotationDeg = 45f), Color(0xFFFFD772).copy(alpha = a * 0.88f), blendMode = BlendMode.Plus)
-                        drawPath(starPath(pos, sz * 2.5f, sz * 0.44f, points = 4, rotationDeg = 0f), Color(0xFFFFF3C0).copy(alpha = a), blendMode = BlendMode.Plus)
+                        drawStarFx(pos, sz * 3.1f, sz * 0.16f, Color(0xFFFFD772).copy(alpha = a * 0.88f), BlendMode.Plus, rotDeg = -45f)
+                        drawStarFx(pos, sz * 2.5f, sz * 0.44f, Color(0xFFFFF3C0).copy(alpha = a), BlendMode.Plus)
                     }
                     drawCircle(Color.White.copy(alpha = a), radius = sz * 0.52f, center = pos)
                 }
@@ -583,10 +632,53 @@ fun BoardCanvas(
                     val sz = pt.size * g.s * (0.95f + 0.90f * (1f - q))
                     drawCircle(pal.glow.copy(alpha = a * 0.50f), radius = sz * 3.2f, center = pos, blendMode = BlendMode.Plus)
                     rotate(degrees = pt.rot + pt.vr * age, pivot = pos) {
-                        drawPath(starPath(pos, sz * 2.7f, sz * 0.46f, points = 4, rotationDeg = 0f), pal.light.copy(alpha = a), blendMode = BlendMode.Plus)
-                        drawPath(starPath(pos, sz * 2.0f, sz * 0.30f, points = 4, rotationDeg = 45f), pal.main.copy(alpha = a * 0.92f), blendMode = BlendMode.Plus)
+                        drawStarFx(pos, sz * 2.7f, sz * 0.46f, pal.light.copy(alpha = a), BlendMode.Plus)
+                        drawStarFx(pos, sz * 2.0f, sz * 0.30f, pal.main.copy(alpha = a * 0.92f), BlendMode.Plus, rotDeg = -45f)
                     }
                     drawCircle(Color.White.copy(alpha = a), radius = sz * 0.50f, center = pos)
+                }
+                6 -> {
+                    // v16 4각 별빛 스파클: 반짝이는 별 + 가산광 글로, 천천히 감속하며 흩어진다
+                    val sz = pt.size * g.s * (0.80f + 0.85f * (1f - q))
+                    val twinkle = 0.62f + 0.38f * sin(age * 22f + pt.rot * 0.11f)
+                    drawCircle(pal.glow.copy(alpha = a * 0.42f * twinkle), radius = sz * 3.4f, center = pos, blendMode = BlendMode.Plus)
+                    rotate(degrees = pt.rot + pt.vr * age, pivot = pos) {
+                        drawStarFx(pos, sz * 3.1f, sz * 0.42f * (0.75f + 0.35f * twinkle), pal.light.copy(alpha = a * twinkle), BlendMode.Plus)
+                        drawStarFx(pos, sz * 2.0f, sz * 0.30f, Color.White.copy(alpha = a), BlendMode.Plus, rotDeg = -45f)
+                    }
+                    drawCircle(Color.White.copy(alpha = a), radius = sz * 0.42f, center = pos, blendMode = BlendMode.Plus)
+                }
+                7 -> {
+                    // v16 각진 유리 슬리버: 길쭉한 삼각 결정 파편이 회전하며 반사광을 번뜩인다
+                    val sz = pt.size * g.s * (0.55f + 0.55f * (1f - q))
+                    val glint = 0.5f + 0.5f * sin(age * 30f + pt.rot * 0.07f)
+                    drawCircle(pal.glow.copy(alpha = a * 0.26f), radius = sz * 2.0f, center = pos, blendMode = BlendMode.Plus)
+                    rotate(degrees = pt.rot + pt.vr * age, pivot = pos) {
+                        val sliver = shardPath.apply {
+                            rewind()
+                            moveTo(pos.x, pos.y - sz * 1.55f)
+                            lineTo(pos.x + sz * 0.48f, pos.y + sz * 0.15f)
+                            lineTo(pos.x - sz * 0.10f, pos.y + sz * 1.45f)
+                            lineTo(pos.x - sz * 0.44f, pos.y - sz * 0.15f)
+                            close()
+                        }
+                        drawPath(sliver, pal.light.copy(alpha = a))
+                        val facet = facetPath.apply {
+                            rewind()
+                            moveTo(pos.x, pos.y - sz * 1.55f)
+                            lineTo(pos.x + sz * 0.48f, pos.y + sz * 0.15f)
+                            lineTo(pos.x - sz * 0.10f, pos.y + sz * 1.45f)
+                            close()
+                        }
+                        drawPath(facet, pal.dark.copy(alpha = a * 0.44f))
+                        drawPath(sliver, Color.White.copy(alpha = a * 0.72f), style = Stroke(width = sz * 0.10f), blendMode = BlendMode.Plus)
+                        drawCircle(
+                            color = Color.White.copy(alpha = a * (0.45f + 0.55f * glint)),
+                            radius = sz * 0.28f,
+                            center = Offset(pos.x - sz * 0.08f, pos.y - sz * 0.55f),
+                            blendMode = BlendMode.Plus,
+                        )
+                    }
                 }
                 else -> Unit
             }
@@ -627,10 +719,32 @@ fun BoardCanvas(
             }
         }
 
-        // ---- 떠오르는 점수 숫자 ----
+        // ---- 떠오르는 점수 숫자 · v16 폭발 파문 +1 ----
         for (f in session.floaters) {
-            val p = ((tick - f.startMs) / 620f).coerceIn(0f, 1f)
             val c0 = g.center(f.cellIndex)
+            if (f.kind == FLOATER_KIND_PLUS_ONE) {
+                // v16: +1 을 받은 타일 위에 선명하게 톡 튀어 오르는 `+1`
+                val p = ((tick - f.startMs) / 580f).coerceIn(0f, 1f)
+                val rise = g.r * (0.18f + 1.10f * easeOutCubic(p))
+                val a = (1f - p * p * p).coerceIn(0f, 1f)
+                val sc = 0.72f + 0.50f * easeOutBack((p / 0.22f).coerceAtMost(1f))
+                val pal = f.color.palette()
+                val sizePx = g.r * 0.78f * sc
+                val fx = c0.x
+                val fy = c0.y - rise
+                drawCircle(pal.glow.copy(alpha = 0.42f * a), radius = sizePx * 0.95f, center = Offset(fx, fy), blendMode = BlendMode.Plus)
+                drawOutlinedText(
+                    text = f.text,
+                    cx = fx,
+                    cy = fy,
+                    sizePx = sizePx,
+                    fill = Color.White.copy(alpha = a),
+                    stroke = pal.dark.copy(alpha = a),
+                    strokeWidthPx = sizePx * 0.26f,
+                )
+                continue
+            }
+            val p = ((tick - f.startMs) / 620f).coerceIn(0f, 1f)
             val rise = g.r * (0.35f + 1.55f * easeOutCubic(p))
             val a = (1f - p * p * p).coerceIn(0f, 1f)
             val scale = 0.75f + 0.35f * easeOutBack((p / 0.22f).coerceAtMost(1f))
@@ -664,34 +778,7 @@ fun BoardCanvas(
             }
         }
 
-        // ---- 연쇄 묶음 배너 ----
-        session.banner?.let { b ->
-            val p = ((tick - b.startMs) / b.durationMs.toFloat()).coerceIn(0f, 1f)
-            val appear = easeOutBack((p / 0.22f).coerceAtMost(1f))
-            val fade = if (p > 0.72f) 1f - (p - 0.72f) / 0.28f else 1f
-            val a = fade.coerceIn(0f, 1f)
-            val cy = g.cy - g.s * 0.5f
-            val size = g.r * (1.0f + 0.75f * appear)
-            drawOutlinedText(
-                text = "${b.burstSize}연쇄!",
-                cx = g.cx,
-                cy = cy,
-                sizePx = size,
-                fill = GT.GoldLight.copy(alpha = a),
-                stroke = Color(0xF0031116).copy(alpha = a),
-                strokeWidthPx = size * 0.18f,
-            )
-            val subSize = g.r * 0.64f
-            drawOutlinedText(
-                text = "+${b.scoreGained}",
-                cx = g.cx,
-                cy = cy + g.r * 0.92f,
-                sizePx = subSize,
-                fill = GT.Gold.copy(alpha = a),
-                stroke = Color(0xF0031116).copy(alpha = a),
-                strokeWidthPx = subSize * 0.18f,
-            )
-        }
+        // (v16: 연쇄 묶음 배너는 GameScreen 루트의 게임풍 콤보 말풍선 ComboBubbleOverlay 가 그린다.)
 
         // ---- 거부된 칸 붉은 테두리 ----
         if (shake != null && shake.kind == ShakeKind.CELL) {
@@ -711,8 +798,10 @@ fun BoardCanvas(
 }
 
 /**
- * 폭발 충격파 링 (v10 강화): `BlendMode.Plus` 가산광 빛 플레어 + 십자 렌즈 섬광 + 바깥으로 퍼지는 빛 고리.
+ * 폭발 충격파 링 (v16 이중 충격파): `BlendMode.Plus` 가산광 빛 플레어 + 십자 렌즈 섬광 +
+ * ① 폭발 중심에서 빠르게 팽창하는 **보석 색상의 밝은 빛 링** ② 살짝 늦게 따라 퍼지는 **외곽 유리 광채 링**.
  * 연쇄(strength ≥ 2)면 두 겹의 회전하는 무지갯빛 프리즘 스펙트럼 링과 부챗살 광선이 영롱하게 번진다.
+ * 별 Path 는 재사용 버퍼(`drawStarFx`)로 그려 프레임당 할당을 줄인다.
  */
 private fun DrawScope.drawRingFx(g: BoardGeom, rg: RingFx, tick: Long, beamScratch: Path = Path()) {
     val p = ((tick - rg.startMs) / rg.durationMs.toFloat())
@@ -723,7 +812,6 @@ private fun DrawScope.drawRingFx(g: BoardGeom, rg: RingFx, tick: Long, beamScrat
     val ease = easeOutCubic(p)
     val a = (1f - p) * (1f - p)
     val aSoft = 1f - p
-    val r0 = g.r * (0.55f + (1.35f + 0.28f * strength) * ease)
     val glowCol = if (strength >= 2) Color(0xFFFFE08A) else pal?.light ?: Color.White
     val coreCol = if (strength >= 2) Color(0xFFFFF3C8) else pal?.glow ?: Color.White
 
@@ -785,39 +873,70 @@ private fun DrawScope.drawRingFx(g: BoardGeom, rg: RingFx, tick: Long, beamScrat
     )
     // 가운데 4각 별 섬광
     val starR = g.r * (0.62f + 0.16f * strength) * (0.55f + 0.55f * (1f - p))
-    drawPath(starPath(c, starR * 1.55f, starR * 0.10f, points = 4, rotationDeg = 0f), Color.White.copy(alpha = 0.75f * a), blendMode = BlendMode.Plus)
-    drawPath(starPath(c, starR * 0.95f, starR * 0.12f, points = 4, rotationDeg = 45f), glowCol.copy(alpha = 0.55f * a), blendMode = BlendMode.Plus)
+    drawStarFx(c, starR * 1.55f, starR * 0.10f, Color.White.copy(alpha = 0.75f * a), BlendMode.Plus, rotDeg = -90f)
+    drawStarFx(c, starR * 0.95f, starR * 0.12f, glowCol.copy(alpha = 0.55f * a), BlendMode.Plus, rotDeg = -45f)
 
-    // ---- 퍼지는 빛 고리 (가산광) ----
+    // ---- v16 이중 충격파 링 ----
+    // ① 폭발 중심에서 빠르게 팽창하는 보석 색상의 밝은 빛 링
+    val innerP = p
+    val innerEase = easeOutCubic(innerP)
+    val innerR = g.r * (0.46f + (1.38f + 0.30f * strength) * innerEase)
+    val innerA = (1f - innerP) * (1f - innerP)
+    val innerCol = pal?.light ?: Color.White
     drawCircle(
-        color = glowCol.copy(alpha = 0.85f * a),
-        radius = r0,
+        color = innerCol.copy(alpha = 0.92f * innerA),
+        radius = innerR,
         center = c,
-        style = Stroke(width = g.r * 0.12f * (0.7f + 0.22f * strength) * a + 1f),
+        style = Stroke(width = (g.r * 0.15f * innerA + 1.5f) * (0.85f + 0.10f * strength)),
         blendMode = BlendMode.Plus,
     )
     drawCircle(
-        color = Color.White.copy(alpha = 0.55f * a),
-        radius = r0 * 0.94f,
+        color = Color.White.copy(alpha = 0.86f * innerA),
+        radius = innerR * 0.965f,
         center = c,
-        style = Stroke(width = g.r * 0.045f * a + 1f),
+        style = Stroke(width = g.r * 0.055f * innerA + 1f),
         blendMode = BlendMode.Plus,
     )
     drawCircle(
-        color = (pal?.light ?: Color.White).copy(alpha = 0.50f * a),
-        radius = r0 * 0.70f,
+        color = (pal?.main ?: glowCol).copy(alpha = 0.44f * innerA),
+        radius = innerR * 0.90f,
         center = c,
-        style = Stroke(width = g.r * 0.06f * a + 1f),
+        style = Stroke(width = g.r * 0.06f * innerA + 1f),
+        blendMode = BlendMode.Plus,
     )
-    // 유리 굴절 반짝이: 고리 둘레를 따라 작은 빛 알갱이가 튄다
+
+    // ② 살짝 늦게 따라 퍼지는 외곽 유리 광채 링 (흰빛 유리 굴절 + 보석 빛 후광)
+    val outerDelay = 0.12f
+    if (p > outerDelay) {
+        val outerP = ((p - outerDelay) / (1f - outerDelay)).coerceIn(0f, 1f)
+        val outerEase = easeOutCubic(outerP)
+        val outerR = g.r * (0.50f + (1.78f + 0.34f * strength) * outerEase)
+        val outerA = (1f - outerP) * (1f - outerP)
+        drawCircle(
+            color = Color(0xFFF2FFFC).copy(alpha = 0.74f * outerA),
+            radius = outerR,
+            center = c,
+            style = Stroke(width = g.r * 0.085f * outerA + 1f),
+            blendMode = BlendMode.Plus,
+        )
+        drawCircle(
+            color = (pal?.glow ?: glowCol).copy(alpha = 0.40f * outerA),
+            radius = outerR * 1.07f,
+            center = c,
+            style = Stroke(width = g.r * 0.12f * outerA + 1f),
+            blendMode = BlendMode.Plus,
+        )
+    }
+
+    // 유리 굴절 반짝이: 안쪽 빛 링 둘레를 따라 작은 빛 알갱이가 튄다
     if (pal != null) {
         val glintCount = 8 + 2 * strength
         for (k in 0 until glintCount) {
             val ang = Math.toRadians((k * 360.0 / glintCount + (rg.startMs % 360)).toDouble()).toFloat()
-            val gx = c.x + cos(ang) * r0
-            val gy = c.y + sin(ang) * r0
+            val gx = c.x + cos(ang) * innerR
+            val gy = c.y + sin(ang) * innerR
             drawCircle(
-                color = (if (k % 2 == 0) Color.White else pal.light).copy(alpha = 0.62f * a),
+                color = (if (k % 2 == 0) Color.White else pal.light).copy(alpha = 0.66f * innerA),
                 radius = g.r * (0.045f + 0.018f * (k % 3)) * aSoft + 0.5f,
                 center = Offset(gx, gy),
                 blendMode = BlendMode.Plus,
@@ -827,7 +946,7 @@ private fun DrawScope.drawRingFx(g: BoardGeom, rg: RingFx, tick: Long, beamScrat
     if (strength >= 2) {
         // 연쇄 강조: 육각 파문 테두리
         drawPath(
-            path = hexPath(c, r0 * 0.95f),
+            path = hexPath(c, innerR * 0.95f),
             color = glowCol.copy(alpha = 0.42f * a),
             style = Stroke(width = g.r * 0.07f * a + 1f, join = StrokeJoin.Round),
             blendMode = BlendMode.Plus,
@@ -845,7 +964,7 @@ private fun DrawScope.drawRingFx(g: BoardGeom, rg: RingFx, tick: Long, beamScrat
                     colors = rainbow.map { it.copy(alpha = 0.82f * a) } + rainbow.first().copy(alpha = 0.82f * a),
                     center = c,
                 ),
-                radius = r0 * 1.12f,
+                radius = innerR * 1.12f,
                 center = c,
                 style = Stroke(width = g.r * 0.085f * a + 1f),
                 blendMode = BlendMode.Plus,
@@ -857,7 +976,7 @@ private fun DrawScope.drawRingFx(g: BoardGeom, rg: RingFx, tick: Long, beamScrat
                     colors = rainbow.map { it.copy(alpha = 0.55f * a) } + rainbow.first().copy(alpha = 0.55f * a),
                     center = c,
                 ),
-                radius = r0 * 1.32f,
+                radius = innerR * 1.32f,
                 center = c,
                 style = Stroke(width = g.r * 0.045f * a + 1f),
                 blendMode = BlendMode.Plus,
@@ -865,21 +984,21 @@ private fun DrawScope.drawRingFx(g: BoardGeom, rg: RingFx, tick: Long, beamScrat
         }
         drawCircle(
             color = Color.White.copy(alpha = 0.55f * a),
-            radius = r0 * 1.12f,
+            radius = innerR * 1.12f,
             center = c,
             style = Stroke(width = g.r * 0.022f * a + 0.5f),
             blendMode = BlendMode.Plus,
         )
         // 무지갯빛 광선 부챗살
         val rayCount = 8 + 2 * (strength - 2).coerceAtMost(3)
-        val beamLen = r0 * (1.55f + 0.18f * (strength - 2))
+        val beamLen = innerR * (1.55f + 0.18f * (strength - 2))
         for (k in 0 until rayCount) {
             val angCenter = Math.toRadians((k * 360.0 / rayCount + (tick - rg.startMs) * 0.03 + 180.0 / rayCount).toDouble()).toFloat()
             val half = 0.075f + 0.014f * strength
             val rc = rainbow[k % rainbow.size]
             val beam = beamScratch.apply {
                 rewind()
-                moveTo(c.x + cos(angCenter) * r0 * 0.42f, c.y + sin(angCenter) * r0 * 0.42f)
+                moveTo(c.x + cos(angCenter) * innerR * 0.42f, c.y + sin(angCenter) * innerR * 0.42f)
                 lineTo(c.x + cos(angCenter - half) * beamLen, c.y + sin(angCenter - half) * beamLen)
                 lineTo(c.x + cos(angCenter + half) * beamLen, c.y + sin(angCenter + half) * beamLen)
                 close()
@@ -895,12 +1014,132 @@ private fun DrawScope.drawRingFx(g: BoardGeom, rg: RingFx, tick: Long, beamScrat
             )
         }
         // 꼭대기 프리즘 섬광
-        drawPath(
-            path = starPath(c, starR * 1.25f, starR * 0.14f, points = 4, rotationDeg = 20f),
-            color = rainbow[strength % rainbow.size].copy(alpha = 0.62f * a),
-            blendMode = BlendMode.Plus,
-        )
+        drawStarFx(c, starR * 1.25f, starR * 0.14f, rainbow[strength % rainbow.size].copy(alpha = 0.62f * a), BlendMode.Plus, rotDeg = -70f)
     }
+}
+
+/** v16: Path 할당 없이 4각 별을 그리는 재사용 버퍼. 모든 그리기는 메인 스레드에서 순서대로 일어난다. */
+private val fxStarPathBuf = Path()
+
+private fun DrawScope.drawStarFx(
+    center: Offset,
+    outer: Float,
+    inner: Float,
+    color: Color,
+    blend: BlendMode = BlendMode.SrcOver,
+    rotDeg: Float = -90f,
+) {
+    if (outer <= 0.2f || color.alpha <= 0.004f) return
+    buildStarInto(fxStarPathBuf, center, outer, inner, points = 4, rotationDeg = rotDeg)
+    drawPath(fxStarPathBuf, color, blendMode = blend)
+}
+
+/**
+ * v16 착지·합체·+1 물결 링: 타일 중심에서 보석 빛의 둥근 물결이 퍼지며 잦아든다.
+ * 꼭섯짝 방향에 작은 빛 티끌이 함께 튄다(BlendMode.Plus).
+ */
+private fun DrawScope.drawLandingRingFx(g: BoardGeom, lr: LandingRingFx, tick: Long) {
+    val v = landingRingVisual(lr, tick)
+    if (!v.active || v.alpha <= 0.005f) return
+    val c = g.center(lr.cellIndex)
+    val pal = lr.color.palette()
+    val rad = g.r * v.radiusFraction
+    drawCircle(pal.glow.copy(alpha = 0.16f * v.alpha), radius = rad * 0.92f, center = c, blendMode = BlendMode.Plus)
+    drawCircle(
+        color = pal.light.copy(alpha = 0.88f * v.alpha),
+        radius = rad,
+        center = c,
+        style = Stroke(width = g.r * 0.10f * v.thickness + 1f),
+        blendMode = BlendMode.Plus,
+    )
+    drawCircle(
+        color = Color.White.copy(alpha = 0.68f * v.alpha),
+        radius = rad * 0.93f,
+        center = c,
+        style = Stroke(width = g.r * 0.035f * v.thickness + 0.6f),
+        blendMode = BlendMode.Plus,
+    )
+    if (v.progress < 0.6f) {
+        val a = (1f - v.progress / 0.6f) * v.alpha
+        for (k in 0 until 6) {
+            val ang = Math.toRadians(k * 60.0 - 90.0).toFloat()
+            val rr = rad * 0.97f
+            drawCircle(
+                color = pal.glow.copy(alpha = 0.60f * a),
+                radius = g.r * 0.045f * (1f - v.progress) + 0.5f,
+                center = Offset(c.x + cos(ang) * rr, c.y + sin(ang) * rr),
+                blendMode = BlendMode.Plus,
+            )
+        }
+    }
+}
+
+/**
+ * v16 임팩트 플래시: 10개 폭발 순간 폭발 칸에서 하얀 코어 → 보석 빛 방사광 + 십자 섬광 + 4각 별.
+ * 연쇄가 오를수록 밝고 넓으며 오래 번쩍인다(BlendMode.Plus).
+ */
+private fun DrawScope.drawImpactFlashFx(g: BoardGeom, fl: ImpactFlashFx, tick: Long) {
+    val v = impactFlashVisual(fl, tick)
+    if (!v.active || v.intensity <= 0.005f) return
+    val c = g.center(fl.cellIndex)
+    val pal = fl.color.palette()
+    val rad = g.r * 1.55f * v.radiusScale
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.95f * v.intensity),
+                pal.light.copy(alpha = 0.78f * v.intensity),
+                pal.glow.copy(alpha = 0.34f * v.intensity),
+                Color.Transparent,
+            ),
+            center = c,
+            radius = rad,
+        ),
+        radius = rad,
+        center = c,
+        blendMode = BlendMode.Plus,
+    )
+    val len = g.r * (1.8f + 0.35f * fl.order) * (0.75f + 0.35f * v.progress)
+    val w = g.r * 0.16f * v.intensity + 1f
+    drawLine(
+        brush = Brush.horizontalGradient(
+            colors = listOf(
+                Color.Transparent,
+                pal.light.copy(alpha = 0.85f * v.intensity),
+                Color.White.copy(alpha = 0.95f * v.intensity),
+                pal.light.copy(alpha = 0.85f * v.intensity),
+                Color.Transparent,
+            ),
+            startX = c.x - len,
+            endX = c.x + len,
+        ),
+        start = Offset(c.x - len, c.y),
+        end = Offset(c.x + len, c.y),
+        strokeWidth = w,
+        cap = StrokeCap.Round,
+        blendMode = BlendMode.Plus,
+    )
+    drawLine(
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                Color.Transparent,
+                pal.light.copy(alpha = 0.70f * v.intensity),
+                Color.White.copy(alpha = 0.88f * v.intensity),
+                pal.light.copy(alpha = 0.70f * v.intensity),
+                Color.Transparent,
+            ),
+            startY = c.y - len * 0.72f,
+            endY = c.y + len * 0.72f,
+        ),
+        start = Offset(c.x, c.y - len * 0.72f),
+        end = Offset(c.x, c.y + len * 0.72f),
+        strokeWidth = w * 0.8f,
+        cap = StrokeCap.Round,
+        blendMode = BlendMode.Plus,
+    )
+    val starR = g.r * (0.75f + 0.12f * fl.order) * (0.55f + 0.55f * (1f - v.progress))
+    drawStarFx(c, starR * 1.60f, starR * 0.12f, Color.White.copy(alpha = 0.85f * v.intensity), BlendMode.Plus, rotDeg = -90f)
+    drawStarFx(c, starR * 0.95f, starR * 0.14f, pal.light.copy(alpha = 0.65f * v.intensity), BlendMode.Plus, rotDeg = -45f)
 }
 
 /** 보드 뒤의 온실 빛무리 + 돔 아치 + 떠다니는 빛 입자 + 따스한 햇살 줄기. */

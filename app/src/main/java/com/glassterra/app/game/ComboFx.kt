@@ -12,8 +12,9 @@ import kotlin.math.sin
  *
  * - **화면 미세 흔들림**([ScreenShakeFx]): 일반 폭발은 아주 가볍고 쫀득한 1~2dp·약 120ms,
  *   2연쇄 이상은 3~5dp·약 220ms 의 탄성(스프링) 흔들림.
- * - **플로팅 콤보 텍스트**([FloatingComboFx]): 2연쇄 `2연쇄! ✨` · 3연쇄 `3연쇄! 🌈` ·
- *   4연쇄 이상 `대폭발! xN 💎`. 터진 칸 위에서 떠오르며 스케일 팝업 → 페이드 아웃(약 850ms).
+ * - **콤보 말풍선**([ComboBubbleFx]): 1연쇄 단발 폭발은 가벼운 `BLAST!`, 2연쇄는 금빛 `2 COMBO! ✨`,
+ *   3연쇄는 에메랄드·무지개 `3 COMBO! 🌈`, 4연쇄 이상은 대형 황금 배너 `MEGA CHAIN xN! 💎`.
+ *   두꺼운 외곽선·금빛 테두리·광택이 있는 캐주얼 스토어 게임풍 말풍선이 스프링(1.18 → 0.94 → 1.0)으로 팡 튀어 오른다.
  * - **연쇄 스파크**(`spawnChainSunSparks`): 연쇄가 오를수록 황금 햇살 스파크(kind 4)와
  *   무지개 프리즘 스파크(kind 5)를 더 선명하게 추가한다.
  *
@@ -31,10 +32,16 @@ object ComboTiming {
     const val CHAIN_SHAKE_MIN_DP = 3.0f
     /** 2연쇄 이상 흔들림 최대 진폭(dp). */
     const val CHAIN_SHAKE_MAX_DP = 5.0f
-    /** 플로팅 콤보 텍스트가 떠오르며 사라지기까지의 시간(ms). */
-    const val FLOATING_COMBO_MS = 850L
-    /** 플로팅 콤보 텍스트가 칸 위에서 떠오르는 최대 거리(보드 칸 반지름 r 배수). */
-    const val FLOATING_COMBO_RISE_R = 2.5f
+    /** 콤보 말풍선 지속(ms) — 단발 BLAST! → 2연쇄 → 3연쇄 → 4연쇄 이상 MEGA 배너. */
+    const val BUBBLE_BLAST_MS = 640L
+    const val BUBBLE_COMBO2_MS = 920L
+    const val BUBBLE_COMBO3_MS = 1040L
+    const val BUBBLE_MEGA_MS = 1240L
+    /** 콤보 말풍선 스프링 오버슈트·언더슈트 배율. */
+    const val BUBBLE_PEAK_SCALE = 1.18f
+    const val BUBBLE_DIP_SCALE = 0.94f
+    /** 콤보 말풍선이 등장하며 기울며 흔들리는 최대 각도(도). */
+    const val BUBBLE_WOBBLE_DEG = 7f
 
     internal const val NORMAL_NORM = 1.3121f
     internal const val ELASTIC_NORM = 1.3448f
@@ -130,113 +137,118 @@ fun screenShakeOffset(fx: ScreenShakeFx?, nowMs: Long): ShakeOffset {
     }
 }
 
-/** 플로팅 콤보 텍스트의 색·스타일. */
-enum class ComboStyle {
-    NONE,
+/** 콤보 말풍선 등급 — 가벼운 BLAST! · 금빛 2 COMBO · 에메랄드/무지개 3 COMBO · 대형 황금 MEGA CHAIN 배너. */
+enum class ComboBubbleTier { BLAST, COMBO2, COMBO3, MEGA }
 
-    /** 2연쇄 — 금빛/민트 글로우. */
-    GOLD_MINT,
-
-    /** 3연쇄 — 무지개 스펙트럼. */
-    RAINBOW,
-
-    /** 4연쇄 이상 — 대폭발, 다이아몬드 프리즘. */
-    DIAMOND,
-}
-
-/** 터진 칸 위에서 떠오르는 콤보 텍스트 한 줄. */
-data class FloatingComboFx(
+/** 연쇄 순간 보드 위쪽에 통통 튀어 오르는 게임풍 콤보 말풍선 한 개. */
+data class ComboBubbleFx(
     val text: String,
     val order: Int,
-    val style: ComboStyle,
-    val cellIndex: Int,
+    val tier: ComboBubbleTier,
     val startMs: Long,
-    val durationMs: Long = ComboTiming.FLOATING_COMBO_MS,
+    val durationMs: Long = comboBubbleDurationFor(order),
+    /** 연쇄 묶음 요약 점수(`+600`). ChainStart 가 도착하면 채워진다. */
+    val scoreGained: Int? = null,
 )
 
-/** 연쇄 순서별 플로팅 콤보 문구. 1연쇄(일반 폭발)는 없음. */
-fun comboTextFor(order: Int): String? = when {
-    order <= 1 -> null
-    order == 2 -> "2연쇄! ✨"
-    order == 3 -> "3연쇄! 🌈"
-    else -> "대폭발! x$order 💎"
+/** 연쇄 순서별 콤보 말풍선 문구. */
+fun comboBubbleText(order: Int): String = when {
+    order <= 1 -> "BLAST!"
+    order == 2 -> "2 COMBO! ✨"
+    order == 3 -> "3 COMBO! 🌈"
+    else -> "MEGA CHAIN x$order! 💎"
 }
 
-/** 연쇄 순서별 플로팅 콤보 스타일. */
-fun comboStyleFor(order: Int): ComboStyle = when {
-    order <= 1 -> ComboStyle.NONE
-    order == 2 -> ComboStyle.GOLD_MINT
-    order == 3 -> ComboStyle.RAINBOW
-    else -> ComboStyle.DIAMOND
+/** 연쇄 순서별 콤보 말풍선 등급. */
+fun comboBubbleTier(order: Int): ComboBubbleTier = when {
+    order <= 1 -> ComboBubbleTier.BLAST
+    order == 2 -> ComboBubbleTier.COMBO2
+    order == 3 -> ComboBubbleTier.COMBO3
+    else -> ComboBubbleTier.MEGA
 }
 
-/** [order] 연쇄가 [cellIndex] 칸에서 터졌을 때 만들 플로팅 콤보(2연쇄 미만이면 null). */
-fun floatingComboFor(order: Int, cellIndex: Int, startMs: Long): FloatingComboFx? {
-    val text = comboTextFor(order) ?: return null
-    return FloatingComboFx(
-        text = text,
+/** 연쇄 순서별 말풍선이 머무는 시간(ms). */
+fun comboBubbleDurationFor(order: Int): Long = when {
+    order <= 1 -> ComboTiming.BUBBLE_BLAST_MS
+    order == 2 -> ComboTiming.BUBBLE_COMBO2_MS
+    order == 3 -> ComboTiming.BUBBLE_COMBO3_MS
+    else -> ComboTiming.BUBBLE_MEGA_MS
+}
+
+/** [order] 연쇄가 터졌을 때 띄울 콤보 말풍선(1 미만이면 null). */
+fun comboBubbleFor(order: Int, startMs: Long, scoreGained: Int? = null): ComboBubbleFx? {
+    if (order < 1) return null
+    return ComboBubbleFx(
+        text = comboBubbleText(order),
         order = order,
-        style = comboStyleFor(order),
-        cellIndex = cellIndex,
+        tier = comboBubbleTier(order),
         startMs = startMs,
+        durationMs = comboBubbleDurationFor(order),
+        scoreGained = scoreGained,
     )
 }
 
-/** [nowMs] 시점의 플로팅 콤보 텍스트 상태(보간값). */
-data class ComboTextVisual(
+/** [nowMs] 시점의 콤보 말풍선 보간값. */
+data class ComboBubbleVisual(
     val active: Boolean,
     /** 0..1 전체 진행도. */
     val progress: Float,
-    /** 0..1 위로 떠오른 정도. */
-    val riseFraction: Float,
-    /** 스케일(0.55배에서 톡 튀어 1.2배 안팎을 찍고 1배로 자리 잡는다). */
+    /** 스프링 스케일 — 0.42 → 1.18(팡) → 0.94 → 1.0 → 퇴장 시 살짝 오므라든다. */
     val scale: Float,
     /** 투명도 0..1. */
     val alpha: Float,
+    /** 통통 튀는 좌우 기울기(도). */
+    val wobbleDeg: Float,
+    /** 스치는 광택 진행도 0..1. */
+    val shine: Float,
 )
 
 /**
- * 플로팅 콤보 텍스트의 진행 상태.
- * - 0~18%: 0.55배 → 1.24배(+연쇄 보너스)로 톡 튀어 오른 뒤 1.0배로 자리 잡는다.
- * - 3연쇄부터는 스케일 바운스가 더 크다.
- * - 떠오름은 easeOutCubic, 투명도는 앞 10%에 켜지고 뒤 30%에서 사라진다.
+ * 콤보 말풍선의 스프링 팝·기울기·페이드 상태.
+ * - 등장(0~32%): 0.42 → 1.18(오버슈트) → 0.94(언더슈트) → 1.0 자리 잡음.
+ * - 통통 튀는 기울기: 앞 45% 동안 좌우로 흔들리며 0 으로 잦아든다(최대 7도).
+ * - 퇴장(마지막 18%): 살짝 오므라들며 사라진다.
  */
-fun floatingComboVisual(fx: FloatingComboFx, nowMs: Long): ComboTextVisual {
+fun comboBubbleVisual(fx: ComboBubbleFx, nowMs: Long): ComboBubbleVisual {
     val age = nowMs - fx.startMs
     if (age < 0L || age > fx.durationMs) {
-        return ComboTextVisual(active = false, progress = 0f, riseFraction = 0f, scale = 1f, alpha = 0f)
+        return ComboBubbleVisual(active = false, progress = 0f, scale = 1f, alpha = 0f, wobbleDeg = 0f, shine = 0f)
     }
     val p = (age / fx.durationMs.toFloat()).coerceIn(0f, 1f)
-    val pop = (p / 0.18f).coerceIn(0f, 1f)
-    val peakScale = 1.24f + 0.10f * (fx.order - 2).coerceIn(0, 2)
-    val baseScale = if (pop < 0.55f) {
-        val q = pop / 0.55f
-        0.55f + (peakScale - 0.55f) * easeOutCubicLocal(q)
-    } else {
-        val q = (pop - 0.55f) / 0.45f
-        peakScale + (1f - peakScale) * easeOutCubicLocal(q)
+    val popP = (p / 0.32f).coerceIn(0f, 1f)
+    val springScale = when {
+        popP < 0.34f -> {
+            val q = popP / 0.34f
+            0.42f + (ComboTiming.BUBBLE_PEAK_SCALE - 0.42f) * easeOutCubicJuice(q)
+        }
+        popP < 0.68f -> {
+            val q = (popP - 0.34f) / 0.34f
+            ComboTiming.BUBBLE_PEAK_SCALE +
+                (ComboTiming.BUBBLE_DIP_SCALE - ComboTiming.BUBBLE_PEAK_SCALE) * easeInOutQuadJuice(q)
+        }
+        else -> {
+            val q = (popP - 0.68f) / 0.32f
+            ComboTiming.BUBBLE_DIP_SCALE + (1f - ComboTiming.BUBBLE_DIP_SCALE) * easeOutCubicJuice(q)
+        }
     }
-    val scale = when {
-        p < 0.18f -> baseScale
-        else -> 1f
-    }
-    val fadeIn = (p / 0.10f).coerceIn(0f, 1f)
-    val fadeOut = ((1f - p) / 0.30f).coerceIn(0f, 1f)
+    val outP = ((p - 0.82f) / 0.18f).coerceIn(0f, 1f)
+    val finalScale = if (p > 0.82f) springScale * (1f - 0.08f * easeInOutQuadJuice(outP)) else springScale
+    val fadeIn = (p / 0.07f).coerceIn(0f, 1f)
+    val fadeOut = 1f - outP
     val alpha = (fadeIn * fadeOut).coerceIn(0f, 1f)
-    val rise = easeOutCubicLocal(p)
-    return ComboTextVisual(
+    val wobP = (p / 0.45f).coerceIn(0f, 1f)
+    val wobble = if (wobP < 1f) {
+        ComboTiming.BUBBLE_WOBBLE_DEG * (1f - wobP) * sin(wobP * Math.PI.toFloat() * 3f)
+    } else 0f
+    val shine = ((p - 0.10f) / 0.30f).coerceIn(0f, 1f)
+    return ComboBubbleVisual(
         active = true,
         progress = p,
-        riseFraction = rise,
-        scale = scale,
+        scale = finalScale,
         alpha = alpha,
+        wobbleDeg = wobble,
+        shine = shine,
     )
-}
-
-private fun easeOutCubicLocal(t: Float): Float {
-    val x = t.coerceIn(0f, 1f)
-    val inv = 1f - x
-    return 1f - inv * inv * inv
 }
 
 /**
