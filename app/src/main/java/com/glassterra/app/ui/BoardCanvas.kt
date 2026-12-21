@@ -305,7 +305,15 @@ fun BoardCanvas(
                             style = Stroke(width = ringW * 1.35f),
                         )
                         if (tile.isPrism) {
-                            drawPrismGem(center, g.r, scale = 0.92f, alpha = 0.62f, glow = 0.35f, ambient = ambient)
+                            drawCachedPrism(
+                                cache = spriteCache,
+                                center = center,
+                                r = g.r,
+                                scale = 0.92f,
+                                alpha = 0.62f,
+                                glow = 0.35f,
+                                ambient = ambient,
+                            )
                         } else {
                             val previewColor = cell?.color ?: tile.color!!
                             drawCachedGem(

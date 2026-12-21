@@ -90,6 +90,19 @@ fun hubRibbonName(chapter: HubChapter): String = chapter.labelEn
 fun hubRibbonBadgeText(chapter: HubChapter, starsOf: (Int) -> Int, unlocked: Boolean): String =
     if (unlocked) "⭐ ${hubChapterStars(chapter, starsOf)}/${hubChapterMaxStars(chapter)}" else "🔒 잠김"
 
+/**
+ * v15: 이름표 리본을 보여 줄 자리인지 — 가운데 선택된 돔만 이름을 보여 주고,
+ * 양옆 미니 돔(compact)은 가운데 이름표와 글자가 겹치지 않도록 이름표를 숨긴다.
+ */
+fun hubShowsNameRibbon(compact: Boolean): Boolean = !compact
+
+/**
+ * v15: 돔 아래 상태 배지 문구. 가운데 돔은 `⭐ 12/30` / `🔒 잠김`, 양옆 미니 돔은
+ * 이름표가 없으므로 더 짧게 `⭐ 12/30` / `🔒` 만 남긴다.
+ */
+fun hubDomeBadgeText(chapter: HubChapter, starsOf: (Int) -> Int, unlocked: Boolean, compact: Boolean): String =
+    if (compact) hubChapterBadgeText(chapter, starsOf, unlocked) else hubRibbonBadgeText(chapter, starsOf, unlocked)
+
 /** 챕터에 속한 스테이지 번호 범위(양끝 포함). */
 fun hubChapterStages(chapter: HubChapter): IntRange = chapter.stageFrom..chapter.stageTo
 

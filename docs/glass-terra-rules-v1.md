@@ -1651,3 +1651,56 @@ Galaxy S21 실기기 녹화 영상(`v0.8.0-guide`)에서 확인된 UI 겹침·�
 ```
 - APK: `downloads/glass-terra-v14-debug.apk` (`versionCode 14`, `versionName 1.0.0-rc3`, v2 서명 · v13 과 같은 디버그 인증서 SHA-256 `1c0db064…2e0b6`).
 - 실제 기기(에뮬레이터 포함) 실행·60fps 체감 확인은 이 작업 환경에 기기가 없어 **미확인**이다.
+
+---
+
+## 46장. v1.0.0-rc4 (v15) — 로비 이름표 정리 · AI 3D 보석 타일 에셋 업그레이드
+
+`v14` 실기기 영상에서 확인된 UI 2곳을 수정하고, 보석 타일을 AI 생성 3D 에셋으로 교체해 `BoardSpriteCache` 에 통합했다(규칙·스테이지·점수 밸런스·저장 키 변경 없음).
+
+### 46.1 구현 내용
+
+- **로비 양옆 미니 돔 이름표 겹침 제거** (`ui/StageSelectScreen.kt`, `ui/HubModel.kt`)
+  - `HubDomeSlot(compact = true)`(양옆 이전/다음 돔)는 `HubNameRibbon` 을 그리지 않고 이름표 높이(28dp)만큼의 `Spacer` 로 받침대 정렬을 유지한다. 잠금/상태 배지(`HubStarBadge`)만 남긴다.
+  - 가운데 돔만 영문 세리프 이름표(`Sunny Greenhouse` · `Autumn Garden` · `Moonlit Garden` · `Winter Garden`)를 보여 준다.
+  - 배지 문구: `hubDomeBadgeText(chapter, starsOf, unlocked, compact)` — 가운데는 `⭐ 12/30` / `🔒 잠김`, 양옆은 `⭐ 12/30` / `🔒`. `hubShowsNameRibbon(compact) = !compact`.
+  - 잠긴 돔은 가운데·양옆 모두 돔 중앙의 원형 자물쇠 배지(`🔒`)를 표시한다(양옆은 축소 비율 0.62 를 감안해 Box 54dp·글자 30sp 로 키워 시각 크기를 맞춤).
+- **온실 선택 화분 테두리 → 금빛/유리 글로우** (`ui/GreenhouseScreen.kt`)
+  - 선택된 식물 Column 의 `Modifier.glassPanel(corner = 16.dp, ...)`(반투명 네모 유리 패널+테두리)을 제거.
+  - `Modifier.selectedPotGlow { clock.nowMs }` 로 교체: ① 식물 뒤 은은한 금빛 타원 후광 ② 화분 몸통(h의 ~84%)에 `BlendMode.Plus` 둥근 금빛 광채 ③ 화분을 감싸는 유리빛 아치 하이라이트(둥근 곡선 스트로크). 2.1rad/s 로 천천히 숨 쉰다(그리기 단계에서만 clock 을 읽어 재구성 없음).
+- **AI 3D 보석 타일 에셋 5종** (`tools/art/gem_{coral,mint,blue,gold,prism}_raw.png`, `tools/gem_cutout.py`, `res/drawable-nodpi/gem_*.webp`)
+  - `images` 로 pointy-top 정육각형 유리 보석 4색(산호 #FF6F6A · 민트 #4FE0B0 · 블루 #4FB2FF · 골드 #FFCB4D)과 무지갯빛 프리즘(삼각 프리즘 문양)을 순백 배경으로 생성.
+  - `tools/gem_cutout.py`: 모서리 배경색 추정 → 가장자리 연결 순백만 flood-fill 제거(보석 내부 흰 하이라이트 보존) → 거리 변환 안티앨리어싱·흰 테두리 색 번짐 제거 → 정사각 512×512 RGBA WebP(PAD 1.2%, 프리즘은 채도 1.28 보정). 파일당 36~43KB.
+  - `GemAssets`(신규): 앱 시작 시 `BitmapFactory` 로 5종을 한 번만 디코딩(`inScaled = false`)해 `ImageBitmap` 으로 보관. `GlassTerraApp` 에서 `GemAssets.ensure(context)` 호출. 에셋이 없으면 기존 Canvas 벡터(`drawGemVector` · `drawPrismGemVector`)로 폴백.
+- **보석 렌더러·스프라이트 캐시 통합** (`ui/GemArt.kt` 신규, `ui/BoardSpriteCache.kt`, `ui/BoardCanvas.kt`, `ui/TrayCanvas.kt`, `ui/BoardArt.kt`)
+  - `drawGemFace`: AI 에셋을 앞면 육각 클립(반지름 R=0.90r) 안에 내용 높이 2R 이 되도록 `drawImage(filterQuality = High)` 로 그리고, 사선 유리 광택·하단 그늘·스페큘러·림 스트로크를 덧칠. 옆면(스택 두께)은 수량 1~9 에 따라 0.09R→0.36R 로 두꺼워지며 층 흔적·모서리 하이라이트·굴절 반사를 그린다. 수량 배지는 어두운 원판 + 흰 숫자 + 모서리 색맹 문양 배지, 트레이(`showCount=false`)는 어두운 외곽선을 깐 큰 문양.
+  - `BoardSpriteCache.gem()` 이 `drawGemFace` 를 스프라이트에 굽고, `prism()` 이 `drawPrismFace`(프리즘 에셋+글리터 별)를 캐시. `drawCachedGem` · `drawCachedPrism` 은 `drawImage` 1회 + 동적 링만 얹는다.
+  - **폭발 임박(8~9개)**: `gemIsExplosionImminent(count)` · `gemUrgentIntensity(count)`(8→0.55, 9→1.0). 배지 림을 금빛으로 바꾸고 `drawGemUrgentPulse` 가 외곽 육각 링 2겹·배지 테두리 광채(Plus)·9개일 때 보석 전체 달아오름을 매 프레임 맥동(스프라이트에는 굽지 않음).
+  - 프리즘은 `drawPrismShimmer` 로 0.7초마다 분홍·하늘·금빛 링 색이 바뀌며 돈다. 드래그 고스트(`GameScreen`), 색 선택 팝업, 게임 설명 시트의 `drawGem`/`drawPrismGem` 직접 호출도 같은 에셋 경로를 탄다.
+  - 색맹 보조 문양 유지(산호 원 · 민트 마름모 · 블루 물결 · 골드 별) — 트레이는 어두운 외곽선을 깔아 밝은 보석 면 위에서도 읽히게 함.
+
+### 46.2 구현 모듈·검증
+
+| 파일 | 변경·추가 |
+|---|---|
+| `ui/GemAssets.kt` | **신규** — 보석 에셋 리소스 매핑·1회 디코딩 캐시 |
+| `ui/GemArt.kt` | **신규** — `drawGemFace` · `drawGem` · `drawGemUrgentPulse` · `drawPrismFace` · `drawPrismShimmer` · `drawPrismGem` · `gemIsExplosionImminent` · `gemUrgentIntensity` |
+| `ui/BoardArt.kt` | 기존 벡터 `drawGem`·`drawPrismGem` 을 `drawGemVector`·`drawPrismGemVector`(폴백)로 이름 변경 |
+| `ui/BoardSpriteCache.kt` | `drawGemFace` 굽기, 프리즘 스프라이트 `prism()`/`drawCachedPrism`, 8~9 맥동 동적 오버레이 |
+| `ui/BoardCanvas.kt` · `ui/TrayCanvas.kt` | 프리즘 미리보기·트레이 타일을 `drawCachedPrism` 으로 |
+| `ui/StageSelectScreen.kt` · `ui/HubModel.kt` | 양옆 돔 이름표 제거(상태 배지만)·자물쇠 배지·`hubShowsNameRibbon`·`hubDomeBadgeText` |
+| `ui/GreenhouseScreen.kt` | `Modifier.selectedPotGlow` (네모 패널 제거) |
+| `GlassTerraApp.kt` | `GemAssets.ensure(context)` |
+| `res/drawable-nodpi/gem_*.webp` | **신규** 5종 (512×512 RGBA) |
+| `tools/gem_cutout.py` · `tools/art/gem_*_raw.png` | **신규** 컷아웃 스크립트·원본 |
+| `app/build.gradle.kts` | `versionCode 15`, `versionName "1.0.0-rc4"` |
+| `app/src/test/.../ui/V15PolishTest.kt` | **신규** JUnit 4개 — 이름표 숨김·배지 문구·에셋 리소스 구분·폭발 임박 판정 |
+
+검증 명령:
+```bash
+./gradlew :core:test                              # 102개 통과
+./gradlew :app:testDebugUnitTest                  # 115개 통과 (기존 111 + 신규 4)
+./gradlew :app:assembleDebug -Duser.home=$HOME    # BUILD SUCCESSFUL → 1.0.0-rc4 (versionCode 15)
+```
+- APK: `downloads/glass-terra-v15-debug.apk` (`versionCode 15`, `versionName 1.0.0-rc4`, v2 서명 · v14 와 같은 디버그 인증서 SHA-256 `1c0db064…2e0b6`), `res/drawable-nodpi-v4/gem_{coral,mint,blue,gold,prism}.webp` 5종 포함 확인.
+- 실제 기기(에뮬레이터 포함) 실행·시각 확인·60fps 체감은 이 작업 환경에 기기가 없어 **미확인**이다.

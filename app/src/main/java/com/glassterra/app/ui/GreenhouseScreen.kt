@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -104,6 +105,72 @@ private fun greenhousePreviewTop(id: String): Color = when (id) {
     Garden.GREENHOUSE_MOONLIT -> Color(0xFFE6EEFA)
     Garden.GREENHOUSE_WINTER -> Color(0xFFE6F3F9)
     else -> Color(0xFFEDF7EC)
+}
+
+/**
+ * v15: 온실에서 선택된 화분 뒤에 까는 부드러운 금빛·유리 광채.
+ *
+ * 예전 반투명 네모 테두리(glassPanel)를 걷어 내고, 화분 실루엣(아래쪽 둥근 몸통)을 따라
+ * 은은하게 숨 쉬는 타원 글로우와 유리빛 아치 하이라이트만 남긴다. 네모난 상자 경계는 없다.
+ */
+private fun Modifier.selectedPotGlow(timeMs: () -> Long): Modifier = drawBehind {
+    val w = size.width
+    val h = size.height
+    if (w <= 0f || h <= 0f) return@drawBehind
+    val t = timeMs() / 1000f
+    val breathe = 0.86f + 0.14f * sin(t * 2.1f)
+    val cx = w * 0.5f
+    // ① 식물 전체 뒤 은은한 금빛 후광(둥근 타원)
+    drawOval(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color(0xFFFFE9A8).copy(alpha = 0.34f * breathe),
+                Color(0xFFFFD77A).copy(alpha = 0.16f * breathe),
+                Color.Transparent,
+            ),
+            center = Offset(cx, h * 0.56f),
+            radius = w * 0.72f,
+        ),
+        topLeft = Offset(cx - w * 0.60f, h * 0.06f),
+        size = Size(w * 1.20f, h * 0.94f),
+    )
+    // ② 화분 몸통을 감싸는 둥근 금빛·유리 광채
+    val potCy = h * 0.82f
+    drawOval(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color(0xFFFFF3C4).copy(alpha = 0.60f * breathe),
+                Color(0xFFFFD772).copy(alpha = 0.32f * breathe),
+                Color.Transparent,
+            ),
+            center = Offset(cx, potCy),
+            radius = w * 0.48f,
+        ),
+        topLeft = Offset(cx - w * 0.46f, potCy - h * 0.17f),
+        size = Size(w * 0.92f, h * 0.34f),
+        blendMode = BlendMode.Plus,
+    )
+    // ③ 화분을 따라 흐르는 유리빛 아치 하이라이트 (네모 테두리 대신 부드러운 곡선)
+    drawArc(
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                Color(0x00FFF3C4),
+                Color(0xFFFFF3C8).copy(alpha = 0.78f * breathe),
+                Color(0xFFFFD772).copy(alpha = 0.55f * breathe),
+            ),
+            startY = h * 0.50f,
+            endY = h * 0.98f,
+        ),
+        startAngle = 22f,
+        sweepAngle = 136f,
+        useCenter = false,
+        topLeft = Offset(cx - w * 0.40f, h * 0.48f),
+        size = Size(w * 0.80f, h * 0.50f),
+        style = Stroke(
+            width = (w * 0.045f).coerceIn(1.5.dp.toPx(), 4.dp.toPx()),
+            cap = StrokeCap.Round,
+        ),
+    )
 }
 
 /**
@@ -710,16 +777,9 @@ fun GreenhouseScreen(
                                 .weight(1f)
                                 .then(
                                     if (isSel) {
-                                        Modifier.glassPanel(
-                                            corner = 16.dp,
-                                            top = Color(0x59FFE9A8),
-                                            mid = Color(0x2EFFD98A),
-                                            bottom = Color(0x1CFFC86A),
-                                            accent = GT.GoldLight,
-                                            accentAlpha = 0.85f,
-                                            elevation = 0.dp,
-                                            sheen = 0.7f,
-                                        )
+                                        // v15: 반투명 네모 유리 패널(테두리)을 없애고, 화분 실투엣을 감싸는
+                                        // 부드러운 금빛·유리 광채(글로우)만 은은하게 깔아 준다.
+                                        Modifier.selectedPotGlow { clock.nowMs }
                                     } else Modifier.clip(RoundedCornerShape(16.dp))
                                 )
                                 .clickable { tapPlant(def) }

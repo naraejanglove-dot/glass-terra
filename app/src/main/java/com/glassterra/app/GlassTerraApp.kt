@@ -38,6 +38,7 @@ import com.glassterra.app.ui.AchievementsSheet
 import com.glassterra.app.ui.CodexScreen
 import com.glassterra.app.ui.GT
 import com.glassterra.app.ui.GameScreen
+import com.glassterra.app.ui.GemAssets
 import com.glassterra.app.ui.GreenhouseBackground
 import com.glassterra.app.ui.GreenhouseDecoSheet
 import com.glassterra.app.ui.GreenhouseScreen
@@ -58,6 +59,8 @@ import kotlinx.coroutines.delay
 @Composable
 fun GlassTerraApp() {
     val context = LocalContext.current
+    // v15: AI 3D 보석 타일 에셋 5종(gem_*.webp)을 앱 시작 시 한 번만 디코딩해 둔다.
+    remember { GemAssets.ensure(context); true }
     val store = remember { ProgressStore(context) }
     val sfx = remember { SfxPlayer(context) }
     val haptics = remember { Haptics(context) }

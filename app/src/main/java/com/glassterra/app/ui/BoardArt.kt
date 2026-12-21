@@ -342,7 +342,7 @@ fun DrawScope.drawCellBase(center: Offset, r: Float, emphasized: Boolean = false
  * @param r 칸 외접원 반지름(픽셀)
  * @param showCount false 면 트레이 타일처럼 숫자 없이 문양만 크게 그린다.
  */
-fun DrawScope.drawGem(
+internal fun DrawScope.drawGemVector(
     center: Offset,
     r: Float,
     color: TileColor,
@@ -794,8 +794,8 @@ fun DrawScope.drawGem(
 // Phase 2 특수 그래픽: 프리즘 타일 · 태양꽃 · 봉인된 유리 · 유리 보드 프레임
 // ---------------------------------------------------------------------------
 
-/** 무지갯빛 프리즘 타일 (v2.7 §2.1, v2.9 §5.1). 회전하는 스펙트럼 그라데이션 + 삼각기둥 아이콘. */
-fun DrawScope.drawPrismGem(
+/** 무지갯빛 프리즘 타일 (v2.7 §2.1, v2.9 §5.1). 회전하는 스펙트럼 그라데이션 + 삼각기둥 아이콘. (v15: 에셋 없을 때 폴백) */
+internal fun DrawScope.drawPrismGemVector(
     center: Offset,
     r: Float,
     scale: Float = 1f,

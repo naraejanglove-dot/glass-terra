@@ -294,7 +294,8 @@ fun TrayCanvas(
                         )
                     }
                     if (tile.isPrism) {
-                        drawPrismGem(
+                        drawCachedPrism(
+                            cache = spriteCache,
                             center = center,
                             r = r * (if (isSel) 1.04f else 0.96f),
                             scale = scale,

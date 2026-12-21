@@ -404,3 +404,14 @@ Galaxy S21 녹화 영상(`v0.8.0-guide`)에서 확인된 4가지를 고쳤다(�
 - **60fps 최적화**: `StageSelectScreen` 돔 부유·전환은 `graphicsLayer`/Canvas 람다 안에서만 읽기, `ResultOverlay` 는 `Animatable` 등장 1초 후 재구성 0(`el: () -> Float`), `SunflowerButton`·`GreenhouseScreen` 탭/물주기/토스트·`AchievementToast` 의 컴포지션 clock 읽기 제거. 신규 `BoardSpriteCache` 로 유리 타일·빈 칸 패드를 `ImageBitmap` 스프라이트로 한 번만 구워 `drawImage` 로 찍고, `BoardCanvas`·`PuzzleBackdrop` 은 `drawWithCache` 로 기하·Path·브러시를 캐시, 파편·빛줄기 Path 는 `rewind` 재사용, `drawOutlinedText` Typeface 캐시. `GlassTerraApp` 은 로비·퍼즐에서 가려진 `GreenhouseBackground` 를 아예 구성하지 않고, 빛가루 26→14 · 보드 입자 20→12 · 빛줄기 4→3 및 가산광 남용을 줄였다.
 - **빌드**: `versionCode 14`, `versionName "1.0.0-rc3"` — `downloads/glass-terra-v14-debug.apk`(v2 서명, v13 과 같은 디버그 인증서). `:core:test` 102개 · `:app:testDebugUnitTest` 111개(기존 106 + 신규 `LobbyCarouselV14Test` 5) 통과.
 - 상세 설계·모듈 표는 `docs/glass-terra-rules-v1.md` §45.
+
+## v1.0.0-rc4 — v15 로비 이름표 정리 · AI 3D 보석 타일 에셋 업그레이드
+
+`v14` 실기기 영상에서 확인된 UI 겹침 2곳을 고치고, 퍼즐 보석 타일을 `images` 로 만든 **AI 3D 보석 에셋**으로 바꿔 보드·트레이·드래그 고스트·설명 시트까지 같은 에셋으로 통일했다(규칙·밸런스 `core/` 와 저장 키는 그대로).
+
+- **로비 양옆 미니 돔 이름표 겹침 제거** (`ui/StageSelectScreen.kt` · `ui/HubModel.kt`): 3단 캐러셀의 양옆 이전/다음 돔(`compact`)은 이름표 리본을 숨기고 잠금/상태 배지(`⭐ 12/30` · `🔒`)만 남긴다(`hubShowsNameRibbon` · `hubDomeBadgeText`). 가운데 선택된 돔만 받침대 아래에 `Sunny Greenhouse` 같은 영문 이름표를 보여 주고, 잠긴 돔은 가운데·양옆 모두 중앙 자물쇠 배지(`🔒`)를 띄운다. 양옆 돔은 이름표 자리만큼의 빈 여백을 두어 받침대 높이를 가운데와 맞췄다.
+- **온실 선택 화분 네모 테두리 → 금빛/유리 글로우** (`ui/GreenhouseScreen.kt`): 선택된 화분에 깔리던 반투명 네모 유리 패널(`glassPanel`)을 걷어 내고 `Modifier.selectedPotGlow` 로 화분 실루엣에 어울리는 둥근 금빛 후광 + 화분 몸통 가산광 + 부드러운 유리빛 아치 하이라이트만 은은하게 숨 쉬게 했다.
+- **AI 3D 보석 타일 에셋 5종** (`res/drawable-nodpi/gem_{coral,mint,blue,gold,prism}.webp` · `tools/gem_cutout.py` · `tools/art/gem_*_raw.png`): 산호·민트·블루·골드 4색과 프리즘 보석을 `images` 로 생성(순백 배경, pointy-top 육각)하고 흰 배경만 flood-fill 로 지워 512×512 RGBA WebP 로 컷아웃(프리즘은 채도 보정).
+- **`BoardSpriteCache` 통합** (`ui/GemArt.kt` · `ui/GemAssets.kt` · `ui/BoardSpriteCache.kt` · `ui/BoardCanvas.kt` · `ui/TrayCanvas.kt`): 앞면은 AI 보석 에셋을 육각 클립 안에 `drawImage` 로 얹고 유리 하이라이트·림만 덧칠하며, 스택 두께(1~9개) 옆면·수량 배지·색맹 보조 문양은 스프라이트에 한 번만 구워 60fps 캐시를 유지한다. 보드·트레이·드래그 고스트·색 선택 팝업·게임 설명 시트가 같은 에셋을 쓰고, 프리즘은 전용 에셋 + 회전하는 무지갯빛 링으로 구분한다. `drawGem` 직접 호출과 스프라이트 캐시 모두 폭발 임박(8~9개)에 금빛 배지 림 + 가산광 외곽 링·배지 테두리가 더 빠르고 밝게 맥동한다(`gemIsExplosionImminent` · `gemUrgentIntensity`).
+- **빌드**: `versionCode 15`, `versionName "1.0.0-rc4"` — `downloads/glass-terra-v15-debug.apk`. `:core:test` 102개 · `:app:testDebugUnitTest` 115개(기존 111 + 신규 `V15PolishTest` 4) 통과.
+- 상세 설계·모듈 표는 `docs/glass-terra-rules-v1.md` §46.

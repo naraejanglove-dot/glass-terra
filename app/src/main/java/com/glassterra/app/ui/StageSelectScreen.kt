@@ -287,8 +287,8 @@ fun StageSelectScreen(
     }
 }
 
-/** v14 표시용 버전 문구(시트 하단). */
-private const val VERSION_NAME = "v1.0.0-rc3"
+/** v15 표시용 버전 문구(시트 하단). */
+private const val VERSION_NAME = "v1.0.0-rc4"
 
 /** 상단 미니멀 HUD: `💧 25` · `⭐ 12/90` + 딥그린 유리 아이콘 버튼 `?` `🔊` `⚙` `🏆`. */
 @Composable
@@ -656,7 +656,9 @@ private fun HubDomeSlot(
                         translationY = (bob?.value ?: 0f) * density
                     },
             )
-            if (locked && !compact) {
+            if (locked) {
+                // v15: 잠긴 돔은 가운데·양옆 모두 중앙 자물쇠 배지로 잠금을 한눈에 보여 준다(양옆은 축소 비율에 맞게 작게).
+                val emojiSize = if (compact) 30.sp else 24.sp
                 Box(
                     modifier = Modifier
                         .size(54.dp)
@@ -665,16 +667,22 @@ private fun HubDomeSlot(
                         .border(2.dp, LobbyGold, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("🔒", fontSize = 24.sp)
+                    Text("🔒", fontSize = emojiSize)
                 }
             }
         }
 
         // ---- 유리 돔 바로 아래(받침대 앞) 콤팩트 딥그린·금빛 리본 이름표 ----
-        HubNameRibbon(label = hubRibbonName(chapter), compact = compact)
+        // v15: 양옆 미니 돔은 이름표 글자를 지우고 잠금/상태 배지만 남긴다(가운데 돔 이름과 겹침 제거).
+        if (hubShowsNameRibbon(compact)) {
+            HubNameRibbon(label = hubRibbonName(chapter), compact = false)
+        } else {
+            // 이름표가 있던 자리만큼 빈 여백을 두어 양옆 돔 받침대 높이를 가운데와 맞춘다.
+            Spacer(Modifier.height(28.dp))
+        }
         Spacer(Modifier.height(3.dp))
         HubStarBadge(
-            text = hubRibbonBadgeText(chapter, starsOf, unlocked = !locked),
+            text = hubDomeBadgeText(chapter, starsOf, unlocked = !locked, compact = compact),
             locked = locked,
             compact = compact,
         )
@@ -731,12 +739,12 @@ private fun HubStarBadge(text: String, locked: Boolean, compact: Boolean) {
             .clip(RoundedCornerShape(50))
             .background(Color(0xE6102F29))
             .border(1.dp, LobbyGold.copy(alpha = 0.78f), RoundedCornerShape(50))
-            .padding(horizontal = if (compact) 13.dp else 9.dp, vertical = if (compact) 2.5.dp else 2.dp),
+            .padding(horizontal = if (compact) 13.dp else 9.dp, vertical = if (compact) 3.dp else 2.dp),
     ) {
         Text(
             text = text,
             color = if (locked) Color(0xFFE9DDB8) else Color(0xFFFFE9A8),
-            fontSize = if (compact) 14.sp else 10.5.sp,
+            fontSize = if (compact) 18.sp else 10.5.sp,
             fontWeight = FontWeight.Black,
             maxLines = 1,
             softWrap = false,
