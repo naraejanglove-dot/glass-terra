@@ -17,9 +17,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,13 +33,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -48,6 +57,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,9 +66,17 @@ import com.glassterra.app.game.FrameClock
 import com.glassterra.app.game.GameSession
 import com.glassterra.app.game.cameraPunchScale
 import com.glassterra.app.game.screenShakeOffset
+import com.glassterra.app.meta.GuideCell
+import com.glassterra.app.meta.GuideHint
+import com.glassterra.app.meta.SpotlightGuide
+import com.glassterra.app.meta.SpotlightStep
+import com.glassterra.core.Board
 import com.glassterra.core.Rules
 import com.glassterra.core.TileColor
 import com.glassterra.core.TrayTile
+import kotlinx.coroutines.delay
+import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
@@ -90,6 +108,9 @@ fun GameScreen(
     var boardOrigin by remember { mutableStateOf(Offset.Zero) }
     var boardSize by remember { mutableStateOf(IntSize.Zero) }
     var trayOrigin by remember { mutableStateOf(Offset.Zero) }
+    var traySize by remember { mutableStateOf(IntSize.Zero) }
+    var comboBandCenter by remember { mutableStateOf(Offset.Zero) }
+    var rootSize by remember { mutableStateOf(IntSize.Zero) }
 
     fun geom(): BoardGeom = BoardGeom.of(boardSize.width.toFloat().coerceAtLeast(1f), boardSize.height.toFloat().coerceAtLeast(1f))
 
@@ -143,10 +164,54 @@ fun GameScreen(
 
     val shakePx: (Float) -> Float = { dp -> with(density) { dp.dp.toPx() } }
 
+    // ---- R2: 스테이지 1~3 인게임 손가락 스포트라이트 가이드 ----
+    val store = session.store
+    val storeVersion = store.version
+    val guideStage = if (session.isDaily) -1 else config.stage
+    val guideProgress = session.guideProgress()
+    LaunchedEffect(guideStage, guideProgress, storeVersion) {
+        if (guideStage in 1..SpotlightGuide.GUIDE_MAX_STAGE && !session.isDaily) {
+            for (step in SpotlightStep.forStage(guideStage)) {
+                if (SpotlightGuide.isStepSatisfied(step, guideProgress) && !store.isSpotlightDone(step.key)) {
+                    store.markSpotlightDone(step.key)
+                }
+            }
+        }
+    }
+    val guideStep: SpotlightStep? = if (
+        SpotlightGuide.appliesTo(guideStage, session.isDaily, store.spotlightSkipped)
+    ) {
+        SpotlightGuide.nextPending(guideStage, { store.isSpotlightDone(it) }, guideProgress)
+    } else null
+    val guideHint = if (guideStep != null) {
+        SpotlightGuide.hintFor(
+            guideStep,
+            session.tray.toList(),
+            session.cells.map { c -> c?.let { GuideCell(it.color, it.count) } },
+        )
+    } else null
+    fun finishGuideOnLeave() {
+        if (guideStage in 1..SpotlightGuide.GUIDE_MAX_STAGE && !session.isDaily) {
+            store.markSpotlightStageDone(guideStage)
+        }
+    }
+
+    // R2: 여운(afterglow)이 끝나면 상태를 비운다 — 그리기만 하고 입력은 막지 않는다.
+    val afterglowNow = session.afterglow
+    LaunchedEffect(afterglowNow?.id) {
+        val ag = afterglowNow ?: return@LaunchedEffect
+        val remain = (ag.startWallMs + ag.durationMs) - clock.nowMs
+        if (remain > 0) delay(remain + 16L)
+        session.clearAfterglow(ag.id)
+    }
+
     Box(
         Modifier
             .fillMaxSize()
-            .onGloballyPositioned { rootOrigin = it.positionInRoot() },
+            .onGloballyPositioned {
+                rootOrigin = it.positionInRoot()
+                rootSize = it.size
+            },
     ) {
         Column(
             modifier = Modifier
@@ -169,16 +234,13 @@ fun GameScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .glassPanel(
+                    .creamPanel(
                         corner = 18.dp,
-                        top = Color(0xFF1F5460),
-                        mid = Color(0xFF103743),
-                        bottom = Color(0xFF08232B),
-                        accent = GT.Sage,
-                        accentAlpha = 0.40f,
+                        accent = R2.Gold,
+                        accentAlpha = 0.88f,
                         oakRim = true,
                         oakWidth = 3.dp,
-                        elevation = 8.dp,
+                        elevation = 6.dp,
                     )
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -186,9 +248,10 @@ fun GameScreen(
                 GlassIconButton(
                     icon = IconKind.BACK,
                     size = 36.dp,
-                    light = false,
+                    light = true,
                     onClick = {
                         session.clickSound()
+                        finishGuideOnLeave()
                         onExit()
                     },
                 )
@@ -196,7 +259,7 @@ fun GameScreen(
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = if (session.isDaily) "DAILY · ${config.dailyDate}" else "STAGE ${config.stage}",
-                        color = GT.Accent,
+                        color = R2.Emerald,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = if (session.isDaily) 0.8.sp else 1.6.sp,
@@ -206,7 +269,7 @@ fun GameScreen(
                     // 제목은 짧은 `일일 도전` 한 줄(절대 `...` 없음)로 두고, 긴 템플릿 부제는 아래 보조 줄(최대 2줄)로 내렸다.
                     Text(
                         text = if (session.isDaily) dailyHeaderTitle() else config.title,
-                        color = GT.Text,
+                        color = R2.Ink,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -216,7 +279,7 @@ fun GameScreen(
                     if (session.isDaily) {
                         Text(
                             text = config.subtitle,
-                            color = GT.Text.copy(alpha = 0.82f),
+                            color = R2.InkSoft,
                             fontSize = DAILY_HEADER_SUBTITLE_FONT_SP.sp,
                             lineHeight = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -229,7 +292,7 @@ fun GameScreen(
                     icon = IconKind.HELP,
                     size = 34.dp,
                     highlighted = true,
-                    light = false,
+                    light = true,
                     contentDescription = "게임 설명",
                     onClick = {
                         session.clickSound()
@@ -240,7 +303,7 @@ fun GameScreen(
                 GlassIconButton(
                     icon = IconKind.RESTART,
                     size = 34.dp,
-                    light = false,
+                    light = true,
                     contentDescription = "다시 시작",
                     onClick = { session.restart() },
                 )
@@ -254,15 +317,12 @@ fun GameScreen(
                 Spacer(Modifier.width(6.dp))
                 Row(
                     modifier = Modifier
-                        .glassPanel(
-                            corner = 14.dp,
-                            top = Color(0xFF1B4E59),
-                            mid = Color(0xFF0E3541),
-                            bottom = Color(0xFF08242C),
-                            accent = GT.Gold,
-                            accentAlpha = 0.40f,
-                            elevation = 4.dp,
-                            sheen = 0.7f,
+                        .creamChip(
+                            corner = 50.dp,
+                            accent = R2.Gold,
+                            top = R2.CreamHi,
+                            bottom = R2.CreamLow,
+                            accentAlpha = 0.86f,
                         )
                         .semantics { contentDescription = "남은 이동 ${session.movesRemaining}" }
                         .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -270,14 +330,14 @@ fun GameScreen(
                 ) {
                     Text(
                         text = "${session.movesRemaining}",
-                        color = if (session.movesRemaining <= 3) GT.Warning else GT.Text,
+                        color = if (session.movesRemaining <= 3) Color(0xFFB03A2C) else R2.Ink,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Black,
                     )
                     Spacer(Modifier.width(3.dp))
                     Text(
                         text = "이동",
-                        color = GT.TextDim,
+                        color = R2.InkSoft,
                         fontSize = 10.sp,
                         modifier = Modifier.padding(top = 6.dp),
                     )
@@ -285,15 +345,12 @@ fun GameScreen(
                 Spacer(Modifier.width(6.dp))
                 Row(
                     modifier = Modifier
-                        .glassPanel(
-                            corner = 14.dp,
-                            top = Color(0xFF1B4E59),
-                            mid = Color(0xFF0E3541),
-                            bottom = Color(0xFF08242C),
-                            accent = GT.Gold,
-                            accentAlpha = 0.40f,
-                            elevation = 4.dp,
-                            sheen = 0.7f,
+                        .creamChip(
+                            corner = 50.dp,
+                            accent = R2.Gold,
+                            top = R2.CreamHi,
+                            bottom = R2.CreamLow,
+                            accentAlpha = 0.86f,
                         )
                         .semantics { contentDescription = "점수 ${session.score}" }
                         .padding(horizontal = 10.dp, vertical = 6.dp),
@@ -303,7 +360,7 @@ fun GameScreen(
                     Spacer(Modifier.width(3.dp))
                     Text(
                         text = formatScore(session.score),
-                        color = GT.Gold,
+                        color = Sunlit.GoldText,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Black,
                         maxLines = 1,
@@ -311,7 +368,16 @@ fun GameScreen(
                 }
             }
 
-            Spacer(Modifier.height(6.dp))
+            // ---- R2: 콤보 전용 띠 (보드 밖 — 타일을 가리지 않는다) ----
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(38.dp)
+                    .onGloballyPositioned { coords ->
+                        comboBandCenter = coords.positionInRoot() - rootOrigin + Offset(coords.size.width / 2f, coords.size.height / 2f)
+                    },
+                contentAlignment = Alignment.Center,
+            ) {}
 
             // ---- 보드 ----
             BoardCanvas(
@@ -373,7 +439,10 @@ fun GameScreen(
                     onDragMove = { x, y -> moveDrag(x, y) },
                     onDragEnd = { endDrag() },
                     onDragCancel = { drag.end() },
-                    onLocated = { coords -> trayOrigin = coords.positionInRoot() - rootOrigin },
+                    onLocated = { coords ->
+                        trayOrigin = coords.positionInRoot() - rootOrigin
+                        traySize = coords.size
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .height(94.dp),
@@ -382,19 +451,30 @@ fun GameScreen(
             Spacer(Modifier.height(2.dp))
         }
 
-        // ---- v12: 연쇄 화면 가장자리 햇살/프리즘 글로우 플래시 (2연쇄 이상, v16 tick 시계로 수정) ----
+        // ---- v12: 연쇄 화면 가장자리 햇살/프리즘 글로우 플래시 (2연쇄 이상, R2: 여운까지 이어서) ----
+        val liveFlash = session.flash
+        val agState = session.afterglow
         ComboEdgeFlash(
-            flash = session.flash,
-            tickMs = { session.tickMs },
+            flash = liveFlash ?: agState?.flash,
+            tickMs = {
+                val a = session.afterglow
+                if (session.flash == null && a != null) a.tickAt(clock.nowMs) else session.tickMs
+            },
             modifier = Modifier.fillMaxSize(),
         )
 
-        // ---- v16: 게임풍 입체 콤보 말풍선 — BLAST! · 2 COMBO! ✨ · 3 COMBO! 🌈 · MEGA CHAIN xN! 💎 ----
+        // ---- v16 게임풍 콤보 말풍선 — R2: 보드 위 전용 띠에 띄우고, 타임라인 뒤에는 여운으로 이어서 사라진다 ----
+        val liveBubble = session.comboBubble
         ComboBubbleOverlay(
-            bubble = session.comboBubble,
+            bubble = liveBubble ?: agState?.comboBubble,
             boardGeom = geom(),
             boardOrigin = boardOrigin,
-            tickMs = { session.tickMs },
+            tickMs = {
+                val a = session.afterglow
+                if (session.comboBubble == null && a != null) a.tickAt(clock.nowMs) else session.tickMs
+            },
+            anchorCenter = if (comboBandCenter != Offset.Zero) comboBandCenter else null,
+            compact = true,
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -476,6 +556,24 @@ fun GameScreen(
             }
         }
 
+        // ---- R2: 스테이지 1~3 손가락 스포트라이트 가이드 (입력을 막지 않는 반투명 오버레이) ----
+        if (guideHint != null && !session.busy && session.result == null && comboBandCenter != Offset.Zero) {
+            SpotlightGuideOverlay(
+                hint = guideHint,
+                boardOrigin = boardOrigin,
+                boardSize = boardSize,
+                trayOrigin = trayOrigin,
+                traySize = traySize,
+                rootSize = rootSize,
+                clock = clock,
+                onSkip = {
+                    session.clickSound()
+                    finishGuideOnLeave()
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
         // ---- 프리즘 색 선택 팝업 ----
         session.prismPick?.let { pick ->
             PrismColorPicker(
@@ -493,15 +591,18 @@ fun GameScreen(
                 onNext = {
                     val next = session.nextStageOrNull()
                     session.clickSound()
+                    finishGuideOnLeave()
                     if (next != null) session.startStage(next) else onExit()
                 },
                 onRetry = { session.restart() },
                 onExit = {
                     session.clickSound()
+                    finishGuideOnLeave()
                     onExit()
                 },
                 onOpenGreenhouse = {
                     session.clickSound()
+                    finishGuideOnLeave()
                     onOpenGreenhouse()
                 },
             )
@@ -525,20 +626,20 @@ private fun SunflowerButton(
     // v14: clock.nowMs 를 재구성 단계에서 읽지 않는다 — 맥박(pulse)은 꽃 아이콘 Canvas 그리기 안에서만 읽는다.
     Column(
         modifier = modifier
-            .glassPanel(
+            .creamPanel(
                 corner = 18.dp,
-                top = if (active) Color(0xFF5A4A1C) else Color(0xFF1F5560),
-                mid = if (active) Color(0xFF3A2F10) else Color(0xFF103844),
-                bottom = if (active) Color(0xFF211A06) else Color(0xFF08242C),
+                top = if (active) Color(0xFFFFF4CC) else R2.CreamHi,
+                mid = if (active) Color(0xFFFBEFC4) else R2.CreamLow,
+                bottom = if (active) Color(0xFFF0E0A8) else Color(0xFFE4F0E8),
                 accent = when {
-                    active -> GT.GoldLight
-                    usable -> GT.Gold.copy(alpha = 0.74f)
-                    else -> GT.Line.copy(alpha = 0.30f)
+                    active -> R2.GoldDeep
+                    usable -> R2.Gold
+                    else -> R2.FrostEdge.copy(alpha = 0.60f)
                 },
                 accentAlpha = 0.85f,
                 oakRim = active,
                 oakWidth = 2.dp,
-                elevation = if (usable || active) 5.dp else 2.dp,
+                elevation = if (usable || active) 4.dp else 1.dp,
             )
             .clickable { onClick() },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -560,14 +661,14 @@ private fun SunflowerButton(
             if (charges > 0) {
                 val bx = size.width * 0.80f
                 val by = size.height * 0.20f
-                drawCircle(Color(0xFF2A1C02), radius = size.width * 0.17f, center = Offset(bx, by))
-                drawCircle(GT.GoldLight, radius = size.width * 0.17f, center = Offset(bx, by), style = Stroke(width = 2.dp.toPx()))
+                drawCircle(Color(0xFFFFF6D6), radius = size.width * 0.17f, center = Offset(bx, by))
+                drawCircle(R2.GoldDeep, radius = size.width * 0.17f, center = Offset(bx, by), style = Stroke(width = 2.dp.toPx()))
                 drawOutlinedText(
                     text = "x$charges",
                     cx = bx,
                     cy = by,
                     sizePx = size.width * 0.19f,
-                    fill = GT.GoldLight,
+                    fill = R2.GoldDeep,
                     strokeWidthPx = 0f,
                 )
             }
@@ -580,8 +681,8 @@ private fun SunflowerButton(
                     Modifier
                         .size(8.dp)
                         .clip(RoundedCornerShape(50))
-                        .background(if (filled) GT.Gold else Color(0xFF0B2B33))
-                        .border(1.dp, GT.Gold.copy(alpha = if (filled) 0.85f else 0.30f), RoundedCornerShape(50)),
+                        .background(if (filled) R2.Gold else Color(0xFFDCEBE3))
+                        .border(1.dp, R2.GoldDeep.copy(alpha = if (filled) 0.85f else 0.30f), RoundedCornerShape(50)),
                 )
             }
         }
@@ -590,7 +691,7 @@ private fun SunflowerButton(
             Spacer(Modifier.height(2.dp))
             Text(
                 text = "선택",
-                color = GT.GoldLight,
+                color = R2.GoldDeep,
                 fontSize = 9.5.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -693,21 +794,21 @@ private fun GoalBadges(session: GameSession, modifier: Modifier = Modifier) {
                 IconBadge(
                     glyph = emoji,
                     text = goalBadgeText(goal, cur),
-                    light = false,
+                    light = true,
                     done = done,
-                    accent = GT.Gold,
+                    accent = R2.Gold,
                     contentDescription = goalBadgeDescription(goal, cur),
                 )
             } else {
                 val pal = (goal.color ?: TileColor.CORAL).palette()
                 Row(
                     modifier = Modifier
-                        .glassChip(
+                        .creamChip(
                             corner = 50.dp,
-                            accent = if (done) GT.Gold else GT.Line,
-                            top = if (done) Color(0xFF4B3D17) else Color(0xFF1A4A55),
-                            bottom = if (done) Color(0xFF2B230C) else Color(0xFF0A2A32),
-                            accentAlpha = if (done) 0.85f else 0.40f,
+                            accent = if (done) R2.Gold else pal.main,
+                            top = if (done) Color(0xFFFFFAE4) else R2.CreamHi,
+                            bottom = if (done) Color(0xFFF3EACF) else R2.CreamLow,
+                            accentAlpha = if (done) 0.90f else 0.70f,
                         )
                         .padding(horizontal = 9.dp, vertical = 4.dp)
                         .semantics { contentDescription = goalBadgeDescription(goal, cur) },
@@ -723,7 +824,7 @@ private fun GoalBadges(session: GameSession, modifier: Modifier = Modifier) {
                     )
                     Text(
                         text = goalBadgeText(goal, cur),
-                        color = if (done) GT.GoldLight else GT.Text,
+                        color = if (done) Sunlit.GoldText else R2.Ink,
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Black,
                         maxLines = 1,
@@ -790,15 +891,12 @@ private fun BoosterCountButton(
     val dim = boosterIsDim(count, active) || !usable
     Box(
         modifier = modifier
-            .glassPanel(
-                corner = 16.dp,
-                top = if (active) Color(0xFF2C5A66) else Color(0xFF1D525E),
-                mid = if (active) Color(0xFF1A414D) else Color(0xFF103743),
-                bottom = if (active) Color(0xFF0F2A34) else Color(0xFF08232B),
+            .creamChip(
+                corner = 50.dp,
                 accent = accent,
-                accentAlpha = if (usable || active) 0.85f else 0.22f,
-                elevation = if (usable || active) 4.dp else 0.dp,
-                sheen = 0.8f,
+                top = if (active) Color(0xFFFFF6D6) else R2.CreamHi,
+                bottom = if (active) Color(0xFFF3E6BC) else R2.CreamLow,
+                accentAlpha = if (usable || active) 0.90f else 0.30f,
             )
             .semantics { this.contentDescription = contentDescription }
             .clickable { onClick() },
@@ -815,14 +913,14 @@ private fun BoosterCountButton(
             Spacer(Modifier.width(7.dp))
             Text(
                 text = boosterBadgeText(count),
-                color = if (active) Color.White else if (usable) accent else GT.Text,
+                color = if (active) R2.Ink else if (usable) R2.Ink else R2.InkSoft,
                 fontSize = 19.sp,
                 fontWeight = FontWeight.Black,
                 maxLines = 1,
             )
             if (active) {
                 Spacer(Modifier.width(6.dp))
-                Text("선택", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text("선택", color = R2.Emerald, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
     }
@@ -836,14 +934,12 @@ private fun ScissorConfirmBar(session: GameSession, modifier: Modifier = Modifie
     val shape = RoundedCornerShape(14.dp)
     Row(
         modifier = modifier
-            .glassPanel(
-                corner = 14.dp,
-                top = Color(0xFF245A66),
-                mid = Color(0xFF123B47),
-                bottom = Color(0xFF08242C),
-                accent = Color(0xFFC6EEFF),
+            .creamChip(
+                corner = 50.dp,
+                accent = Color(0xFF176A8E),
+                top = R2.CreamHi,
+                bottom = R2.CreamLow,
                 accentAlpha = 0.85f,
-                elevation = 5.dp,
             )
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -855,22 +951,22 @@ private fun ScissorConfirmBar(session: GameSession, modifier: Modifier = Modifie
         Column(Modifier.weight(1f)) {
             Text(
                 text = "가위로 정리할까요?",
-                color = GT.Text,
+                color = R2.Ink,
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
             )
             Text(
                 text = if (cell != null) "${cell.color.labelKo} 스택 x${cell.count} 제거 · 이동 소모 없음" else "스택 제거",
-                color = Color(0xFFC6EEFF),
+                color = Color(0xFF176A8E),
                 fontSize = 9.5.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        ConfirmPill("취소", accent = GT.TextDim, filled = false) { session.cancelScissors() }
+        ConfirmPill("취소", accent = R2.InkSoft, filled = false) { session.cancelScissors() }
         Spacer(Modifier.width(6.dp))
-        ConfirmPill("정리", accent = Color(0xFFC6EEFF), filled = true) { session.confirmScissors() }
+        ConfirmPill("정리", accent = Color(0xFF176A8E), filled = true) { session.confirmScissors() }
     }
 }
 
@@ -879,11 +975,11 @@ private fun ConfirmPill(text: String, accent: Color, filled: Boolean, onClick: (
     val shape = RoundedCornerShape(50)
     Box(
         modifier = Modifier
-            .glassChip(
+            .creamChip(
                 corner = 50.dp,
                 accent = accent,
-                top = if (filled) Color(0xFFDCF6FF) else Color(0xFF1A4A55),
-                bottom = if (filled) Color(0xFF9FDCEC) else Color(0xFF0A2A32),
+                top = if (filled) Color(0xFFD6F1FB) else R2.CreamHi,
+                bottom = if (filled) Color(0xFF9AD6EC) else R2.CreamLow,
                 accentAlpha = 0.85f,
             )
             .clickable { onClick() }
@@ -892,7 +988,7 @@ private fun ConfirmPill(text: String, accent: Color, filled: Boolean, onClick: (
     ) {
         Text(
             text = text,
-            color = if (filled) Color(0xFF0A2A32) else GT.Text,
+            color = if (filled) Color(0xFF0A3448) else R2.Ink,
             fontSize = 11.5.sp,
             fontWeight = FontWeight.Bold,
         )
@@ -901,9 +997,9 @@ private fun ConfirmPill(text: String, accent: Color, filled: Boolean, onClick: (
 
 /** 가위 아이콘: X자로 교차한 두 날 + 손잡이 고리 + 가운데 나사. */
 private fun DrawScope.drawScissorsGlyph(center: Offset, size: Float, glow: Float, dim: Boolean) {
-    val col = if (dim) Color(0xFF6A8892).copy(alpha = 0.62f) else Color(0xFFD8F4FF)
+    val col = if (dim) Color(0xFF7C9A94).copy(alpha = 0.62f) else Color(0xFF176A8E)
     if (glow > 0f) {
-        drawCircle(Color(0xFFD8F4FF).copy(alpha = 0.18f * glow), radius = size * 1.45f, center = center)
+        drawCircle(Color(0xFF176A8E).copy(alpha = 0.16f * glow), radius = size * 1.45f, center = center)
     }
     // 두 날
     drawLine(col, Offset(center.x - size * 0.70f, center.y - size * 0.98f), Offset(center.x + size * 0.52f, center.y + size * 0.58f), strokeWidth = size * 0.26f, cap = StrokeCap.Round)
@@ -917,11 +1013,11 @@ private fun DrawScope.drawScissorsGlyph(center: Offset, size: Float, glow: Float
 
 /** 새로고침 아이콘: 시계 방향 화살표 두 개가 도는 순환 모양. */
 private fun DrawScope.drawRefreshGlyph(center: Offset, size: Float, glow: Float, dim: Boolean) {
-    val col = if (dim) Color(0xFF6A8892).copy(alpha = 0.62f) else GT.Accent
+    val col = if (dim) Color(0xFF7C9A94).copy(alpha = 0.62f) else R2.Emerald
     val r = size * 1.05f
     val w = size * 0.26f
     if (glow > 0f) {
-        drawCircle(GT.Accent.copy(alpha = 0.16f * glow), radius = size * 1.5f, center = center)
+        drawCircle(R2.Emerald.copy(alpha = 0.16f * glow), radius = size * 1.5f, center = center)
     }
     drawArcArrow(center, r, 200f, 135f, col, w, size)
     drawArcArrow(center, r, 20f, 135f, col, w, size)
@@ -949,4 +1045,212 @@ private fun DrawScope.drawArcArrow(center: Offset, radius: Float, startDeg: Floa
     val back = arrowSize * 0.58f
     drawLine(color, tip, Offset(tip.x - tx * back + nx * back * 0.55f, tip.y - ty * back + ny * back * 0.55f), strokeWidth = strokeW, cap = StrokeCap.Round)
     drawLine(color, tip, Offset(tip.x - tx * back - nx * back * 0.55f, tip.y - ty * back - ny * back * 0.55f), strokeWidth = strokeW, cap = StrokeCap.Round)
+}
+
+/**
+ * R2 스포트라이트 가이드 오버레이 — 반투명 스크림에 트레이 슬롯·보드 칸을 뚫어 밝히고,
+ * 움직이는 손가락과 한 줄 안내 + `건너뛰기`를 띄운다. 터치를 가로채지 않아 바로 플레이할 수 있다.
+ */
+@Composable
+private fun SpotlightGuideOverlay(
+    hint: GuideHint,
+    boardOrigin: Offset,
+    boardSize: IntSize,
+    trayOrigin: Offset,
+    traySize: IntSize,
+    rootSize: IntSize,
+    clock: FrameClock,
+    onSkip: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (rootSize.width <= 0 || rootSize.height <= 0) return
+    val geom = remember(boardSize) {
+        BoardGeom.of(boardSize.width.toFloat().coerceAtLeast(1f), boardSize.height.toFloat().coerceAtLeast(1f))
+    }
+    // 강조 사각형 두 곳(트레이 슬롯 · 보드 칸)을 루트 좌표로 계산한다.
+    val trayRect: Rect? = hint.traySlot?.let { slot ->
+        if (traySize.width <= 0 || traySize.height <= 0) return@let null
+        val slotW = traySize.width / 3f
+        val cx = trayOrigin.x + slotW * (slot + 0.5f)
+        val cy = trayOrigin.y + traySize.height * 0.54f
+        val half = traySize.height * 0.42f
+        Rect(cx - half, cy - half, cx + half, cy + half)
+    }
+    val cellCenter: Offset? = hint.cellIndex?.let { idx ->
+        if (idx in Board.COORDS.indices && boardSize.width > 0) {
+            val c = geom.center(idx)
+            Offset(boardOrigin.x + c.x, boardOrigin.y + c.y)
+        } else null
+    }
+    val cellRect: Rect? = cellCenter?.let { c ->
+        val half = geom.r * 1.02f
+        Rect(c.x - half, c.y - half, c.x + half, c.y + half)
+    }
+    val rects = listOfNotNull(trayRect, cellRect)
+
+    val density = LocalDensity.current
+    Box(modifier) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val corner = CornerRadius(20.dp.toPx())
+            // 1) 스크림(강조 영역은 도려내 밝게 유지)
+            var cut = Path().apply { addRect(Rect(0f, 0f, w, h)) }
+            for (r in rects) {
+                val hole = Path().apply { addRoundRect(RoundRect(r.inflate(4.dp.toPx()), corner)) }
+                cut = Path().apply { op(cut, hole, PathOperation.Difference) }
+            }
+            drawPath(cut, Color(0x6B0E2A24))
+
+            // 2) 강조 링(금빛·에메랄드 맥동) + 부드러운 후광
+            val t = clock.nowMs / 1000f
+            val pulse = 0.5f + 0.5f * sin(t * 4.2f)
+            for (r in rects) {
+                val rr = RoundRect(r.inflate(4.dp.toPx()), corner)
+                val path = Path().apply { addRoundRect(rr) }
+                drawPath(path, Color.White.copy(alpha = 0.22f + 0.12f * pulse))
+                drawPath(path, Color.White.copy(alpha = 0.95f), style = Stroke(width = 2.4.dp.toPx()))
+                drawPath(path, R2.Gold.copy(alpha = 0.70f + 0.30f * pulse), style = Stroke(width = 3.8.dp.toPx()))
+            }
+
+            // 3) 움직이는 손가락 — 트레이 슬롯에서 보드 칸으로 끌어다 놓는 시늉을 반복한다.
+            val from = trayRect?.center ?: cellRect?.center ?: Offset(w * 0.5f, h * 0.8f)
+            val to = cellRect?.center ?: from
+            val cycle = ((clock.nowMs % 2100L) / 2100f).coerceIn(0f, 1f)
+            val moveP = if (from != to) {
+                val x = ((cycle - 0.12f) / 0.48f).coerceIn(0f, 1f)
+                x * x * (3f - 2f * x)
+            } else 0f
+            val liftP = if (from != to) sin(moveP * Math.PI.toFloat()) * -geom.r * 0.9f else 0f
+            val tip = Offset(
+                from.x + (to.x - from.x) * moveP,
+                from.y + (to.y - from.y) * moveP + liftP - geom.r * 0.10f,
+            )
+            val tapP = ((cycle - 0.60f) / 0.30f).coerceIn(0f, 1f)
+            val press = if (tapP in 0f..1f) sin(tapP * Math.PI.toFloat()) else 0f
+            // 탭 파문
+            if (press > 0.01f) {
+                drawCircle(
+                    color = R2.Gold.copy(alpha = 0.55f * (1f - press)),
+                    radius = geom.r * (0.40f + 0.90f * press),
+                    center = Offset(to.x, to.y + geom.r * 0.15f),
+                    style = Stroke(width = 3.dp.toPx()),
+                )
+            }
+            val tipRadius = 15.dp.toPx()
+            // 손가락이 비치는 은은한 빛무리
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFFFF3C8).copy(alpha = 0.55f), Color.Transparent),
+                    center = tip,
+                    radius = geom.r * 0.95f,
+                ),
+                radius = geom.r * 0.95f,
+                center = tip,
+            )
+            // 그림자
+            drawCircle(
+                color = Color(0x33142E28),
+                radius = tipRadius * 1.15f,
+                center = Offset(tip.x + 3.dp.toPx(), tip.y + 7.dp.toPx()),
+            )
+            // 손가락 몸통(둥근 캡슐) + 끝(손끝)
+            val angle = -24f
+            rotate(degrees = angle, pivot = tip) {
+                val bodyW = tipRadius * 1.45f
+                val bodyH = tipRadius * 4.4f
+                drawRoundRect(
+                    brush = Brush.linearGradient(
+                        listOf(Color(0xFFFFF6E6), Color(0xFFFFE0BE), Color(0xFFF3C79A)),
+                        start = Offset(tip.x, tip.y),
+                        end = Offset(tip.x + bodyW, tip.y + bodyH),
+                    ),
+                    topLeft = Offset(tip.x - bodyW * 0.5f, tip.y - tipRadius * 0.15f),
+                    size = Size(bodyW, bodyH),
+                    cornerRadius = CornerRadius(bodyW * 0.5f),
+                )
+                drawRoundRect(
+                    color = Color(0xFFB5713F).copy(alpha = 0.55f),
+                    topLeft = Offset(tip.x - bodyW * 0.5f, tip.y - tipRadius * 0.15f),
+                    size = Size(bodyW, bodyH),
+                    cornerRadius = CornerRadius(bodyW * 0.5f),
+                    style = Stroke(width = 2.dp.toPx()),
+                )
+                // 손톱
+                drawRoundRect(
+                    color = Color(0xFFFFF8F0),
+                    topLeft = Offset(tip.x - bodyW * 0.28f, tip.y + tipRadius * 0.10f),
+                    size = Size(bodyW * 0.56f, tipRadius * 0.90f),
+                    cornerRadius = CornerRadius(bodyW * 0.28f),
+                )
+            }
+            drawCircle(
+                color = Color(0xFFFFF6E6),
+                radius = tipRadius * (1f - 0.12f * press),
+                center = tip,
+            )
+            drawCircle(
+                color = Color(0xFFB5713F).copy(alpha = 0.60f),
+                radius = tipRadius * (1f - 0.12f * press),
+                center = tip,
+                style = Stroke(width = 2.dp.toPx()),
+            )
+        }
+
+        // ---- 한 줄 안내 알약 + 건너뛰기 (터치 가능) ----
+        val anchorY = (cellRect?.center?.y ?: trayRect?.center?.y ?: rootSize.height * 0.6f)
+        val pillOnTop = anchorY > rootSize.height * 0.52f
+        val topPx = with(density) {
+            if (pillOnTop) (anchorY - geom.r - 86.dp.toPx()).coerceAtLeast(64.dp.toPx())
+            else (anchorY + geom.r + 34.dp.toPx())
+        }
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .offset { IntOffset(0, topPx.roundToInt()) },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(
+                modifier = Modifier
+                    .padding(horizontal = 14.dp)
+                    .creamPanel(
+                        corner = 50.dp,
+                        accent = R2.Gold,
+                        accentAlpha = 0.92f,
+                        elevation = 8.dp,
+                        solid = true,
+                    )
+                    .padding(start = 14.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier
+                        .size(8.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(R2.EmeraldBright),
+                )
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    text = hint.text,
+                    color = R2.Ink,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 230.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xFFEAF4EC))
+                        .clickable { onSkip() }
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                ) {
+                    Text("건너뛰기", color = R2.InkSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+            }
+        }
+    }
 }

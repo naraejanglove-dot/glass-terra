@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -73,6 +74,7 @@ import com.glassterra.app.audio.Sfx
 import com.glassterra.app.audio.SfxPlayer
 import com.glassterra.app.meta.Boosters
 import com.glassterra.app.meta.Garden
+import com.glassterra.app.meta.VerticalSlice
 import com.glassterra.core.BoosterKind
 import com.glassterra.core.DailyChallenge
 import com.glassterra.core.StageCatalog
@@ -112,7 +114,7 @@ fun StageSelectScreen(
     val stars = remember(version) { (1..count).map { store.stars(it) } }
     val best = remember(version) { (1..count).map { store.bestScore(it) } }
     val unlockedStages = remember(version) { (1..count).map { store.isStageUnlocked(it) } }
-    val next = remember(version) { store.nextStageToPlay() }
+    val next = remember(version) { store.nextStageToPlay().coerceIn(1, VerticalSlice.VISIBLE_STAGE_COUNT) }
     val totalStars = stars.sum()
     val maxStars = store.maxTotalStars()
     val droplets = remember(version) { store.droplets() }
@@ -185,6 +187,7 @@ fun StageSelectScreen(
                     onOpenAchievements()
                 },
             )
+            Spacer(Modifier.height(2.dp))
             HubLogo()
 
             // ---- 중앙: 3단 유리 돔 캐러셀 (가운데 + 양옆 이전/다음) ----
@@ -235,7 +238,7 @@ fun StageSelectScreen(
                 HubRoundButton(
                     icon = IconKind.GRID,
                     label = "스테이지",
-                    contentDescription = "스테이지 1~$count 목록",
+                    contentDescription = "스테이지 1~${VerticalSlice.VISIBLE_STAGE_COUNT} 목록",
                     onClick = {
                         sfx.play(Sfx.SELECT, volume = 0.75f)
                         showStages = true
@@ -288,7 +291,7 @@ fun StageSelectScreen(
 }
 
 /** v15 표시용 버전 문구(시트 하단). */
-private const val VERSION_NAME = "v1.0.0-rc5"
+private const val VERSION_NAME = "v1.0.0-rc6"
 
 /** 상단 미니멀 HUD: `💧 25` · `⭐ 12/90` + 딥그린 유리 아이콘 버튼 `?` `🔊` `⚙` `🏆`. */
 @Composable
@@ -422,8 +425,8 @@ private fun HubLogo() {
                         fontFamily = FontFamily.Serif,
                         fontStyle = FontStyle.Italic,
                         fontWeight = FontWeight.Black,
-                        fontSize = 37.sp,
-                        letterSpacing = 0.6.sp,
+                        fontSize = 34.sp,
+                        letterSpacing = 0.5.sp,
                         maxLines = 1,
                         softWrap = false,
                         modifier = Modifier.graphicsLayer {
@@ -438,8 +441,8 @@ private fun HubLogo() {
                         fontFamily = FontFamily.Serif,
                         fontStyle = FontStyle.Italic,
                         fontWeight = FontWeight.Black,
-                        fontSize = 37.sp,
-                        letterSpacing = 0.6.sp,
+                        fontSize = 34.sp,
+                        letterSpacing = 0.5.sp,
                         maxLines = 1,
                         softWrap = false,
                         style = TextStyle(
@@ -519,8 +522,9 @@ private fun HubDomeCarousel(
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier) {
-        // 가운데 돔 크기: 캐러셀 폭·높이에 맞춰 이전/다음 돔까지 한 화면에 들어오게 계산한다.
-        val domeH = minOf(maxHeight * 0.62f, maxWidth * 0.55f).coerceIn(110.dp, 290.dp)
+        // R2: 1차 버티컬 슬라이스 — 햇살 온실만 열려 있고, 가을·달빛·겨울은 COMING SOON 으로 조용히 뒤에 둔다.
+        val center = HubChapter.SUNLIT
+        val domeH = minOf(maxHeight * 0.64f, maxWidth * 0.58f).coerceIn(120.dp, 300.dp)
         val domeW = domeH * 0.75f
 
         // 가운데 돔 둥둥 부유 — State 값은 graphicsLayer 람다 안에서만 읽는다(매 프레임 재구성 없음).
@@ -530,49 +534,42 @@ private fun HubDomeCarousel(
             animationSpec = infiniteRepeatable(tween(2600), RepeatMode.Reverse),
             label = "dome-bob-f",
         )
-        // 챕터가 바뀔 때 새 가운데 돔이 톡 튀어오르듯 등장 (진행도도 graphicsLayer 안에서만 읽는다)
+        // 처음 열 때 햇살 돔이 톡 튀어오르듯 등장
         val enter = remember { Animatable(1f) }
-        LaunchedEffect(chapter) {
+        LaunchedEffect(center) {
             enter.snapTo(0f)
             enter.animateTo(1f, tween(HUB_CAROUSEL_MS, easing = FastOutSlowInEasing))
         }
 
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            // ---- 양옆 뒤 돔 (이전 · 다음) ----
+            // ---- 양옆 COMING SOON 돔 (가을 · 겨울) — 잠금 배지만, 탭 불가 ----
             for (slot in HubSlot.entries) {
                 if (slot == HubSlot.CENTER) continue
-                val sideChapter = hubCarouselChapter(chapter, slot)
+                val sideChapter = if (slot == HubSlot.LEFT) HubChapter.AUTUMN else HubChapter.MOONLIT
                 val dir = if (slot == HubSlot.LEFT) -1f else 1f
-                val sideLocked = lockedOf(sideChapter)
-                val sideClick = remember(sideChapter) { MutableInteractionSource() }
                 HubDomeSlot(
                     chapter = sideChapter,
-                    locked = sideLocked,
+                    locked = true,
+                    comingSoon = true,
                     starsOf = starsOf,
                     domeW = domeW,
                     domeH = domeH,
                     compact = true,
                     bob = null,
-                    modifier = Modifier
-                        .graphicsLayer {
-                            scaleX = HUB_SIDE_SCALE
-                            scaleY = HUB_SIDE_SCALE
-                            alpha = HUB_SIDE_ALPHA
-                            translationX = dir * domeW.toPx() * HUB_SIDE_OFFSET_FRACTION
-                            // 옆 돔 받침대가 가운데 돔 받침대와 같은 높이에 오도록 살짝 내린다
-                            translationY = (domeH + 52.dp).toPx() * (1f - HUB_SIDE_SCALE) * 0.5f
-                        }
-                        .semantics {
-                            contentDescription = if (slot == HubSlot.LEFT) "이전 온실 ${sideChapter.labelKo}" else "다음 온실 ${sideChapter.labelKo}"
-                        }
-                        .clickable(interactionSource = sideClick, indication = null) { onSelect(sideChapter) },
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = HUB_SIDE_SCALE
+                        scaleY = HUB_SIDE_SCALE
+                        alpha = 0.42f
+                        translationX = dir * domeW.toPx() * HUB_SIDE_OFFSET_FRACTION
+                        translationY = (domeH + 52.dp).toPx() * (1f - HUB_SIDE_SCALE) * 0.5f
+                    },
                 )
             }
 
-            // ---- 가운데 큰 돔 ----
+            // ---- 가운데 큰 햇살 돔 ----
             HubDomeSlot(
-                chapter = chapter,
-                locked = lockedOf(chapter),
+                chapter = center,
+                locked = lockedOf(center),
                 starsOf = starsOf,
                 domeW = domeW,
                 domeH = domeH,
@@ -585,28 +582,6 @@ private fun HubDomeCarousel(
                     scaleY = s
                 },
             )
-
-            // ---- 좌우 챕터 전환 화살표 (딥그린 유리 + 금빛 테두리) ----
-            Box(Modifier.align(Alignment.CenterStart)) {
-                GlassIconButton(
-                    icon = IconKind.BACK,
-                    size = 40.dp,
-                    circle = true,
-                    deepGlass = true,
-                    contentDescription = "이전 온실 챕터",
-                    onClick = { onSelect(hubChapterStep(chapter, -1)) },
-                )
-            }
-            Box(Modifier.align(Alignment.CenterEnd)) {
-                GlassIconButton(
-                    icon = IconKind.ARROW_RIGHT,
-                    size = 40.dp,
-                    circle = true,
-                    deepGlass = true,
-                    contentDescription = "다음 온실 챕터",
-                    onClick = { onSelect(hubChapterStep(chapter, +1)) },
-                )
-            }
         }
     }
 }
@@ -625,6 +600,7 @@ private fun HubDomeSlot(
     compact: Boolean,
     bob: State<Float>?,
     modifier: Modifier = Modifier,
+    comingSoon: Boolean = false,
 ) {
     val auraColors = remember { listOf(Color(0xCCFFF8DC), Color(0x66FFF2C4), Color.Transparent) }
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -657,7 +633,7 @@ private fun HubDomeSlot(
                     },
             )
             if (locked) {
-                // v15: 잠긴 돔은 가운데·양옆 모두 중앙 자물쇠 배지로 잠금을 한눈에 보여 준다(양옆은 축소 비율에 맞게 작게).
+                // 잠긴 돔은 중앙 자물쇠 배지로 잠금을 한눈에 보여 준다(양옆은 축소 비율에 맞게 작게).
                 val emojiSize = if (compact) 30.sp else 24.sp
                 Box(
                     modifier = Modifier
@@ -681,11 +657,15 @@ private fun HubDomeSlot(
             Spacer(Modifier.height(28.dp))
         }
         Spacer(Modifier.height(3.dp))
-        HubStarBadge(
-            text = hubDomeBadgeText(chapter, starsOf, unlocked = !locked, compact = compact),
-            locked = locked,
-            compact = compact,
-        )
+        if (comingSoon) {
+            HubStarBadge(text = VerticalSlice.COMING_SOON_LABEL, locked = true, compact = true, comingSoon = true)
+        } else {
+            HubStarBadge(
+                text = hubDomeBadgeText(chapter, starsOf, unlocked = !locked, compact = compact),
+                locked = locked,
+                compact = compact,
+            )
+        }
     }
 }
 
@@ -733,7 +713,7 @@ private fun HubNameRibbon(label: String, compact: Boolean) {
 
 /** 돔 이름표 아래 배지 — 열림 `⭐ 12/30`, 잠김 `🔒 잠김`. */
 @Composable
-private fun HubStarBadge(text: String, locked: Boolean, compact: Boolean) {
+private fun HubStarBadge(text: String, locked: Boolean, compact: Boolean, comingSoon: Boolean = false) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
@@ -744,10 +724,11 @@ private fun HubStarBadge(text: String, locked: Boolean, compact: Boolean) {
         Text(
             text = text,
             color = if (locked) Color(0xFFE9DDB8) else Color(0xFFFFE9A8),
-            fontSize = if (compact) 18.sp else 10.5.sp,
+            fontSize = if (comingSoon) 13.sp else if (compact) 18.sp else 10.5.sp,
             fontWeight = FontWeight.Black,
             maxLines = 1,
             softWrap = false,
+            letterSpacing = if (comingSoon) 0.8.sp else 0.sp,
         )
     }
 }
@@ -762,7 +743,7 @@ private fun HubPlayButton(nextStage: Int, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 18.dp)
-            .height(84.dp)
+            .height(78.dp)
             .semantics { contentDescription = "플레이 · 스테이지 $nextStage" }
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
@@ -1063,6 +1044,8 @@ private fun StageListSheet(
             }
             Spacer(Modifier.height(8.dp))
 
+            val exposedStages = remember(stages) { stages.filter { VerticalSlice.isStageExposed(it.stage) } }
+            val comingSoonCount = remember(stages) { VerticalSlice.comingSoonStageCount(stages) }
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 modifier = Modifier
@@ -1072,7 +1055,8 @@ private fun StageListSheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(bottom = 6.dp),
             ) {
-                itemsIndexed(stages) { idx, cfg ->
+                itemsIndexed(exposedStages) { _, cfg ->
+                    val idx = stages.indexOfFirst { it.stage == cfg.stage }
                     StageCard(
                         cfg = cfg,
                         stars = stars.getOrElse(idx) { 0 },
@@ -1081,6 +1065,45 @@ private fun StageListSheet(
                         onClick = { onPick(idx) },
                         modifier = Modifier.fillMaxWidth(),
                     )
+                }
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    // R2: 1차 범위 밖(스테이지 11~30 · 가을·달빛·겨울 온실)은 데이터 보존 + COMING SOON 배너
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .creamPanel(
+                                corner = 16.dp,
+                                accent = Sunlit.Brass,
+                                accentAlpha = 0.55f,
+                                elevation = 2.dp,
+                            )
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = VerticalSlice.COMING_SOON_LABEL,
+                            color = Sunlit.Ink,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 1.0.sp,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0xFF2B4E36))
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        )
+                        Text(
+                            text = "가을·달빛·겨울 온실 · 스테이지 11~${stages.size} ($comingSoonCount)",
+                            color = Sunlit.InkSoft,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text("🔒", fontSize = 12.sp)
+                    }
                 }
             }
 

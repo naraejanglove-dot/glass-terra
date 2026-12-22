@@ -62,6 +62,8 @@ import com.glassterra.app.audio.SfxPlayer
 import com.glassterra.app.game.FrameClock
 import kotlinx.coroutines.delay
 import com.glassterra.app.meta.Garden
+import com.glassterra.app.meta.GrowthLink
+import com.glassterra.app.meta.VerticalSlice
 import com.glassterra.app.meta.GreenhouseDef
 import com.glassterra.app.meta.PlantDef
 import com.glassterra.app.meta.PlantRarity
@@ -208,7 +210,9 @@ fun GreenhouseScreen(
     }
     val unlocked = remember(version) { Garden.PLANTS.associate { it.id to store.isPlantUnlocked(it.id) } }
     val stages = remember(version) { store.plantStages() }
-    val gh: GreenhouseDef = Garden.greenhouse(selectedGhId)
+    // R2 1차 슬라이스: 햇살 온실 1곳만 노출한다(다른 온실 데이터·에셋은 보존).
+    val ghId = if (VerticalSlice.isGreenhouseExposed(selectedGhId)) selectedGhId else Garden.GREENHOUSE_SUNLIT
+    val gh: GreenhouseDef = Garden.greenhouse(ghId)
     // Phase 7(v2.10): 온실 꾸미기 — 장식 스냅 슬롯 4곳의 배치 여부·스타일
     val decoEnabledMap = remember(version, gh.id) {
         Garden.DECO_SLOTS.associate { it.id to store.decoEnabled(gh.id, it.id) }
@@ -222,8 +226,9 @@ fun GreenhouseScreen(
     // v10: 복원 단계별 전/후 시각 변화 — 0·1단계는 차분하고 안개 낀 초기 유리 온실, 2·3·4단계로 오를수록
     // 따뜻한 햇살·빛줄기·생기 있는 채도·떠다니는 꽃잎/빛가루가 단계별로 살아난다.
     val bloom = if (ghUnlocked) ((restoreStep - 1).coerceIn(0, 3)) / 3f else 0f
-    val bgSaturation = if (ghUnlocked) 0.50f + 0.60f * bloom else 0.22f
-    val bgBrightness = if (ghUnlocked) 0.84f + 0.18f * bloom else 0.68f
+    // R2: 0/4 단계에서도 유리 온실 구조·아치·바닥이 보이도록 채도·밝기 하한을 올렸다(채도 0.72 · 밝기 0.93 이상).
+    val bgSaturation = if (ghUnlocked) 0.72f + 0.32f * bloom else 0.34f
+    val bgBrightness = if (ghUnlocked) 0.93f + 0.09f * bloom else 0.80f
     val bgFilter = remember(gh.id, ghUnlocked, bgSaturation, bgBrightness) {
         ColorFilter.colorMatrix(
             ColorMatrix().apply {
@@ -306,6 +311,16 @@ fun GreenhouseScreen(
     val selectedStage = stages[selectedId] ?: 0
     val selectedUnlocked = unlocked[selectedId] == true
 
+    // R2: 퍼즐 클리어 보상(물방울) → 화분 성장 연결 — 지금 물 줄 수 있는 식물과 다음 성장 목표를 한 줄로.
+    val exposedPlants = remember { VerticalSlice.exposedPlants() }
+    val growthOps = remember(version) {
+        GrowthLink.opportunities(exposedPlants, { unlocked[it] == true }, { stages[it] ?: 0 }, droplets)
+    }
+    val cheapestNext = remember(version) {
+        GrowthLink.cheapestNext(exposedPlants, { unlocked[it] == true }, { stages[it] ?: 0 }, droplets)
+    }
+    val growthHint = GrowthLink.growthHintText(growthOps, cheapestNext, droplets)
+
     // 온실 화면 전체를 세로 스크롤로 둔다(확장된 장면 아래의 식물 상세·물 주기 버튼까지 스크롤로 이어진다).
     Column(
         modifier = Modifier
@@ -352,13 +367,45 @@ fun GreenhouseScreen(
         }
         Spacer(Modifier.height(6.dp))
 
-        // ---- 온실 선택 (햇살 · 가을 · 달빛 · 겨울 온실 — 4개 크림 칩) ----
+        // ---- R2: 퍼즐 클리어 → 물방울 → 물 주기 → 성장 연결 띠 ----
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .creamChip(
+                    corner = 50.dp,
+                    accent = Sunlit.Brass,
+                    top = R2.CreamHi,
+                    bottom = R2.CreamLow,
+                    accentAlpha = 0.72f,
+                )
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text("퍼즐 클리어", color = Sunlit.Emerald, fontSize = 10.sp, fontWeight = FontWeight.Black, maxLines = 1)
+            Text("→", color = Sunlit.BrassDeep, fontSize = 10.sp, fontWeight = FontWeight.Black)
+            Text("💧", fontSize = 10.sp, maxLines = 1)
+            Text("→", color = Sunlit.BrassDeep, fontSize = 10.sp, fontWeight = FontWeight.Black)
+            Text("물 주기", color = Sunlit.Emerald, fontSize = 10.sp, fontWeight = FontWeight.Black, maxLines = 1)
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = growthHint,
+                color = if (growthOps.isNotEmpty()) Sunlit.GoldText else Sunlit.InkSoft,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Black,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             for (def in Garden.GREENHOUSES) {
-                val sel = def.id == selectedGhId
+                val exposed = VerticalSlice.isGreenhouseExposed(def.id)
+                val sel = def.id == gh.id
                 val open = greenhouseUnlocked[def.id] == true
                 val shape = RoundedCornerShape(12.dp)
                 Column(
@@ -376,13 +423,13 @@ fun GreenhouseScreen(
                             width = if (sel) 1.6.dp else 1.dp,
                             color = when {
                                 sel -> Sunlit.Brass
-                                open -> Sunlit.Brass.copy(alpha = 0.50f)
+                                open && exposed -> Sunlit.Brass.copy(alpha = 0.50f)
                                 else -> Color(0xFFC3D3C9)
                             },
                             shape = shape,
                         )
-                        .clickable {
-                            if (selectedGhId != def.id) {
+                        .clickable(enabled = exposed) {
+                            if (exposed && gh.id != def.id) {
                                 onSelectGreenhouse(def.id)
                                 sfx.play(Sfx.SELECT, volume = 0.65f)
                             }
@@ -391,12 +438,22 @@ fun GreenhouseScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        text = if (open) def.name else "🔒 ${def.name}",
-                        color = if (open) (if (sel) Sunlit.Ink else Sunlit.InkSoft) else Sunlit.InkSoft.copy(alpha = 0.65f),
+                        text = if (exposed) def.name else "🔒 ${def.name}",
+                        color = if (exposed) (if (sel) Sunlit.Ink else Sunlit.InkSoft) else Sunlit.InkSoft.copy(alpha = 0.60f),
                         fontSize = 10.5.sp,
                         fontWeight = if (sel) FontWeight.Black else FontWeight.Bold,
                         maxLines = 1,
                     )
+                    if (!exposed) {
+                        Text(
+                            text = VerticalSlice.COMING_SOON_LABEL,
+                            color = Sunlit.BrassDeep,
+                            fontSize = 7.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 0.3.sp,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
@@ -450,10 +507,10 @@ fun GreenhouseScreen(
                                 1f to Color(0xCC2A1408),
                             )
                             else -> Brush.verticalGradient(
-                                0f to Color(0x66041418),
-                                0.28f to Color.Transparent,
+                                0f to Color(0x4D0E3A34),
+                                0.24f to Color.Transparent,
                                 0.62f to Color.Transparent,
-                                1f to Color(0xAA06181D),
+                                1f to Color(0x660E3A34),
                             )
                         },
                     ),
@@ -465,9 +522,9 @@ fun GreenhouseScreen(
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                0f to Color(0xFFD9ECEF).copy(alpha = 0.06f + 0.34f * (1f - bloom)),
-                                0.45f to Color(0xFFE6F3F1).copy(alpha = 0.03f + 0.25f * (1f - bloom)),
-                                1f to Color(0xFFB7D6DA).copy(alpha = 0.02f + 0.15f * (1f - bloom)),
+                                0f to Color(0xFFF2FBF6).copy(alpha = 0.04f + 0.12f * (1f - bloom)),
+                                0.45f to Color(0xFFF6FCF7).copy(alpha = 0.02f + 0.08f * (1f - bloom)),
+                                1f to Color(0xFFD9EEE4).copy(alpha = 0.01f + 0.05f * (1f - bloom)),
                             ),
                         ),
                 )
@@ -799,11 +856,102 @@ fun GreenhouseScreen(
                             )
                             Text(
                                 text = if (unlockedPlant) Garden.stageName(st) else "잠김",
-                                color = if (isSel) GT.GoldLight else Color(0xFFDCEFE4),
+                                color = if (isSel) R2.GoldHi else Color(0xFFF4FCF8),
                                 fontSize = 9.5.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.Black,
+                                style = androidx.compose.ui.text.TextStyle(
+                                    shadow = androidx.compose.ui.graphics.Shadow(
+                                        color = Color(0xAA0C2E26),
+                                        blurRadius = 3f,
+                                    ),
+                                ),
+                            )
+                            if (unlockedPlant) {
+                                val nextCost = Garden.nextCost(def, st)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    // 4단계 성장 게이지
+                                    for (k in 0..Garden.MAX_STAGE) {
+                                        Box(
+                                            Modifier
+                                                .width(if (k == st) 9.dp else 5.dp)
+                                                .height(4.dp)
+                                                .clip(RoundedCornerShape(50))
+                                                .background(
+                                                    if (k <= st) {
+                                                        if (k == Garden.MAX_STAGE) R2.Gold else R2.EmeraldBright
+                                                    } else Color(0x88FFFFFF),
+                                                ),
+                                        )
+                                    }
+                                    if (nextCost != null) {
+                                        Text(
+                                            text = "💧$nextCost",
+                                            color = if (droplets >= nextCost) R2.GoldHi else Color(0xCCF4FCF8),
+                                            fontSize = 8.5.sp,
+                                            fontWeight = FontWeight.Black,
+                                            maxLines = 1,
+                                            style = androidx.compose.ui.text.TextStyle(
+                                                shadow = androidx.compose.ui.graphics.Shadow(color = Color(0xAA0C2E26), blurRadius = 3f),
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---- R2: 장면 위 복원 진행 띠 — 복원 n/4 · 단계 이름 · 다음 복원 시설 ----
+            if (ghUnlocked) {
+                val nextStep = (restoreStep + 1).coerceAtMost(Garden.RESTORE_MAX_STEPS)
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(10.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xE80F3E35))
+                        .border(1.2.dp, R2.Gold.copy(alpha = 0.85f), RoundedCornerShape(50))
+                        .padding(start = 9.dp, end = 10.dp, top = 5.dp, bottom = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        for (k in 0 until Garden.RESTORE_MAX_STEPS) {
+                            Box(
+                                Modifier
+                                    .width(13.dp)
+                                    .height(5.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (k < restoreStep) R2.GoldHi else Color(0x55FFFFFF)),
                             )
                         }
+                    }
+                    Text(
+                        text = if (restoreStep >= Garden.RESTORE_MAX_STEPS) {
+                            "복원 완료"
+                        } else {
+                            "복원 $restoreStep/${Garden.RESTORE_MAX_STEPS} · ${Garden.restoreStepName(gh.id, restoreStep)}"
+                        },
+                        color = Color(0xFFFFF6DC),
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Black,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (restoreStep < Garden.RESTORE_MAX_STEPS) {
+                        Text(
+                            text = "다음: ${Garden.restoreStepName(gh.id, nextStep)}",
+                            color = R2.GoldHi,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            modifier = Modifier.widthIn(max = 108.dp),
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
@@ -1023,22 +1171,47 @@ fun GreenhouseScreen(
                         }
                         Text(selected.tagline, color = Sunlit.Emerald, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(6.dp))
-                        // 4단계 진행 점
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        // R2: 아이콘 + 게이지 중심 4단계 성장 진행 (씨앗 → 새싹 → 봉오리 → 개화)
+                        val nextStageOfPlant = (selectedStage + 1).coerceAtMost(Garden.MAX_STAGE)
+                        val nextCostOfPlant = Garden.nextCost(selected, selectedStage)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             for (k in 0..Garden.MAX_STAGE) {
                                 val reached = selectedUnlocked && k <= selectedStage
+                                val current = selectedUnlocked && k == selectedStage
                                 Box(
-                                    Modifier
-                                        .size(if (k == selectedStage && selectedUnlocked) 11.dp else 8.dp)
+                                    modifier = Modifier
+                                        .size(if (current) 12.dp else 9.dp)
                                         .clip(CircleShape)
-                                        .background(if (reached) (if (k == Garden.MAX_STAGE) Sunlit.Brass else Sunlit.EmeraldBright) else Color(0xFFD7E3DB))
+                                        .background(
+                                            when {
+                                                !reached -> Color(0xFFD7E3DB)
+                                                k == Garden.MAX_STAGE -> R2.Gold
+                                                else -> R2.EmeraldBright
+                                            },
+                                        )
                                         .border(
-                                            1.dp,
-                                            if (reached) Sunlit.BrassDeep.copy(alpha = 0.75f) else Sunlit.Brass.copy(alpha = 0.40f),
+                                            if (current) 1.6.dp else 1.dp,
+                                            if (reached) R2.GoldDeep.copy(alpha = 0.80f) else Color(0xFFB9CCC2),
                                             CircleShape,
                                         ),
                                 )
                             }
+                            Spacer(Modifier.width(2.dp))
+                            Text(
+                                text = if (!selectedUnlocked) {
+                                    "🌱 씨앗 깨우기"
+                                } else if (nextCostOfPlant == null) {
+                                    "개화 완성"
+                                } else {
+                                    "다음 ${Garden.stageName(nextStageOfPlant)} · 💧$nextCostOfPlant"
+                                },
+                                color = if (selectedUnlocked && nextCostOfPlant != null && droplets >= nextCostOfPlant) Sunlit.Emerald else Sunlit.InkSoft,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Black,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
                         }
                     }
                 }

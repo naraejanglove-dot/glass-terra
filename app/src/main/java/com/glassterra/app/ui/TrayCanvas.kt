@@ -107,15 +107,15 @@ fun TrayCanvas(
         val oakW = 5.dp.toPx()
         // 깊이 그림자
         drawRoundRect(
-            color = Color(0xFF010A0D).copy(alpha = 0.42f),
+            color = Color(0xFF1D4A40).copy(alpha = 0.26f),
             topLeft = Offset(pad, pad + 4.dp.toPx()),
             size = Size(w - pad * 2, h - pad * 2),
             cornerRadius = CornerRadius(h * 0.27f),
         )
-        // 오크 나무 받침(전체 프레임)
+        // R2: 밝은 크림·금빛 나무 받침(전체 프레임)
         drawRoundRect(
             brush = Brush.verticalGradient(
-                colors = listOf(GT.OakHi, GT.OakLight, GT.Oak, GT.OakDark, GT.OakDeep),
+                colors = listOf(Color(0xFFFFF0D2), Color(0xFFF3D6A8), Color(0xFFE0B87E), Color(0xFFC09258), Color(0xFF9A7038)),
                 startY = pad,
                 endY = h - pad,
             ),
@@ -127,7 +127,7 @@ fun TrayCanvas(
         for (k in 0 until 2) {
             val gy = h - pad - oakW * (0.35f + 0.32f * k)
             drawLine(
-                color = GT.OakDeep.copy(alpha = 0.26f),
+                color = Color(0xFF8A6120).copy(alpha = 0.26f),
                 start = Offset(pad + corner.x, gy),
                 end = Offset(w - pad - corner.x, gy + sin(k * 2.1f) * 1.2.dp.toPx()),
                 strokeWidth = 1.dp.toPx(),
@@ -136,14 +136,14 @@ fun TrayCanvas(
         }
         // 오크 테두리 하이라이트 + 어두운 외곽선
         drawRoundRect(
-            color = GT.OakHi.copy(alpha = 0.68f),
+            color = Color.White.copy(alpha = 0.78f),
             topLeft = Offset(pad + 0.8.dp.toPx(), pad + 0.8.dp.toPx()),
             size = Size(w - pad * 2 - 1.6.dp.toPx(), h - pad * 2 - 1.6.dp.toPx()),
             cornerRadius = corner,
             style = Stroke(1.4.dp.toPx()),
         )
         drawRoundRect(
-            color = Color(0xAA1A0E06),
+            color = Color(0xAA6B4A16),
             topLeft = Offset(pad, pad),
             size = Size(w - pad * 2, h - pad * 2),
             cornerRadius = corner,
@@ -152,7 +152,7 @@ fun TrayCanvas(
         // 모서리 황동 나사 4개
         for (sx in floatArrayOf(pad + oakW * 1.35f, w - pad - oakW * 1.35f)) {
             for (sy in floatArrayOf(pad + oakW * 1.15f, h - pad - oakW * 1.15f)) {
-                drawCircle(GT.OakDeep.copy(alpha = 0.5f), radius = 3.0.dp.toPx(), center = Offset(sx, sy + 0.7.dp.toPx()))
+                drawCircle(Color(0xFF8A6120).copy(alpha = 0.45f), radius = 3.0.dp.toPx(), center = Offset(sx, sy + 0.7.dp.toPx()))
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(GT.GoldLight, GT.Gold, Color(0xFF8A5A16)),
@@ -171,7 +171,7 @@ fun TrayCanvas(
         val gh = h - gy * 2
         val gCorner = CornerRadius((corner.x - oakW * 0.8f).coerceAtLeast(5.dp.toPx()))
         drawRoundRect(
-            brush = Brush.verticalGradient(listOf(Color(0xEA1F5863), Color(0xEA103844), Color(0xEA072128)), startY = gy, endY = gy + gh),
+            brush = Brush.verticalGradient(listOf(Color(0xF2F6FFFB), Color(0xF2E2F4EC), Color(0xF2D2EBE1)), startY = gy, endY = gy + gh),
             topLeft = Offset(gx, gy),
             size = Size(gw, gh),
             cornerRadius = gCorner,
@@ -179,7 +179,7 @@ fun TrayCanvas(
         // 안쪽 은은한 빛무리 + 왼쪽 위 사선 광택
         drawRoundRect(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0x2A34D8C8), Color.Transparent),
+                colors = listOf(Color(0x66FFFFFF), Color.Transparent),
                 center = Offset(w * 0.5f, gy),
                 radius = gw * 0.6f,
             ),
@@ -198,7 +198,7 @@ fun TrayCanvas(
             cornerRadius = gCorner,
         )
         drawRoundRect(
-            color = Color(0xFF021014).copy(alpha = 0.85f),
+            color = R2.FrostEdge.copy(alpha = 0.85f),
             topLeft = Offset(gx, gy),
             size = Size(gw, gh),
             cornerRadius = gCorner,
@@ -207,7 +207,7 @@ fun TrayCanvas(
         // 얇은 흰색 하이라이트 테두리
         drawRoundRect(
             brush = Brush.verticalGradient(
-                colors = listOf(Color.White.copy(alpha = 0.80f), Color.White.copy(alpha = 0.16f), GT.Line.copy(alpha = 0.45f), Color.White.copy(alpha = 0.22f)),
+                colors = listOf(Color.White.copy(alpha = 0.96f), Color.White.copy(alpha = 0.70f), R2.FrostLine.copy(alpha = 0.55f), Color.White.copy(alpha = 0.80f)),
                 startY = gy,
                 endY = gy + gh,
             ),
@@ -218,7 +218,7 @@ fun TrayCanvas(
         )
         // 상단 유리 하이라이트 실선
         drawLine(
-            color = Color.White.copy(alpha = 0.30f),
+            color = Color.White.copy(alpha = 0.60f),
             start = Offset(gx + gCorner.x, gy + 1.6.dp.toPx()),
             end = Offset(gx + gw - gCorner.x, gy + 1.6.dp.toPx()),
             strokeWidth = 1.4.dp.toPx(),
@@ -289,8 +289,13 @@ fun TrayCanvas(
                         val ringCol = pal?.glow ?: Color(0xFFFFF3C8)
                         drawPath(
                             path = hexPath(center, r * 1.06f),
-                            color = ringCol.copy(alpha = 0.22f + 0.18f * pulse),
-                            style = Stroke(width = 4.5.dp.toPx()),
+                            color = Color.White.copy(alpha = 0.55f + 0.25f * pulse),
+                            style = Stroke(width = 6.0.dp.toPx()),
+                        )
+                        drawPath(
+                            path = hexPath(center, r * 1.06f),
+                            color = ringCol.copy(alpha = 0.55f + 0.30f * pulse),
+                            style = Stroke(width = 3.2.dp.toPx()),
                         )
                     }
                     if (tile.isPrism) {
@@ -322,7 +327,7 @@ fun TrayCanvas(
                     val pulse = 0.5f + 0.5f * sin(ambient * 7f)
                     drawPath(
                         path = hexPath(padCenter, r * 0.95f),
-                        color = GT.Accent.copy(alpha = 0.28f + 0.20f * pulse),
+                        color = R2.Emerald.copy(alpha = 0.42f + 0.24f * pulse),
                         style = Stroke(width = 1.8.dp.toPx()),
                     )
                 }
@@ -346,7 +351,7 @@ fun TrayCanvas(
         for (s in 1..2) {
             val x = slotW * s
             drawLine(
-                color = Color(0xFF63E6DA).copy(alpha = 0.10f),
+                color = R2.FrostLine.copy(alpha = 0.28f),
                 start = Offset(x, h * 0.22f),
                 end = Offset(x, h * 0.80f),
                 strokeWidth = 1.dp.toPx(),
@@ -361,32 +366,33 @@ fun TrayCanvas(
  * 바닥 가운데 은은한 굴절 빛무리, 바깥 홈+유리 테두리 링으로 "타일이 쏙 들어앉을 자리"를 보여 준다.
  */
 private fun DrawScope.drawTraySocket(center: Offset, r: Float, selected: Boolean, pulse: Float) {
-    val accent = if (selected) GT.Accent else Color(0xFF4ADBD0)
+    val accent = if (selected) R2.Emerald else R2.FrostLine
     // 선택된 슬롯 바깥 은은한 빛무리
     if (selected) {
-        drawPath(hexPath(center, r * 1.06f), color = accent.copy(alpha = 0.10f + 0.10f * pulse))
+        drawPath(hexPath(center, r * 1.08f), color = Color.White.copy(alpha = 0.35f + 0.20f * pulse))
+        drawPath(hexPath(center, r * 1.06f), color = R2.EmeraldBright.copy(alpha = 0.16f + 0.12f * pulse))
     }
-    // 바깥 홈(어두운 테두리)
-    drawPath(hexPath(center, r * 0.99f), color = Color(0xFF010A0D).copy(alpha = 0.80f))
-    // 오목한 유리 바닥: 위는 깊은 그늘, 아래로 갈수록 빛이 고인다(볼록 타일과 반대 방향 조명)
+    // 바깥 홈(연민트 테두리)
+    drawPath(hexPath(center, r * 0.99f), color = R2.FrostEdge.copy(alpha = 0.70f))
+    // R2: 밝은 프로스트 유리 홈 — 위는 환하고 아래로 살짝 민트빛이 고인다
     drawPath(
         path = hexPath(center, r * 0.94f),
         brush = Brush.verticalGradient(
             colors = listOf(
-                Color(0xFF010C10).copy(alpha = 0.96f),
-                Color(0xFF05212A).copy(alpha = 0.94f),
-                Color(0xFF0C3A45).copy(alpha = 0.92f),
-                Color(0xFF124C59).copy(alpha = 0.90f),
+                Color(0xFFF7FFFC),
+                Color(0xFFE8F7F0),
+                Color(0xFFD7EFE4),
+                Color(0xFFC6E6D9),
             ),
             startY = center.y - r * 0.94f,
             endY = center.y + r * 0.94f,
         ),
     )
-    // 위쪽 벽에서 아래로 드리우는 안쪽 그림자 (위가 오목하게 꺼져 보이게)
+    // 위쪽 벽 안쪽 옅은 그림자
     drawPath(
         path = hexPath(center, r * 0.94f),
         brush = Brush.verticalGradient(
-            colors = listOf(Color(0xFF000506).copy(alpha = 0.58f), Color(0xFF000506).copy(alpha = 0.16f), Color.Transparent),
+            colors = listOf(R2.FrostShade, Color(0x0D2E6B5C), Color.Transparent),
             startY = center.y - r * 0.94f,
             endY = center.y + r * 0.10f,
         ),
@@ -394,21 +400,21 @@ private fun DrawScope.drawTraySocket(center: Offset, r: Float, selected: Boolean
     // 바닥 안쪽 얇은 유리 베벨
     drawPath(
         path = hexPath(center, r * 0.84f),
-        color = Color(0xFF9BF4EA).copy(alpha = 0.075f),
+        color = Color.White.copy(alpha = 0.42f),
         style = Stroke(width = 1.dp.toPx(), join = StrokeJoin.Round),
     )
-    // 바닥 가운데 은은한 굴절 빛무리(아래쪽에 고인 빛)
+    // 바닥 가운데 은은한 굴절 빛무리
     val glowCenter = Offset(center.x, center.y + r * 0.30f)
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(accent.copy(alpha = 0.16f + 0.08f * pulse), accent.copy(alpha = 0.05f), Color.Transparent),
+            colors = listOf(accent.copy(alpha = 0.14f + 0.08f * pulse), accent.copy(alpha = 0.04f), Color.Transparent),
             center = glowCenter,
             radius = r * 0.62f,
         ),
         radius = r * 0.62f,
         center = glowCenter,
     )
-    // 아래 두 변의 유리 림라이트 — 홈의 아래 턱이 빛을 받아 밝게 번들거린다
+    // 아래 두 변의 유리 림라이트
     val v = hexVertices(center, r * 0.88f)
     val rim = Path().apply {
         moveTo(v[2].x, v[2].y)
@@ -418,26 +424,26 @@ private fun DrawScope.drawTraySocket(center: Offset, r: Float, selected: Boolean
     drawPath(
         path = rim,
         brush = Brush.verticalGradient(
-            colors = listOf(accent.copy(alpha = 0.16f), Color(0xFFB6FFF4).copy(alpha = if (selected) 0.62f else 0.36f)),
+            colors = listOf(accent.copy(alpha = 0.18f), Color.White.copy(alpha = if (selected) 0.92f else 0.72f)),
             startY = center.y + r * 0.25f,
             endY = center.y + r * 0.92f,
         ),
         style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
     )
-    // 바깥 유리 테두리 링(홈 어두운 선 + 색 링)
+    // 바깥 유리 테두리 링(흰 림 + 색 링)
     drawPath(
         path = hexPath(center, r * 0.95f),
-        color = Color(0xFF021014).copy(alpha = 0.85f),
-        style = Stroke(width = 2.0.dp.toPx(), join = StrokeJoin.Round),
+        color = Color.White.copy(alpha = 0.95f),
+        style = Stroke(width = 2.4.dp.toPx(), join = StrokeJoin.Round),
     )
     drawPath(
         path = hexPath(center, r * 0.935f),
-        color = accent.copy(alpha = if (selected) 0.78f + 0.18f * pulse else 0.28f),
+        color = accent.copy(alpha = if (selected) 0.85f + 0.15f * pulse else 0.42f),
         style = Stroke(width = (if (selected) 2.2.dp else 1.3.dp).toPx(), join = StrokeJoin.Round),
     )
-    // 위쪽 모서리 크리스프 하이라이트 (유리 홈 림)
+    // 위쪽 모서리 크리스프 하이라이트
     drawLine(
-        color = Color.White.copy(alpha = if (selected) 0.55f else 0.26f),
+        color = Color.White.copy(alpha = if (selected) 0.80f else 0.48f),
         start = Offset(v[5].x + (center.x - v[5].x) * 0.10f, v[5].y + r * 0.08f),
         end = Offset(v[0].x, v[0].y + r * 0.10f),
         strokeWidth = 1.2.dp.toPx(),

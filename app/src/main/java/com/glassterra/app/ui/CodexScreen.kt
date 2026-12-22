@@ -35,6 +35,7 @@ import com.glassterra.app.game.FrameClock
 import com.glassterra.app.meta.Garden
 import com.glassterra.app.meta.PlantDef
 import com.glassterra.app.meta.PlantRarity
+import com.glassterra.app.meta.VerticalSlice
 
 /** 온실별 도감 묶음 제목 색 — v2.10 밝은 크림 배경에서 읽히는 짙은 색. */
 private fun codexGroupColor(greenhouseId: String): Color = when (greenhouseId) {
@@ -64,9 +65,11 @@ fun CodexScreen(
     val greenhouseUnlocked = remember(version) {
         Garden.GREENHOUSES.associate { it.id to store.isGreenhouseUnlocked(it.id) }
     }
-    val found = Garden.foundCount { unlocked[it] == true }
-    val bloomed = Garden.bloomedCount { stages[it] ?: 0 }
-    val total = Garden.PLANTS.size
+    // R2 1차 슬라이스: 햇살 온실 식물 3종만 노출(나머지 9종 데이터·일러스트는 보존).
+    val exposedPlants = remember { VerticalSlice.exposedPlants() }
+    val found = exposedPlants.count { unlocked[it.id] == true }
+    val bloomed = exposedPlants.count { (stages[it.id] ?: 0) >= Garden.MAX_STAGE }
+    val total = exposedPlants.size
 
     Column(
         modifier = Modifier
@@ -146,7 +149,7 @@ fun CodexScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            for (gh in Garden.GREENHOUSES) {
+            for (gh in VerticalSlice.exposedGreenhouses()) {
                 val ghOpen = greenhouseUnlocked[gh.id] == true
                 val ghPlants = Garden.plantsFor(gh.id)
                 val ghFound = Garden.foundCountIn(gh.id) { unlocked[it] == true }
@@ -184,6 +187,36 @@ fun CodexScreen(
                         greenhouseLocked = !ghOpen,
                     )
                 }
+            }
+            // R2: 1차 범위 밖 식물(9종)은 데이터 보존 + COMING SOON 안내
+            val soonCount = VerticalSlice.comingSoonPlantCount()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .creamPanel(corner = 16.dp, accent = Sunlit.Brass, accentAlpha = 0.55f, elevation = 2.dp)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = VerticalSlice.COMING_SOON_LABEL,
+                    color = Sunlit.Ink,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 0.8.sp,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xFF2B4E36))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+                Text(
+                    text = "가을·달빛·겨울 온실 식물 ${soonCount}종",
+                    color = Sunlit.InkSoft,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
             }
             Spacer(Modifier.height(6.dp))
         }

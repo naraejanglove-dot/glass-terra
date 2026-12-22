@@ -57,9 +57,13 @@ class PuzzleChapterTest {
     }
 
     @Test
-    fun `딥 틴트 오버레이 알파는 0점62~0점72 범위 안이다`() {
+    fun `R2 밝은 워시 오버레이 알파는 0점22~0점36 범위 안이다`() {
+        // R0 결정 4: 어두운 딥 틴트(0.62~0.72)를 걷어 내고 밝은 크림·민트 워시로 바꿨다.
         for (ch in PuzzleChapter.entries) {
-            assertTrue("${ch.name} tintAlpha=${ch.tintAlpha}", ch.tintAlpha in 0.62f..0.72f)
+            assertTrue("${ch.name} tintAlpha=${ch.tintAlpha}", ch.tintAlpha in 0.22f..0.36f)
+            // 워시 색은 밝은 색이어야 한다(명도 0.65 이상)
+            val lum = 0.2126f * ch.tintColor.red + 0.7152f * ch.tintColor.green + 0.0722f * ch.tintColor.blue
+            assertTrue("${ch.name} lum=$lum", lum >= 0.65f)
         }
     }
 }

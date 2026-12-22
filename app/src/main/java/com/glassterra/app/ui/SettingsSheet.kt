@@ -53,6 +53,8 @@ fun SettingsSheet(
     onSfxVolume: (Float) -> Unit,
     onPreviewSfx: () -> Unit,
     onClose: () -> Unit,
+    /** R2: 스테이지 1~3 스포트라이트 가이드를 다시 보고 싶을 때 완료 기록을 지운다. */
+    onResetGuides: (() -> Unit)? = null,
 ) {
     Box(
         modifier = Modifier
@@ -131,7 +133,16 @@ fun SettingsSheet(
                 onToggle = onToggleHaptics,
             )
 
-            Spacer(Modifier.height(12.dp))
+            if (onResetGuides != null) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    GlassTextButton(
+                        text = "퍼즐 가이드 다시 보기",
+                        color = Sunlit.Emerald,
+                        onClick = onResetGuides,
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
             Text(
                 text = "볼륨은 기기 볼륨과 별개로 적용되고 이 기기에 저장돼요.",
                 color = Sunlit.InkSoft.copy(alpha = 0.90f),

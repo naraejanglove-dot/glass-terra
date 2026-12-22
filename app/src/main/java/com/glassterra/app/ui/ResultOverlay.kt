@@ -7,6 +7,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +50,8 @@ import com.glassterra.app.audio.Sfx
 import com.glassterra.app.game.FrameClock
 import com.glassterra.app.game.GameSession
 import com.glassterra.app.game.StageResult
+import com.glassterra.app.meta.GrowthLink
+import com.glassterra.app.meta.VerticalSlice
 import com.glassterra.core.Rules
 import kotlinx.coroutines.delay
 import kotlin.math.sin
@@ -160,7 +163,8 @@ private fun ClearContent(
     val data = r.data
     val stageTotal = session.stages.size
     val isDaily = r.config.isDaily
-    val hasNext = !isDaily && data.stage < stageTotal
+    val nextStageIdx = session.nextStageOrNull()
+    val hasNext = !isDaily && nextStageIdx != null
     val daily = r.daily
 
     // 별이 하나씩 터질 때 반짝임 소리
@@ -311,6 +315,55 @@ private fun ClearContent(
                 ) {
                     Text(t, color = Sunlit.GoldText, fontSize = 10.5.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
                 }
+            }
+        }
+    }
+
+    // ---- R2: 클리어 보상(물방울) → 화분 성장 → 온실 변화 연결 한 줄 ----
+    run {
+        val store = session.store
+        val exposed = remember { VerticalSlice.exposedPlants() }
+        val ops = GrowthLink.opportunities(
+            exposed,
+            unlocked = { store.isPlantUnlocked(it) },
+            stageOf = { store.plantStage(it) },
+            droplets = store.droplets(),
+        )
+        val nextOpp = GrowthLink.cheapestNext(
+            exposed,
+            unlocked = { store.isPlantUnlocked(it) },
+            stageOf = { store.plantStage(it) },
+            droplets = store.droplets(),
+        )
+        val hint = GrowthLink.growthHintText(ops, nextOpp, store.droplets())
+        val canGrowNow = ops.isNotEmpty() && onOpenGreenhouse != null
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .creamChip(
+                    corner = 50.dp,
+                    accent = if (canGrowNow) Sunlit.Brass else Sunlit.Brass.copy(alpha = 0.55f),
+                    top = if (canGrowNow) Color(0xFFFFFAE4) else R2.CreamHi,
+                    bottom = if (canGrowNow) Color(0xFFF3EACF) else R2.CreamLow,
+                    accentAlpha = if (canGrowNow) 0.90f else 0.60f,
+                )
+                .clickable(enabled = canGrowNow) { onOpenGreenhouse?.invoke() }
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = hint,
+                color = if (canGrowNow) Sunlit.GoldText else Sunlit.InkSoft,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Black,
+                maxLines = 1,
+                softWrap = false,
+            )
+            if (canGrowNow) {
+                Spacer(Modifier.width(5.dp))
+                Text("온실 가기 ›", color = Sunlit.Emerald, fontSize = 11.sp, fontWeight = FontWeight.Black, maxLines = 1)
             }
         }
     }

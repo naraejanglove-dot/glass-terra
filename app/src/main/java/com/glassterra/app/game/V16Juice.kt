@@ -252,7 +252,7 @@ fun spawnV16Sparkles(
             color = if (order >= 3 && i % 3 == 0) palette[(i + order) % palette.size] else color,
             kind = 6,
             bornMs = bornMs + rnd.nextInt(45).toLong(),
-            lifeMs = 360L + rnd.nextInt(190),
+            lifeMs = 470L + rnd.nextInt(170),
             drag = 1.35f,
         )
     }
@@ -273,7 +273,7 @@ fun spawnV16Sparkles(
             color = color,
             kind = 7,
             bornMs = bornMs,
-            lifeMs = 360L + rnd.nextInt(110) + (order - 1).coerceAtMost(3) * 30L,
+            lifeMs = 450L + rnd.nextInt(110) + (order - 1).coerceAtMost(3) * 22L,
             drag = 2.1f,
         )
     }

@@ -119,6 +119,104 @@ data class RefreshFlashFx(
 /** 연쇄 시 화면 전체가 짧게 번쩍이는 빛. [order] 는 연쇄 순서(2 = 금빛/민트, 3 이상 = 무지개 프리즘). */
 data class FlashFx(val startMs: Long, val durationMs: Long = 260L, val order: Int = 2)
 
+/**
+ * GLASS TERRA R2 — 폭발·연쇄 뒤 여운(afterglow) 타이밍.
+ *
+ * v16 은 시계 버그는 고쳤지만 타임라인이 끝나는 순간 `clearFx()` 가 파편·반짝임·콤보 말풍선을
+ * 한꺼번에 지워, 연쇄가 ~0.2초 만에 사라지는 것처럼 보였다. R2 는 타임라인 종료 시 살아 있는
+ * 연출만 스냅샷으로 넘겨 **입력을 막지 않은 채** 0.45~0.7초 동안 자연스럽게 잦아들게 한다.
+ */
+object AfterglowTiming {
+    /** 타임라인이 끝난 뒤 남는 반짝임·파편·콤보 말풍선 여운(ms). */
+    const val AFTERGLOW_MS = 640L
+    /** 여운이 시작되는 순간 말풍선이 이미 보이는 진행도(0..1). */
+    const val BUBBLE_START_IN = 0.5f
+    /** 여운 동안 콤보 말풍선이 적어도 이만큼은 머문다(ms). */
+    const val BUBBLE_MIN_LINGER_MS = 560L
+}
+
+/**
+ * 타임라인 종료 순간의 연출 스냅샷 — [endTick] 에서 이어서 [startWallMs] 기준 벽시계로 그린다.
+ * `busy` 는 이미 false 라 플레이어 입력을 막지 않는다.
+ */
+data class AfterglowFx(
+    val id: Long,
+    val endTick: Long,
+    val startWallMs: Long,
+    val particles: List<ParticleFx>,
+    val floaters: List<FloaterFx>,
+    val rings: List<RingFx>,
+    val landingRings: List<LandingRingFx>,
+    val comboBubble: ComboBubbleFx?,
+    val flash: FlashFx?,
+    val impactFlash: ImpactFlashFx? = null,
+    val durationMs: Long = AfterglowTiming.AFTERGLOW_MS,
+) {
+    fun tickAt(nowWallMs: Long): Long = endTick + (nowWallMs - startWallMs).coerceAtLeast(0L)
+
+    fun activeAt(nowWallMs: Long): Boolean {
+        val el = nowWallMs - startWallMs
+        return el in 0 until durationMs
+    }
+
+    /** 0..1 여운 진행도(질문 밖 → 0, 끝 → 1). */
+    fun progressAt(nowWallMs: Long): Float =
+        ((nowWallMs - startWallMs).toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+}
+
+/** 타임라인 종료 시점에 아직 살아 있는 파편·반짝임·말풍선만 골라 여운 스냅샷을 만든다. */
+fun buildAfterglow(
+    id: Long,
+    endTick: Long,
+    startWallMs: Long,
+    particles: List<ParticleFx>,
+    floaters: List<FloaterFx>,
+    rings: List<RingFx>,
+    landingRings: List<LandingRingFx>,
+    comboBubble: ComboBubbleFx?,
+    flash: FlashFx?,
+    impactFlash: ImpactFlashFx? = null,
+    durationMs: Long = AfterglowTiming.AFTERGLOW_MS,
+): AfterglowFx? {
+    val liveParticles = particles.filter { endTick < it.bornMs + it.lifeMs }
+    val liveFloaters = floaters.filter { f ->
+        val life = if (f.kind == FLOATER_KIND_PLUS_ONE) 580L else 620L
+        endTick < f.startMs + life
+    }
+    val liveRings = rings.filter { endTick < it.startMs + it.durationMs }
+    val liveLandings = landingRings.filter { endTick < it.startMs + it.durationMs }
+    // 콤보 말풍선: 이미 끝났으면 넘기지 않고, 살아 있으면 여운 시작 시점(50%)부터 다시 이어 서서히 사라진다.
+    val bubble = comboBubble?.let { b ->
+        if (endTick > b.startMs + b.durationMs) null
+        else {
+            val inDur = (b.durationMs * AfterglowTiming.BUBBLE_START_IN).toLong()
+            b.copy(
+                startMs = (endTick - inDur).coerceAtLeast(b.startMs),
+                durationMs = maxOf(b.durationMs, inDur + maxOf(durationMs, AfterglowTiming.BUBBLE_MIN_LINGER_MS)),
+            )
+        }
+    }
+    val liveFlash = flash?.let { f ->
+        if (endTick > f.startMs + f.durationMs) null
+        else f.copy(durationMs = maxOf(f.durationMs, (endTick - f.startMs) + 300L))
+    }
+    val liveImpact = impactFlash?.takeIf { endTick < it.startMs + it.durationMs }
+    if (liveParticles.isEmpty() && liveFloaters.isEmpty() && liveRings.isEmpty() && liveLandings.isEmpty() && bubble == null && liveFlash == null && liveImpact == null) return null
+    return AfterglowFx(
+        id = id,
+        endTick = endTick,
+        startWallMs = startWallMs,
+        particles = liveParticles,
+        floaters = liveFloaters,
+        rings = liveRings,
+        landingRings = liveLandings,
+        comboBubble = bubble,
+        flash = liveFlash,
+        impactFlash = liveImpact,
+        durationMs = durationMs,
+    )
+}
+
 /** 스테이지 결과(클리어/실패) 팝업 데이터. */
 sealed interface StageResult {
     val config: StageConfig
@@ -184,7 +282,7 @@ fun spawnExplosionParticles(
             color = color,
             kind = 0,
             bornMs = bornMs,
-            lifeMs = (320L + rnd.nextInt(90)) + (order - 1).coerceAtMost(3) * 34L,
+            lifeMs = (440L + rnd.nextInt(120)) + (order - 1).coerceAtMost(3) * 30L,
             drag = 1.85f,
         )
     }
@@ -204,7 +302,7 @@ fun spawnExplosionParticles(
             color = color,
             kind = 1,
             bornMs = bornMs,
-            lifeMs = 290L + rnd.nextInt(150),
+            lifeMs = 410L + rnd.nextInt(160),
             drag = 0.7f,
         )
     }
@@ -225,7 +323,7 @@ fun spawnExplosionParticles(
                 color = prismColors[i % prismColors.size],
                 kind = 3,
                 bornMs = bornMs + 30 + rnd.nextInt(90).toLong(),
-                lifeMs = 360L + rnd.nextInt(160),
+                lifeMs = 420L + rnd.nextInt(140),
                 drag = 0.85f,
             )
         }

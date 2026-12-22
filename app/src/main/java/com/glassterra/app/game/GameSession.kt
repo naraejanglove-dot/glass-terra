@@ -13,6 +13,8 @@ import com.glassterra.app.audio.BgmPlayer
 import com.glassterra.app.audio.Haptics
 import com.glassterra.app.audio.Sfx
 import com.glassterra.app.audio.SfxPlayer
+import com.glassterra.app.meta.GuideProgress
+import com.glassterra.app.meta.VerticalSlice
 import com.glassterra.core.Board
 import com.glassterra.core.BoosterKind
 import com.glassterra.core.DailyChallenge
@@ -118,6 +120,16 @@ class GameSession(
     /** 타임라인 재생을 시작할 때마다 증가. GameScreen 의 LaunchedEffect 키. */
     var playToken by mutableIntStateOf(0)
         private set
+
+    /** R2: 이번 판에서 보드에 놓은 이동 수(스포트라이트 가이드 진행 판정용). */
+    var movesPlayed by mutableIntStateOf(0)
+        private set
+
+    /** R2: 타임라인이 끝난 뒤 남는 반짝임·파편·콤보 말풍선 여운(입력을 막지 않는다). */
+    var afterglow by mutableStateOf<AfterglowFx?>(null)
+        private set
+
+    private var afterglowSeq = 0L
 
     /** 재생 중인 타임라인의 경과(ms). 연출 그리기가 이 값을 읽는다. */
     var tickMs by mutableLongStateOf(0L)
@@ -235,6 +247,7 @@ class GameSession(
         nextCue = 0
         timelineTotal = 0L
         tickMs = 0L
+        movesPlayed = 0
         busy = false
         selectedSlot = -1
         selectingSunflower = false
@@ -299,6 +312,12 @@ class GameSession(
         flash = null
         cellShake = null
         trayShake = null
+        afterglow = null
+    }
+
+    /** 여운이 끝난 뒤 호출 — 그 사이 새 타임라인이 시작돼 다른 여운으로 바뀌었으면 건드리지 않는다. */
+    fun clearAfterglow(id: Long) {
+        if (afterglow?.id == id) afterglow = null
     }
 
     // ------------------------------------------------------------------
@@ -693,6 +712,7 @@ class GameSession(
                 landingRings += LandingRingFx(idx, cue.color, cue.timeMs, strong = cue.newCount > 1)
                 if (cue.slot in 0 until Rules.TRAY_SIZE) tray[cue.slot] = null
                 movesRemaining = (movesRemaining - 1).coerceAtLeast(0)
+                movesPlayed += 1
                 if (cue.isPrism) {
                     // 프리즘: 무지갯빛이 선택한 색으로 물든다(v2.9 §5.1).
                     sfx.play(Sfx.PRISM, volume = 0.90f)
@@ -938,7 +958,21 @@ class GameSession(
         busy = false
         selectedSlot = -1
         selectingSunflower = false
+        // R2: 화면에 남아 있는 파편·반짝임·콤보 말풍선을 여운 스냅샷으로 넘겨 0.45~0.7초 자연스럽게 잦아들게 한다.
+        val ag = buildAfterglow(
+            id = ++afterglowSeq,
+            endTick = tickMs,
+            startWallMs = clock.nowMs,
+            particles = particles.toList(),
+            floaters = floaters.toList(),
+            rings = rings.toList(),
+            landingRings = landingRings.toList(),
+            comboBubble = comboBubble,
+            flash = flash,
+            impactFlash = impactFlash,
+        )
         clearFx()
+        afterglow = ag
         tickMs = 0L
         engine?.let { e ->
             // 마지막 화면을 엔진의 최종 상태와 정확히 맞춘다(안전망).
@@ -1050,11 +1084,23 @@ class GameSession(
     /** 재시작 버튼·뒤로가기 등 UI 동작 소리. */
     fun clickSound() = sfx.play(Sfx.SELECT, volume = 0.7f)
 
-    /** 다음 스테이지로(마지막이거나 일일 도전이면 null). GameScreen 팝업 버튼에서 호출. */
+    /** 지금 보드에서 가장 큰 스택 수량(스포트라이트 완료 판정용). */
+    fun maxCellCount(): Int = cells.maxOfOrNull { it?.count ?: 0 } ?: 0
+
+    /** R2: 스테이지 1~3 스포트라이트 가이드 진행 스냅샷. */
+    fun guideProgress(): GuideProgress = GuideProgress(
+        movesPlayed = movesPlayed,
+        explosions = totalExplosions,
+        chainBursts = chainBursts,
+        maxCount = maxCellCount(),
+    )
+
+    /** 다음 스테이지로(마지막이거나 일일 도전이면 null). R2 1차 슬라이스에서는 스테이지 1~10 밖으로 넘어가지 않는다. */
     fun nextStageOrNull(): Int? {
         if (isDaily) return null
         val next = stageIndex + 1
-        return if (next in stages.indices) next else null
+        if (next !in stages.indices) return null
+        return if (stages[next].stage <= VerticalSlice.VISIBLE_STAGE_COUNT) next else null
     }
 
     fun cellCoordForShake(index: Int): HexCoord? = Board.COORDS.getOrNull(index)

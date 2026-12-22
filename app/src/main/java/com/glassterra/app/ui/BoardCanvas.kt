@@ -25,6 +25,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import com.glassterra.app.game.FLOATER_KIND_PLUS_ONE
 import com.glassterra.app.game.FrameClock
+import com.glassterra.app.game.ParticleFx
 import com.glassterra.app.game.GameSession
 import com.glassterra.app.game.ImpactFlashFx
 import com.glassterra.app.game.LandingRingFx
@@ -82,12 +83,12 @@ fun BoardCanvas(
                 val hex090 = Array(n) { hexPath(centers[it], g.r * 0.90f) }
                 val hex088 = Array(n) { hexPath(centers[it], g.r * 0.88f) }
                 val ambientBrush = Brush.radialGradient(
-                    colors = listOf(Color(0x5A2BC8BC), Color(0x262BC8BC), Color.Transparent),
+                    colors = listOf(Color(0x66FFFFFF), Color(0x2E9BE8D2), Color.Transparent),
                     center = Offset(g.cx, g.cy),
                     radius = g.s * 4.9f,
                 )
                 val glintBrush = Brush.linearGradient(
-                    colors = listOf(Color(0x14FFE9A8), Color(0x06FFE9A8), Color.Transparent),
+                    colors = listOf(Color(0x40FFF3C8), Color(0x1AFFF3C8), Color.Transparent),
                     start = Offset(0f, g.cy - g.s * 3.4f),
                     end = Offset(g.s * 1.0f, g.cy - g.s * 0.2f),
                 )
@@ -197,8 +198,13 @@ fun BoardCanvas(
                             // 같은 색 타일이 놓인 유효 칸: 기존처럼 깔끔한 링 + "+1" 안내
                             drawPath(
                                 path = hex0945[i],
-                                color = pal.light.copy(alpha = 0.40f + 0.50f * pulse),
-                                style = Stroke(width = ringW),
+                                color = Color.White.copy(alpha = 0.70f + 0.25f * pulse),
+                                style = Stroke(width = ringW * 2.0f),
+                            )
+                            drawPath(
+                                path = hex0945[i],
+                                color = pal.main.copy(alpha = 0.62f + 0.30f * pulse),
+                                style = Stroke(width = ringW * 1.15f),
                             )
                             drawOutlinedText(
                                 text = "+1",
@@ -211,7 +217,7 @@ fun BoardCanvas(
                         } else {
                             drawPath(
                                 path = hex095[i],
-                                color = Color(0xFF010C10).copy(alpha = 0.44f),
+                                color = R2.FrostShade.copy(alpha = 0.34f),
                             )
                         }
                     }
@@ -228,7 +234,7 @@ fun BoardCanvas(
                             style = Stroke(width = ringW * 1.15f),
                         )
                     } else {
-                        drawPath(hex095[i], color = Color(0xFF010C10).copy(alpha = 0.48f))
+                        drawPath(hex095[i], color = R2.FrostShade.copy(alpha = 0.40f))
                     }
                 }
             }
@@ -267,7 +273,7 @@ fun BoardCanvas(
                             )
                         }
                     } else {
-                        drawPath(hex095[i], color = Color(0xFF010C10).copy(alpha = 0.48f))
+                        drawPath(hex095[i], color = R2.FrostShade.copy(alpha = 0.40f))
                     }
                 }
             }
@@ -522,167 +528,7 @@ fun BoardCanvas(
         }
 
         // ---- 폭발 파편·꽃잎·빛 입자 ----
-        for (pt in session.particles) {
-            val ageMs = tick - pt.bornMs
-            if (ageMs < 0 || ageMs > pt.lifeMs) continue
-            val age = ageMs / 1000f
-            val q = ageMs / pt.lifeMs.toFloat()
-            val hasGravity = pt.kind != 2 // 꽃잎은 천천히 떠내려간다
-            // v16: 공기 저항(drag)이 있으면 속도가 지수적으로 줄며 퍼진다(유리 파편·별가루가 탁 꽂히는 손맛).
-            val travel = if (pt.drag > 0.001f) (1f - exp(-pt.drag * age)) / pt.drag else age
-            val ux = pt.x0 + pt.vx * travel
-            val uy = pt.y0 + pt.vy * travel + (if (hasGravity) 0.5f * 6.2f * age * age else 0.5f * 1.6f * age * age)
-            val pos = g.toPx(ux, uy)
-            val pal = pt.color.palette()
-            val a = (1f - q * q).coerceIn(0f, 1f)
-            when (pt.kind) {
-                0 -> {
-                    val sz = pt.size * g.s * (0.45f + 0.55f * (1f - q))
-                    val glint = 0.55f + 0.45f * sin(age * 26f + pt.rot * 0.05f)
-                    // 유리 파편 반짝임 잔광 (Plus 가산광)
-                    drawCircle(pal.glow.copy(alpha = a * 0.22f), radius = sz * 1.8f, center = pos, blendMode = BlendMode.Plus)
-                    rotate(degrees = pt.rot + pt.vr * age, pivot = pos) {
-                        // v10: 길쭉한 다면 유리 결정 파편 — 밝은 면 + 어두운 굴절면 + 반짝이는 모서리
-                        // v14: 파편마다 Path 두 개를 새로 만들지 않고 재사용 버퍼를 rewind 해 쓴다
-                        val shard = shardPath.apply {
-                            rewind()
-                            moveTo(pos.x, pos.y - sz * 1.05f)
-                            lineTo(pos.x + sz * 0.70f, pos.y - sz * 0.08f)
-                            lineTo(pos.x + sz * 0.30f, pos.y + sz * 0.92f)
-                            lineTo(pos.x - sz * 0.58f, pos.y + sz * 0.46f)
-                            lineTo(pos.x - sz * 0.46f, pos.y - sz * 0.40f)
-                            close()
-                        }
-                        drawPath(
-                            path = shard,
-                            brush = Brush.linearGradient(
-                                colors = listOf(Color.White.copy(alpha = a * 0.95f), pal.light.copy(alpha = a), pal.main.copy(alpha = a * 0.92f)),
-                                start = Offset(pos.x - sz, pos.y - sz),
-                                end = Offset(pos.x + sz, pos.y + sz),
-                            ),
-                        )
-                        // 굴절된 어두운 면
-                        val facet = facetPath.apply {
-                            rewind()
-                            moveTo(pos.x - sz * 0.46f, pos.y - sz * 0.40f)
-                            lineTo(pos.x, pos.y - sz * 1.05f)
-                            lineTo(pos.x + sz * 0.30f, pos.y + sz * 0.92f)
-                            close()
-                        }
-                        drawPath(facet, pal.dark.copy(alpha = a * 0.46f))
-                        drawPath(shard, Color.White.copy(alpha = a * 0.60f), style = Stroke(width = sz * 0.12f), blendMode = BlendMode.Plus)
-                        drawCircle(
-                            color = Color.White.copy(alpha = a * glint),
-                            radius = sz * 0.20f,
-                            center = Offset(pos.x - sz * 0.12f, pos.y - sz * 0.18f),
-                            blendMode = BlendMode.Plus,
-                        )
-                    }
-                }
-                1 -> {
-                    val rad = pt.size * g.s * (0.55f + 0.6f * (1f - q))
-                    // v10: 빛 입자 가산광 글로 + 십자·대각 반짝임
-                    drawCircle(pal.glow.copy(alpha = a * 0.42f), radius = rad * 2.8f, center = pos, blendMode = BlendMode.Plus)
-                    drawCircle(pal.light.copy(alpha = a), radius = rad, center = pos, blendMode = BlendMode.Plus)
-                    drawCircle(Color.White.copy(alpha = a), radius = rad * 0.48f, center = pos)
-                    if (rad > 2.4f) {
-                        drawLine(Color.White.copy(alpha = a * 0.72f), Offset(pos.x - rad * 2.5f, pos.y), Offset(pos.x + rad * 2.5f, pos.y), strokeWidth = rad * 0.20f, cap = StrokeCap.Round, blendMode = BlendMode.Plus)
-                        drawLine(Color.White.copy(alpha = a * 0.72f), Offset(pos.x, pos.y - rad * 2.5f), Offset(pos.x, pos.y + rad * 2.5f), strokeWidth = rad * 0.20f, cap = StrokeCap.Round, blendMode = BlendMode.Plus)
-                        drawLine(pal.light.copy(alpha = a * 0.48f), Offset(pos.x - rad * 1.25f, pos.y - rad * 1.25f), Offset(pos.x + rad * 1.25f, pos.y + rad * 1.25f), strokeWidth = rad * 0.12f, cap = StrokeCap.Round, blendMode = BlendMode.Plus)
-                        drawLine(pal.light.copy(alpha = a * 0.48f), Offset(pos.x + rad * 1.25f, pos.y - rad * 1.25f), Offset(pos.x - rad * 1.25f, pos.y + rad * 1.25f), strokeWidth = rad * 0.12f, cap = StrokeCap.Round, blendMode = BlendMode.Plus)
-                    }
-                }
-                2 -> {
-                    // 태양꽃 꽃잎
-                    val sz = pt.size * g.s * (0.7f + 0.5f * (1f - q))
-                    rotate(degrees = pt.rot + pt.vr * age, pivot = pos) {
-                        drawOval(
-                            color = Color(0xFFFFD872).copy(alpha = a),
-                            topLeft = Offset(pos.x - sz, pos.y - sz * 0.42f),
-                            size = androidx.compose.ui.geometry.Size(sz * 2f, sz * 0.84f),
-                        )
-                        drawOval(
-                            color = Color(0xFFFFF3C8).copy(alpha = a * 0.7f),
-                            topLeft = Offset(pos.x - sz * 0.6f, pos.y - sz * 0.20f),
-                            size = androidx.compose.ui.geometry.Size(sz * 1.2f, sz * 0.34f),
-                        )
-                    }
-                }
-                3 -> {
-                    // 프리즘 반짝임 (4각 별 · Plus 가산광)
-                    val sz = pt.size * g.s * (0.8f + 0.8f * (1f - q))
-                    drawCircle(pal.glow.copy(alpha = a * 0.35f), radius = sz * 2.6f, center = pos, blendMode = BlendMode.Plus)
-                    rotate(degrees = pt.rot + pt.vr * age, pivot = pos) {
-                        drawStarFx(pos, sz * 2.3f, sz * 0.52f, pal.light.copy(alpha = a), BlendMode.Plus)
-                        drawCircle(Color.White.copy(alpha = a), radius = sz * 0.55f, center = pos)
-                    }
-                }
-                4 -> {
-                    // v12 황금 햇살 스파크: 따뜻한 가산광 글로 + 두 겹의 4각 별 + 십자 광선
-                    val sz = pt.size * g.s * (0.85f + 0.75f * (1f - q))
-                    drawCircle(Color(0xFFFFE08A).copy(alpha = a * 0.52f), radius = sz * 3.0f, center = pos, blendMode = BlendMode.Plus)
-                    rotate(degrees = pt.rot + pt.vr * age, pivot = pos) {
-                        drawStarFx(pos, sz * 3.1f, sz * 0.16f, Color(0xFFFFD772).copy(alpha = a * 0.88f), BlendMode.Plus, rotDeg = -45f)
-                        drawStarFx(pos, sz * 2.5f, sz * 0.44f, Color(0xFFFFF3C0).copy(alpha = a), BlendMode.Plus)
-                    }
-                    drawCircle(Color.White.copy(alpha = a), radius = sz * 0.52f, center = pos)
-                }
-                5 -> {
-                    // v12 무지개 프리즘 스파크: 색마다 다른 4각 별가루 (Plus 가산광)
-                    val sz = pt.size * g.s * (0.95f + 0.90f * (1f - q))
-                    drawCircle(pal.glow.copy(alpha = a * 0.50f), radius = sz * 3.2f, center = pos, blendMode = BlendMode.Plus)
-                    rotate(degrees = pt.rot + pt.vr * age, pivot = pos) {
-                        drawStarFx(pos, sz * 2.7f, sz * 0.46f, pal.light.copy(alpha = a), BlendMode.Plus)
-                        drawStarFx(pos, sz * 2.0f, sz * 0.30f, pal.main.copy(alpha = a * 0.92f), BlendMode.Plus, rotDeg = -45f)
-                    }
-                    drawCircle(Color.White.copy(alpha = a), radius = sz * 0.50f, center = pos)
-                }
-                6 -> {
-                    // v16 4각 별빛 스파클: 반짝이는 별 + 가산광 글로, 천천히 감속하며 흩어진다
-                    val sz = pt.size * g.s * (0.80f + 0.85f * (1f - q))
-                    val twinkle = 0.62f + 0.38f * sin(age * 22f + pt.rot * 0.11f)
-                    drawCircle(pal.glow.copy(alpha = a * 0.42f * twinkle), radius = sz * 3.4f, center = pos, blendMode = BlendMode.Plus)
-                    rotate(degrees = pt.rot + pt.vr * age, pivot = pos) {
-                        drawStarFx(pos, sz * 3.1f, sz * 0.42f * (0.75f + 0.35f * twinkle), pal.light.copy(alpha = a * twinkle), BlendMode.Plus)
-                        drawStarFx(pos, sz * 2.0f, sz * 0.30f, Color.White.copy(alpha = a), BlendMode.Plus, rotDeg = -45f)
-                    }
-                    drawCircle(Color.White.copy(alpha = a), radius = sz * 0.42f, center = pos, blendMode = BlendMode.Plus)
-                }
-                7 -> {
-                    // v16 각진 유리 슬리버: 길쭉한 삼각 결정 파편이 회전하며 반사광을 번뜩인다
-                    val sz = pt.size * g.s * (0.55f + 0.55f * (1f - q))
-                    val glint = 0.5f + 0.5f * sin(age * 30f + pt.rot * 0.07f)
-                    drawCircle(pal.glow.copy(alpha = a * 0.26f), radius = sz * 2.0f, center = pos, blendMode = BlendMode.Plus)
-                    rotate(degrees = pt.rot + pt.vr * age, pivot = pos) {
-                        val sliver = shardPath.apply {
-                            rewind()
-                            moveTo(pos.x, pos.y - sz * 1.55f)
-                            lineTo(pos.x + sz * 0.48f, pos.y + sz * 0.15f)
-                            lineTo(pos.x - sz * 0.10f, pos.y + sz * 1.45f)
-                            lineTo(pos.x - sz * 0.44f, pos.y - sz * 0.15f)
-                            close()
-                        }
-                        drawPath(sliver, pal.light.copy(alpha = a))
-                        val facet = facetPath.apply {
-                            rewind()
-                            moveTo(pos.x, pos.y - sz * 1.55f)
-                            lineTo(pos.x + sz * 0.48f, pos.y + sz * 0.15f)
-                            lineTo(pos.x - sz * 0.10f, pos.y + sz * 1.45f)
-                            close()
-                        }
-                        drawPath(facet, pal.dark.copy(alpha = a * 0.44f))
-                        drawPath(sliver, Color.White.copy(alpha = a * 0.72f), style = Stroke(width = sz * 0.10f), blendMode = BlendMode.Plus)
-                        drawCircle(
-                            color = Color.White.copy(alpha = a * (0.45f + 0.55f * glint)),
-                            radius = sz * 0.28f,
-                            center = Offset(pos.x - sz * 0.08f, pos.y - sz * 0.55f),
-                            blendMode = BlendMode.Plus,
-                        )
-                    }
-                }
-                else -> Unit
-            }
-        }
+        drawParticleFxList(session.particles, tick, g, shardPath, facetPath)
 
         // ---- 봉인된 유리 균열·해제 연출 ----
         for (sf in session.sealFx) {
@@ -775,6 +621,21 @@ fun BoardCanvas(
                     stroke = Color(0xE6031218).copy(alpha = a),
                     strokeWidthPx = subSize * 0.20f,
                 )
+            }
+        }
+
+        // ---- R2: 타임라인 종료 뒤 남는 여운(파편·반짝임·충격파 링·임팩트 플래시) ----
+        val ag = session.afterglow
+        if (ag != null && ag.activeAt(now)) {
+            val agTick = ag.tickAt(now)
+            val fade = (1f - ag.progressAt(now) * 0.45f).coerceIn(0f, 1f)
+            drawParticleFxList(ag.particles, agTick, g, shardPath, facetPath)
+            for (lr in ag.landingRings) drawLandingRingFx(g, lr, agTick)
+            for (rg in ag.rings) drawRingFx(g, rg, agTick, beamPath)
+            ag.impactFlash?.let { drawImpactFlashFx(g, it, agTick) }
+            // 여운이 끝나 갈수록 아주 옅게 덮어 자연스럽게 사라지게 한다
+            if (fade < 1f) {
+                drawRect(color = R2.FrostTop.copy(alpha = (1f - fade) * 0.05f))
             }
         }
 
@@ -1159,17 +1020,16 @@ private fun DrawScope.drawBoardAmbient(
     // 온실 돔 골조 (아주 옅은 유리 아치)
     for (i in 1..3) {
         drawCircle(
-            color = Color(0x1289F5EA),
+            color = Color(0x337FD4C4),
             radius = g.s * (2.9f + i * 1.05f),
             center = Offset(g.cx, g.cy + g.s * 3.8f),
             style = Stroke(width = 1.2.dp.toPx()),
         )
     }
-    // 따스한 햇살 줄기 (v2.2 따뜻한 자연광) + 유리 돔 빛줄기(God rays)
-    drawGodRays(g.width, g.height, ambient, Color(0xFFFFE6A0), alpha = 0.85f, rays = 3, lean = 0.24f)
+    // 따스한 햇살 줄기 + 유리 돔 빛줄기(God rays)
+    drawGodRays(g.width, g.height, ambient, Color(0xFFFFE6A0), alpha = 0.60f, rays = 3, lean = 0.24f)
     for (k in 0..2) {
         val x0 = g.cx - g.s * 3.3f + k * g.s * 1.9f + sin(ambient * 0.25f + k) * g.s * 0.12f
-        // 캐시한 그라디언트(원점 기준)를 x0 만큼 평행이동해 그린다
         translate(left = x0 - 0f, top = 0f) {
             drawLine(
                 brush = glintBrush,
@@ -1180,7 +1040,7 @@ private fun DrawScope.drawBoardAmbient(
             )
         }
     }
-    // 떠다니는 빛 입자 (v14: 20 → 12개로 줄여 저사양에서도 여유 확보)
+    // 떠다니는 빛 입자 (12개)
     for (i in 0 until 12) {
         val a = i * 2.399963f
         val bx = sin(a * 3.7f + i) * 0.5f + 0.5f
@@ -1192,9 +1052,180 @@ private fun DrawScope.drawBoardAmbient(
         val radius = g.s * (0.025f + 0.03f * ((i * 7) % 5) / 5f) * (0.7f + 0.5f * tw)
         val warm = i % 3 == 0
         drawCircle(
-            color = (if (warm) Color(0xFFFFF0B8) else Color(0xFFC9FFF6)).copy(alpha = 0.05f + 0.18f * tw),
+            color = (if (warm) Color(0xFFFFF0B8) else Color(0xFFFFFFFF)).copy(alpha = 0.25f + 0.45f * tw),
             radius = radius,
             center = Offset(px, py),
         )
     }
+}
+/** R2: 폭발 파편·꽃잎·빛 입자 목록을 한 번에 그린다(라이브 타임라인 tick · 여운 afterglow tick 공용). */
+private fun DrawScope.drawParticleFxList(
+    pts: List<ParticleFx>,
+    tick: Long,
+    g: BoardGeom,
+    shardPath: Path,
+    facetPath: Path,
+) {
+    for (pt in pts) {
+
+            val ageMs = tick - pt.bornMs
+            if (ageMs < 0 || ageMs > pt.lifeMs) continue
+            val age = ageMs / 1000f
+            val q = ageMs / pt.lifeMs.toFloat()
+            val hasGravity = pt.kind != 2 // 꽃잎은 천천히 떠내려간다
+            // v16: 공기 저항(drag)이 있으면 속도가 지수적으로 줄며 퍼진다(유리 파편·별가루가 탁 꽂히는 손맛).
+            val travel = if (pt.drag > 0.001f) (1f - exp(-pt.drag * age)) / pt.drag else age
+            val ux = pt.x0 + pt.vx * travel
+            val uy = pt.y0 + pt.vy * travel + (if (hasGravity) 0.5f * 6.2f * age * age else 0.5f * 1.6f * age * age)
+            val pos = g.toPx(ux, uy)
+            val pal = pt.color.palette()
+            val a = (1f - q * q).coerceIn(0f, 1f)
+            when (pt.kind) {
+                0 -> {
+                    val sz = pt.size * g.s * (0.45f + 0.55f * (1f - q))
+                    val glint = 0.55f + 0.45f * sin(age * 26f + pt.rot * 0.05f)
+                    // 유리 파편 반짝임 잔광 (Plus 가산광)
+                    drawCircle(pal.glow.copy(alpha = a * 0.22f), radius = sz * 1.8f, center = pos, blendMode = BlendMode.Plus)
+                    rotate(degrees = pt.rot + pt.vr * age, pivot = pos) {
+                        // v10: 길쭉한 다면 유리 결정 파편 — 밝은 면 + 어두운 굴절면 + 반짝이는 모서리
+                        // v14: 파편마다 Path 두 개를 새로 만들지 않고 재사용 버퍼를 rewind 해 쓴다
+                        val shard = shardPath.apply {
+                            rewind()
+                            moveTo(pos.x, pos.y - sz * 1.05f)
+                            lineTo(pos.x + sz * 0.70f, pos.y - sz * 0.08f)
+                            lineTo(pos.x + sz * 0.30f, pos.y + sz * 0.92f)
+                            lineTo(pos.x - sz * 0.58f, pos.y + sz * 0.46f)
+                            lineTo(pos.x - sz * 0.46f, pos.y - sz * 0.40f)
+                            close()
+                        }
+                        drawPath(
+                            path = shard,
+                            brush = Brush.linearGradient(
+                                colors = listOf(Color.White.copy(alpha = a * 0.95f), pal.light.copy(alpha = a), pal.main.copy(alpha = a * 0.92f)),
+                                start = Offset(pos.x - sz, pos.y - sz),
+                                end = Offset(pos.x + sz, pos.y + sz),
+                            ),
+                        )
+                        // 굴절된 어두운 면
+                        val facet = facetPath.apply {
+                            rewind()
+                            moveTo(pos.x - sz * 0.46f, pos.y - sz * 0.40f)
+                            lineTo(pos.x, pos.y - sz * 1.05f)
+                            lineTo(pos.x + sz * 0.30f, pos.y + sz * 0.92f)
+                            close()
+                        }
+                        drawPath(facet, pal.dark.copy(alpha = a * 0.46f))
+                        drawPath(shard, Color.White.copy(alpha = a * 0.60f), style = Stroke(width = sz * 0.12f), blendMode = BlendMode.Plus)
+                        drawCircle(
+                            color = Color.White.copy(alpha = a * glint),
+                            radius = sz * 0.20f,
+                            center = Offset(pos.x - sz * 0.12f, pos.y - sz * 0.18f),
+                            blendMode = BlendMode.Plus,
+                        )
+                    }
+                }
+                1 -> {
+                    val rad = pt.size * g.s * (0.55f + 0.6f * (1f - q))
+                    // v10: 빛 입자 가산광 글로 + 십자·대각 반짝임
+                    drawCircle(pal.glow.copy(alpha = a * 0.42f), radius = rad * 2.8f, center = pos, blendMode = BlendMode.Plus)
+                    drawCircle(pal.light.copy(alpha = a), radius = rad, center = pos, blendMode = BlendMode.Plus)
+                    drawCircle(Color.White.copy(alpha = a), radius = rad * 0.48f, center = pos)
+                    if (rad > 2.4f) {
+                        drawLine(Color.White.copy(alpha = a * 0.72f), Offset(pos.x - rad * 2.5f, pos.y), Offset(pos.x + rad * 2.5f, pos.y), strokeWidth = rad * 0.20f, cap = StrokeCap.Round, blendMode = BlendMode.Plus)
+                        drawLine(Color.White.copy(alpha = a * 0.72f), Offset(pos.x, pos.y - rad * 2.5f), Offset(pos.x, pos.y + rad * 2.5f), strokeWidth = rad * 0.20f, cap = StrokeCap.Round, blendMode = BlendMode.Plus)
+                        drawLine(pal.light.copy(alpha = a * 0.48f), Offset(pos.x - rad * 1.25f, pos.y - rad * 1.25f), Offset(pos.x + rad * 1.25f, pos.y + rad * 1.25f), strokeWidth = rad * 0.12f, cap = StrokeCap.Round, blendMode = BlendMode.Plus)
+                        drawLine(pal.light.copy(alpha = a * 0.48f), Offset(pos.x + rad * 1.25f, pos.y - rad * 1.25f), Offset(pos.x - rad * 1.25f, pos.y + rad * 1.25f), strokeWidth = rad * 0.12f, cap = StrokeCap.Round, blendMode = BlendMode.Plus)
+                    }
+                }
+                2 -> {
+                    // 태양꽃 꽃잎
+                    val sz = pt.size * g.s * (0.7f + 0.5f * (1f - q))
+                    rotate(degrees = pt.rot + pt.vr * age, pivot = pos) {
+                        drawOval(
+                            color = Color(0xFFFFD872).copy(alpha = a),
+                            topLeft = Offset(pos.x - sz, pos.y - sz * 0.42f),
+                            size = androidx.compose.ui.geometry.Size(sz * 2f, sz * 0.84f),
+                        )
+                        drawOval(
+                            color = Color(0xFFFFF3C8).copy(alpha = a * 0.7f),
+                            topLeft = Offset(pos.x - sz * 0.6f, pos.y - sz * 0.20f),
+                            size = androidx.compose.ui.geometry.Size(sz * 1.2f, sz * 0.34f),
+                        )
+                    }
+                }
+                3 -> {
+                    // 프리즘 반짝임 (4각 별 · Plus 가산광)
+                    val sz = pt.size * g.s * (0.8f + 0.8f * (1f - q))
+                    drawCircle(pal.glow.copy(alpha = a * 0.35f), radius = sz * 2.6f, center = pos, blendMode = BlendMode.Plus)
+                    rotate(degrees = pt.rot + pt.vr * age, pivot = pos) {
+                        drawStarFx(pos, sz * 2.3f, sz * 0.52f, pal.light.copy(alpha = a), BlendMode.Plus)
+                        drawCircle(Color.White.copy(alpha = a), radius = sz * 0.55f, center = pos)
+                    }
+                }
+                4 -> {
+                    // v12 황금 햇살 스파크: 따뜻한 가산광 글로 + 두 겹의 4각 별 + 십자 광선
+                    val sz = pt.size * g.s * (0.85f + 0.75f * (1f - q))
+                    drawCircle(Color(0xFFFFE08A).copy(alpha = a * 0.52f), radius = sz * 3.0f, center = pos, blendMode = BlendMode.Plus)
+                    rotate(degrees = pt.rot + pt.vr * age, pivot = pos) {
+                        drawStarFx(pos, sz * 3.1f, sz * 0.16f, Color(0xFFFFD772).copy(alpha = a * 0.88f), BlendMode.Plus, rotDeg = -45f)
+                        drawStarFx(pos, sz * 2.5f, sz * 0.44f, Color(0xFFFFF3C0).copy(alpha = a), BlendMode.Plus)
+                    }
+                    drawCircle(Color.White.copy(alpha = a), radius = sz * 0.52f, center = pos)
+                }
+                5 -> {
+                    // v12 무지개 프리즘 스파크: 색마다 다른 4각 별가루 (Plus 가산광)
+                    val sz = pt.size * g.s * (0.95f + 0.90f * (1f - q))
+                    drawCircle(pal.glow.copy(alpha = a * 0.50f), radius = sz * 3.2f, center = pos, blendMode = BlendMode.Plus)
+                    rotate(degrees = pt.rot + pt.vr * age, pivot = pos) {
+                        drawStarFx(pos, sz * 2.7f, sz * 0.46f, pal.light.copy(alpha = a), BlendMode.Plus)
+                        drawStarFx(pos, sz * 2.0f, sz * 0.30f, pal.main.copy(alpha = a * 0.92f), BlendMode.Plus, rotDeg = -45f)
+                    }
+                    drawCircle(Color.White.copy(alpha = a), radius = sz * 0.50f, center = pos)
+                }
+                6 -> {
+                    // v16 4각 별빛 스파클: 반짝이는 별 + 가산광 글로, 천천히 감속하며 흩어진다
+                    val sz = pt.size * g.s * (0.80f + 0.85f * (1f - q))
+                    val twinkle = 0.62f + 0.38f * sin(age * 22f + pt.rot * 0.11f)
+                    drawCircle(pal.glow.copy(alpha = a * 0.42f * twinkle), radius = sz * 3.4f, center = pos, blendMode = BlendMode.Plus)
+                    rotate(degrees = pt.rot + pt.vr * age, pivot = pos) {
+                        drawStarFx(pos, sz * 3.1f, sz * 0.42f * (0.75f + 0.35f * twinkle), pal.light.copy(alpha = a * twinkle), BlendMode.Plus)
+                        drawStarFx(pos, sz * 2.0f, sz * 0.30f, Color.White.copy(alpha = a), BlendMode.Plus, rotDeg = -45f)
+                    }
+                    drawCircle(Color.White.copy(alpha = a), radius = sz * 0.42f, center = pos, blendMode = BlendMode.Plus)
+                }
+                7 -> {
+                    // v16 각진 유리 슬리버: 길쭉한 삼각 결정 파편이 회전하며 반사광을 번뜩인다
+                    val sz = pt.size * g.s * (0.55f + 0.55f * (1f - q))
+                    val glint = 0.5f + 0.5f * sin(age * 30f + pt.rot * 0.07f)
+                    drawCircle(pal.glow.copy(alpha = a * 0.26f), radius = sz * 2.0f, center = pos, blendMode = BlendMode.Plus)
+                    rotate(degrees = pt.rot + pt.vr * age, pivot = pos) {
+                        val sliver = shardPath.apply {
+                            rewind()
+                            moveTo(pos.x, pos.y - sz * 1.55f)
+                            lineTo(pos.x + sz * 0.48f, pos.y + sz * 0.15f)
+                            lineTo(pos.x - sz * 0.10f, pos.y + sz * 1.45f)
+                            lineTo(pos.x - sz * 0.44f, pos.y - sz * 0.15f)
+                            close()
+                        }
+                        drawPath(sliver, pal.light.copy(alpha = a))
+                        val facet = facetPath.apply {
+                            rewind()
+                            moveTo(pos.x, pos.y - sz * 1.55f)
+                            lineTo(pos.x + sz * 0.48f, pos.y + sz * 0.15f)
+                            lineTo(pos.x - sz * 0.10f, pos.y + sz * 1.45f)
+                            close()
+                        }
+                        drawPath(facet, pal.dark.copy(alpha = a * 0.44f))
+                        drawPath(sliver, Color.White.copy(alpha = a * 0.72f), style = Stroke(width = sz * 0.10f), blendMode = BlendMode.Plus)
+                        drawCircle(
+                            color = Color.White.copy(alpha = a * (0.45f + 0.55f * glint)),
+                            radius = sz * 0.28f,
+                            center = Offset(pos.x - sz * 0.08f, pos.y - sz * 0.55f),
+                            blendMode = BlendMode.Plus,
+                        )
+                    }
+                }
+                else -> Unit
+            }
+}
 }

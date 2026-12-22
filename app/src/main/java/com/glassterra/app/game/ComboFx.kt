@@ -290,7 +290,7 @@ fun spawnChainSunSparks(
             color = TileColor.GOLD,
             kind = 4,
             bornMs = bornMs + rnd.nextInt(60).toLong(),
-            lifeMs = 400L + rnd.nextInt(180),
+            lifeMs = 460L + rnd.nextInt(160),
         )
     }
     // 3연쇄 이상 — 무지개 프리즘 스파크가 색마다 다른 별가루로 흩어진다.
@@ -311,7 +311,7 @@ fun spawnChainSunSparks(
                 color = palette[(i + order) % palette.size],
                 kind = 5,
                 bornMs = bornMs + 20 + rnd.nextInt(80).toLong(),
-                lifeMs = 420L + rnd.nextInt(180),
+                lifeMs = 470L + rnd.nextInt(150),
             )
         }
     }

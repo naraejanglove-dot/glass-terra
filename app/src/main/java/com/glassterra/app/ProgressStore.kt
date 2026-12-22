@@ -12,6 +12,8 @@ import com.glassterra.app.meta.DailyClearOutcome
 import com.glassterra.app.meta.DailyProgress
 import com.glassterra.app.meta.DailyState
 import com.glassterra.app.meta.Garden
+import com.glassterra.app.meta.SpotlightGuide
+import com.glassterra.app.meta.SpotlightStep
 import com.glassterra.app.meta.TutorialGuide
 import com.glassterra.core.BoosterKind
 import com.glassterra.core.StageCatalog
@@ -122,6 +124,51 @@ class ProgressStore(context: Context) {
             prefs.edit().putBoolean(TutorialGuide.PREFS_KEY, value).apply()
             bump()
         }
+
+    // ---- R2: 스테이지 1~3 인게임 손가락 스포트라이트 가이드 ----
+
+    /** [key] 스포트라이트 단계를 이미 완료·건너뛰기 했는가. */
+    fun isSpotlightDone(key: String): Boolean = prefs.getBoolean(key, false)
+
+    /** 스포트라이트 단계 하나를 완료로 기록한다(이미 완료면 아무 일도 없다). */
+    fun markSpotlightDone(key: String) {
+        if (prefs.getBoolean(key, false)) return
+        prefs.edit().putBoolean(key, true).apply()
+        bump()
+    }
+
+    /** [stageNumber] 스테이지의 스포트라이트 단계를 모두 완료로 기록한다(건너뛰기·스테이지 이탈). */
+    fun markSpotlightStageDone(stageNumber: Int) {
+        val edit = prefs.edit()
+        var changed = false
+        for (step in SpotlightStep.forStage(stageNumber)) {
+            if (!prefs.getBoolean(step.key, false)) {
+                edit.putBoolean(step.key, true)
+                changed = true
+            }
+        }
+        if (changed) {
+            edit.apply()
+            bump()
+        }
+    }
+
+    /** 스포트라이트 가이드 전체 건너뛰기 — 켜면 1~3 스테이지에서 다시 뜨지 않는다. */
+    var spotlightSkipped: Boolean
+        get() = prefs.getBoolean(SpotlightGuide.KEY_SKIPPED, false)
+        set(value) {
+            prefs.edit().putBoolean(SpotlightGuide.KEY_SKIPPED, value).apply()
+            bump()
+        }
+
+    /** 스포트라이트 완료 기록을 모두 지운다(가이드를 다시 보고 싶을 때). */
+    fun resetSpotlight() {
+        val edit = prefs.edit()
+        for (step in SpotlightStep.entries) edit.remove(step.key)
+        edit.remove(SpotlightGuide.KEY_SKIPPED)
+        edit.apply()
+        bump()
+    }
 
     // ---- 사운드 볼륨 (Phase 4 설정: 0f~1f, 0.05 단위) ----
 

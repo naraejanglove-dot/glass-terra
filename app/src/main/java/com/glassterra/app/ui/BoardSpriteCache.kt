@@ -261,11 +261,16 @@ fun DrawScope.drawCachedCellBase(
     drawImage(sp.bitmap, topLeft = Offset(center.x - sp.anchorX, center.y - sp.anchorY))
     if (emphasized) {
         val rad = r * 0.93f
-        val pulse = 0.34f + 0.12f * sin(ambient * 4.0f)
+        val pulse = 0.58f + 0.22f * sin(ambient * 4.0f)
         drawPath(
-            path = hexPath(center, rad * 0.985f),
-            color = Color(0xFF46D9CE).copy(alpha = pulse),
-            style = Stroke(width = 1.2.dp.toPx(), join = StrokeJoin.Round),
+            path = hexPath(center, rad * 0.975f),
+            color = Color.White.copy(alpha = 0.90f),
+            style = Stroke(width = 2.6.dp.toPx(), join = StrokeJoin.Round),
+        )
+        drawPath(
+            path = hexPath(center, rad * 0.975f),
+            color = R2.EmeraldBright.copy(alpha = pulse),
+            style = Stroke(width = 2.2.dp.toPx(), join = StrokeJoin.Round),
         )
     }
 }

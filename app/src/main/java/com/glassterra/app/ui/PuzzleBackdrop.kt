@@ -36,9 +36,9 @@ enum class PuzzleChapter(
     val labelKo: String,
     /** 이 챕터에 대응하는 온실 id([Garden] 상수). 결과 팝업의 "온실 가기" 동선에서 쓴다. */
     val greenhouseId: String,
-    /** 배경 위에 덮는 어두운 에메랄드/딥 틴트 색. */
+    /** 배경 위에 덮는 밝은 워시 색(R2: 어두운 딥 틴트 → 밝은 크림·민트 워시). */
     val tintColor: Color,
-    /** 딥 틴트 오버레이 불투명도(0.62~0.72 범위 유지 — 타일 가독성·집중도 확보). */
+    /** 밝은 워시 오버레이 불투명도(0.22~0.36 — 배경의 빛·깊이를 살리고 밝은 유리 보드를 돋보이게). */
     val tintAlpha: Float,
     /** 배경 위로 쏟아지는 부드러운 빛줄기 색. */
     val rayTint: Color,
@@ -49,8 +49,8 @@ enum class PuzzleChapter(
     SUNLIT(
         labelKo = "햇살 온실",
         greenhouseId = Garden.GREENHOUSE_SUNLIT,
-        tintColor = Color(0xFF04292B),
-        tintAlpha = 0.64f,
+        tintColor = Color(0xFFFFF6DC),
+        tintAlpha = 0.26f,
         rayTint = Color(0xFFFFE9B0),
         dustWarm = Color(0xFFFFF0B8),
         dustCool = Color(0xFFC9FFF6),
@@ -58,8 +58,8 @@ enum class PuzzleChapter(
     AUTUMN(
         labelKo = "가을 온실",
         greenhouseId = Garden.GREENHOUSE_AUTUMN,
-        tintColor = Color(0xFF0B2A22),
-        tintAlpha = 0.66f,
+        tintColor = Color(0xFFFFEBD0),
+        tintAlpha = 0.28f,
         rayTint = Color(0xFFFFD9A0),
         dustWarm = Color(0xFFFFE2A8),
         dustCool = Color(0xFFE8F6C8),
@@ -67,8 +67,8 @@ enum class PuzzleChapter(
     MOONLIT(
         labelKo = "달빛 온실",
         greenhouseId = Garden.GREENHOUSE_MOONLIT,
-        tintColor = Color(0xFF061D2C),
-        tintAlpha = 0.68f,
+        tintColor = Color(0xFFE2ECFA),
+        tintAlpha = 0.30f,
         rayTint = Color(0xFFC8DCFF),
         dustWarm = Color(0xFFD8E8FF),
         dustCool = Color(0xFFB8FFF0),
@@ -76,8 +76,8 @@ enum class PuzzleChapter(
     WINTER(
         labelKo = "겨울 온실",
         greenhouseId = Garden.GREENHOUSE_WINTER,
-        tintColor = Color(0xFF07242F),
-        tintAlpha = 0.66f,
+        tintColor = Color(0xFFE8F5FB),
+        tintAlpha = 0.28f,
         rayTint = Color(0xFFDFF6FF),
         dustWarm = Color(0xFFEAF8FF),
         dustCool = Color(0xFFC4FFF4),
@@ -110,6 +110,13 @@ fun puzzleChapterOf(config: StageConfig): PuzzleChapter {
     return puzzleChapterForStage(config.stage)
 }
 
+/**
+ * R2 1차 버티컬 슬라이스용 퍼즐 배경 챕터 — 햇살 온실 하나만 노출한다.
+ * 일일 도전도 1차에서는 햇살 온실 분위기로 재생한다(일일 데이터·4온실 매핑 함수는 그대로 보존).
+ */
+fun r2PuzzleChapterOf(config: StageConfig): PuzzleChapter =
+    if (config.isDaily) PuzzleChapter.SUNLIT else puzzleChapterOf(config)
+
 /** 챕터 → 온실 배경 이미지 리소스(기존 온실 배경 4종 재사용). */
 fun puzzleChapterBgRes(chapter: PuzzleChapter): Int = when (chapter) {
     PuzzleChapter.SUNLIT -> R.drawable.greenhouse_bg
@@ -139,12 +146,11 @@ fun PuzzleBackdrop(
             alignment = BiasAlignment(horizontalBias = 0.5f, verticalBias = 0.42f),
             modifier = Modifier.fillMaxSize(),
         )
-        // 어두운 에메랄드/딥 틴트 오버레이 — 중앙은 지정 알파, 위·아래 가장자리는 아주 조금 더 짙게(전체 0.62~0.72 유지)
-        // v14: 챕터가 바뀔 때만 그라디언트를 만든다
+        // R2: 어두운 딥 틴트를 걷어 내고 밝은 크림·민트 워시로 온실의 빛과 깊이를 살린다.
         val tintBrush = remember(chapter) {
-            val tintTop = chapter.tintColor.copy(alpha = (chapter.tintAlpha - 0.02f).coerceAtLeast(0.62f))
+            val tintTop = chapter.tintColor.copy(alpha = (chapter.tintAlpha + 0.06f).coerceAtMost(0.40f))
             val tintMid = chapter.tintColor.copy(alpha = chapter.tintAlpha)
-            val tintBottom = Color(0xFF021417).copy(alpha = (chapter.tintAlpha + 0.04f).coerceAtMost(0.72f))
+            val tintBottom = R2.WashBottom.copy(alpha = (chapter.tintAlpha + 0.12f).coerceAtMost(0.42f))
             Brush.verticalGradient(
                 0f to tintTop,
                 0.42f to tintMid,
@@ -167,16 +173,16 @@ fun PuzzleBackdrop(
                     // 가운데 위쪽(유리 돔 천창)에서 내려앉는 은은한 빛무리
                     val topGlow = Brush.radialGradient(
                         colors = listOf(
-                            chapter.rayTint.copy(alpha = 0.12f),
-                            chapter.rayTint.copy(alpha = 0.04f),
+                            chapter.rayTint.copy(alpha = 0.30f),
+                            chapter.rayTint.copy(alpha = 0.10f),
                             Color.Transparent,
                         ),
                         center = Offset(w * 0.5f, h * 0.16f),
                         radius = w * 0.85f,
                     )
-                    // 가장자리 비네트 — 보드와 타일에 시선이 모이도록 네 모서리를 살짝 어둡게
+                    // 가장자리 비네트 — 아주 옅은 초록 그늘로 보드에 시선을 모은다
                     val vignette = Brush.radialGradient(
-                        colors = listOf(Color.Transparent, Color.Transparent, Color(0xFF010C10).copy(alpha = 0.34f)),
+                        colors = listOf(Color.Transparent, Color.Transparent, R2.Vignette.copy(alpha = 0.14f)),
                         center = Offset(w * 0.5f, h * 0.46f),
                         radius = maxOf(w, h) * 0.72f,
                     )
@@ -190,21 +196,20 @@ fun PuzzleBackdrop(
                             blendMode = BlendMode.Plus,
                         )
 
-                        // 부드러운 햇살·달빛 줄기 (v2.2 God rays) — 4 → 3줄기로 줄여 부담 완화
+                        // 부드러운 햇살·달빛 줄기 (v2.2 God rays) — 3줄기
                         drawGodRays(
                             w = w,
                             h = h,
                             t = t,
                             tint = chapter.rayTint,
-                            alpha = 0.95f,
+                            alpha = 0.80f,
                             rays = 3,
                             lean = 0.26f,
                         )
 
                         drawRect(brush = vignette)
 
-                        // 은은한 부유 빛가루(반딧불) — v14: 26 → 14개, 가산광(Plus) 두 겹 대신
-                        // 일반 알파 원 하나로 합쳐 저·중사양 GPU 의 블렌딩 부담을 덜어 낸다.
+                        // 은은한 부유 빛가루(반딧불) — 14개
                         val warm = chapter.dustWarm
                         val cool = chapter.dustCool
                         for (i in 0 until 14) {
@@ -231,7 +236,7 @@ fun PuzzleBackdrop(
                             // 가끔 작은 십자 반짝임
                             if (i % 7 == 0 && tw > 0.72f) {
                                 val gl = radius * 4.2f
-                                val spark = Color.White.copy(alpha = 0.32f * tw)
+                                val spark = Color.White.copy(alpha = 0.48f * tw)
                                 drawLine(spark, Offset(xx - gl, yy), Offset(xx + gl, yy), strokeWidth = radius * 0.42f)
                                 drawLine(spark, Offset(xx, yy - gl), Offset(xx, yy + gl), strokeWidth = radius * 0.42f)
                             }

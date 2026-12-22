@@ -182,10 +182,14 @@ fun ComboBubbleOverlay(
     boardOrigin: Offset,
     tickMs: () -> Long,
     modifier: Modifier = Modifier,
+    /** R2: 보드 밖 콤보 전용 띠의 중심(루트 좌표) — null 이면 기존 보드 위 위치. */
+    anchorCenter: Offset? = null,
+    /** R2: 전용 띠에 들어가는 작은 말풍선 모드. */
+    compact: Boolean = false,
 ) {
     if (bubble == null) return
     Canvas(modifier) {
-        drawComboBubble(bubble, tickMs(), boardGeom, boardOrigin)
+        drawComboBubble(bubble, tickMs(), boardGeom, boardOrigin, anchorCenter, compact)
     }
 }
 
@@ -219,6 +223,8 @@ private fun DrawScope.drawComboBubble(
     nowMs: Long,
     geom: BoardGeom,
     origin: Offset,
+    anchorCenter: Offset? = null,
+    compact: Boolean = false,
 ) {
     val v = comboBubbleVisual(fx, nowMs)
     if (!v.active) return
@@ -226,16 +232,25 @@ private fun DrawScope.drawComboBubble(
     if (a <= 0.01f) return
 
     val tier = fx.tier
-    val centre = Offset(
+    val centre = anchorCenter ?: Offset(
         origin.x + geom.cx,
         // 4연쇄 이상 MEGA 배너는 보드 가운데에 더 가깝게, 나머지는 보드 위쪽에 띄운다.
         origin.y + geom.cy - geom.s * (if (tier == ComboBubbleTier.MEGA) 1.28f else 1.74f),
     )
-    val baseSize = geom.r * when (tier) {
-        ComboBubbleTier.BLAST -> 0.66f
-        ComboBubbleTier.COMBO2 -> 0.78f
-        ComboBubbleTier.COMBO3 -> 0.80f
-        ComboBubbleTier.MEGA -> 0.78f
+    val baseSize = geom.r * if (compact) {
+        when (tier) {
+            ComboBubbleTier.BLAST -> 0.42f
+            ComboBubbleTier.COMBO2 -> 0.46f
+            ComboBubbleTier.COMBO3 -> 0.46f
+            ComboBubbleTier.MEGA -> 0.44f
+        }
+    } else {
+        when (tier) {
+            ComboBubbleTier.BLAST -> 0.66f
+            ComboBubbleTier.COMBO2 -> 0.78f
+            ComboBubbleTier.COMBO3 -> 0.80f
+            ComboBubbleTier.MEGA -> 0.78f
+        }
     }
     // 보드 가로 폭을 넘지 않도록 글자 크기를 자동으로 줄인다(작은 화면에서도 말줄임 없음).
     val padFactor = 0.92f

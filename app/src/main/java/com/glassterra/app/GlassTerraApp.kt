@@ -47,6 +47,7 @@ import com.glassterra.app.ui.HomeTab
 import com.glassterra.app.ui.HowToPlaySheet
 import com.glassterra.app.ui.PuzzleBackdrop
 import com.glassterra.app.ui.puzzleChapterOf
+import com.glassterra.app.ui.r2PuzzleChapterOf
 import com.glassterra.app.ui.SettingsSheet
 import com.glassterra.app.ui.StageSelectScreen
 import kotlinx.coroutines.delay
@@ -201,7 +202,7 @@ fun GlassTerraApp() {
             val cfg = session.config
             if (cfg != null) {
                 PuzzleBackdrop(
-                    chapter = puzzleChapterOf(cfg),
+                    chapter = r2PuzzleChapterOf(cfg),
                     clock = clock,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -220,8 +221,8 @@ fun GlassTerraApp() {
                     onOpenHelp = openHowTo,
                     // v11: 클리어 팝업의 "온실 가기" — 그 스테이지 챕터의 온실 탭으로 자연스럽게 이어진다.
                     onOpenGreenhouse = {
-                        val cfg = session.config
-                        if (cfg != null) greenhouseId = puzzleChapterOf(cfg).greenhouseId
+                        // R2 1차 슬라이스: 햇살 온실 1곳만 노출한다.
+                        greenhouseId = Garden.GREENHOUSE_SUNLIT
                         playing = false
                         tab = HomeTab.GREENHOUSE
                     },
@@ -243,11 +244,9 @@ fun GlassTerraApp() {
                             onStartStage = { index ->
                                 session.startStage(index)
                                 playing = true
-                                // 첫 실행에서 스테이지 1에 처음 들어갈 때만 게임 설명을 자동으로 한 번 띄운다.
-                                if (TutorialGuide.shouldAutoShow(stageIndex = index, daily = false, tutorialSeen = store.tutorialSeen)) {
-                                    store.tutorialSeen = true
-                                    showHowTo = true
-                                }
+                                // R2(R0 결정 2): 긴 HowToPlaySheet 자동 팝업을 없앴다 —
+                                // 스테이지 1~3 에서는 인게임 손가락 스포트라이트 가이드가 가르치고,
+                                // HowToPlaySheet 는 `?` 도움말 버튼으로 언제든 여는 참고서로 남긴다.
                             },
                             onStartDaily = { date ->
                                 session.startDaily(date)
@@ -338,6 +337,10 @@ fun GlassTerraApp() {
                 onSfxVolume = { v -> sfxVolume = v; store.sfxVolume = v },
                 onPreviewSfx = { sfx.play(Sfx.CHIME, volume = 0.9f); sfx.play(Sfx.ACHIEVE, volume = 0.55f) },
                 onClose = { showSettings = false },
+                onResetGuides = {
+                    store.resetSpotlight()
+                    store.tutorialSeen = false
+                },
             )
         }
         if (showAchievements) {
