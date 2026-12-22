@@ -46,6 +46,28 @@ const val DAILY_HEADER_USABLE_WIDTH_DP = 124f
 
 fun dailyHeaderTitle(): String = DAILY_HEADER_TITLE
 
+/**
+ * R2.1 P1: 스포트라이트 안내 알약(SpotlightGuideOverlay) 레이아웃 상수.
+ *
+ * 문구는 최대 2줄까지 줄바꿈해서 온전히 보여 주고, 최대 폭의 기본 상한은 230dp다.
+ * 360dp 화면에서 `건너뛰기` 칩이 밀리지 않도록 글꼴 배율만큼 가용 폭을 추가로 줄인다.
+ */
+const val SPOTLIGHT_TEXT_MAX_WIDTH_DP = 230f
+const val SPOTLIGHT_TEXT_MAX_LINES = 2
+const val SPOTLIGHT_TEXT_FONT_SP = 11.5f
+const val SPOTLIGHT_TEXT_LINE_HEIGHT_SP = 15f
+const val SPOTLIGHT_SKIP_FONT_SP = 10f
+
+/** 알약 한 줄에서 글자 몫을 뺀 고정 폭(dp): 바깥 padding 28 + 패널 padding 20 + 점 8 + 간격 7·8 + 건너뛰기 좌우 padding 16. */
+private const val SPOTLIGHT_PILL_FIXED_DP = 87f
+
+/** 스포트라이트 안내 문구의 최대 폭(dp) — 상한 230dp, 큰 글꼴 배율에서도 `건너뛰기` 칩이 온전히 남는 만큼만. */
+fun spotlightTextMaxWidthDp(screenWidthDp: Int, fontScale: Float): Float {
+    val skipWidth = estimatedTextWidthDp("건너뛰기", SPOTLIGHT_SKIP_FONT_SP * fontScale)
+    val available = screenWidthDp - SPOTLIGHT_PILL_FIXED_DP - skipWidth
+    return minOf(SPOTLIGHT_TEXT_MAX_WIDTH_DP, available.coerceAtLeast(120f))
+}
+
 /** 보수적인 글자 폭 추정(한글·이모지 = 1.0em, ASCII = 0.60em, 공백 = 0.32em) — 줄 수 검증 테스트용. */
 fun estimatedTextWidthDp(text: String, fontSp: Float): Float {
     var em = 0f

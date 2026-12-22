@@ -94,8 +94,9 @@ fun PlantCanvas(
         val budFilter = remember {
             ColorFilter.colorMatrix(
                 ColorMatrix().apply {
-                    setToSaturation(0.72f)
-                    for (r in 0..2) for (c in 0..2) set(r, c, get(r, c) * 0.84f)
+                    // R2.1 P3: 봉오리(미개화)와 활짝 핀 개화의 구분이 더 잘 느껴지도록 채도·밝기를 한 단계 더 낮췄다.
+                    setToSaturation(0.62f)
+                    for (r in 0..2) for (c in 0..2) set(r, c, get(r, c) * 0.80f)
                 },
             )
         }
@@ -128,14 +129,14 @@ fun PlantCanvas(
                         radius = auraR,
                         center = Offset(cx, cy),
                     )
-                    // 개화 순간 퍼지는 빛 고리
+                    // 개화 순간 퍼지는 빛 고리 (R2.1 P3: 식물을 가리지 않도록 알파 완화)
                     if (bloomStartMs > 0) {
                         val bp = ((now - bloomStartMs) / 950f).coerceIn(0f, 1f)
                         if (bp < 1f) {
                             val ringR = minOf(w, h) * (0.18f + 0.52f * easeOutCubic(bp))
-                            val ra = (1f - bp) * 0.85f
+                            val ra = (1f - bp) * 0.50f
                             drawCircle(aura.first.copy(alpha = ra), radius = ringR, center = Offset(cx, cy), style = Stroke(width = 3.dp.toPx() * (1f - bp) + 1f))
-                            drawCircle(Color.White.copy(alpha = ra * 0.7f), radius = ringR * 0.72f, center = Offset(cx, cy), style = Stroke(width = 2.dp.toPx() * (1f - bp) + 1f))
+                            drawCircle(Color.White.copy(alpha = ra * 0.40f), radius = ringR * 0.72f, center = Offset(cx, cy), style = Stroke(width = 2.dp.toPx() * (1f - bp) + 1f))
                         }
                     }
                     // 반짝이는 별가루(식물 주위를 천천히 맴돈다)

@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -889,14 +890,17 @@ private fun BoosterCountButton(
     modifier: Modifier = Modifier,
 ) {
     val dim = boosterIsDim(count, active) || !usable
+    // R2.1 P4: 비활성(dim)은 더 가라앉히고, 쓸 수 있는(usable) 부스터는 살짝 떠 보이게 1dp 만 올리고 빛을 준다.
+    val liftPx = with(LocalDensity.current) { if (usable && !active) 1.dp.toPx() else 0f }
     Box(
         modifier = modifier
+            .graphicsLayer { translationY = -liftPx }
             .creamChip(
                 corner = 50.dp,
                 accent = accent,
-                top = if (active) Color(0xFFFFF6D6) else R2.CreamHi,
-                bottom = if (active) Color(0xFFF3E6BC) else R2.CreamLow,
-                accentAlpha = if (usable || active) 0.90f else 0.30f,
+                top = if (active) Color(0xFFFFF6D6) else if (usable) Color(0xFFFFFEF6) else R2.CreamHi,
+                bottom = if (active) Color(0xFFF3E6BC) else if (usable) Color(0xFFF7F2DE) else R2.CreamLow,
+                accentAlpha = if (active) 1f else if (usable) 0.98f else 0.16f,
             )
             .semantics { this.contentDescription = contentDescription }
             .clickable { onClick() },
@@ -905,10 +909,10 @@ private fun BoosterCountButton(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.graphicsLayer { alpha = if (dim) 0.48f else 1f },
+            modifier = Modifier.graphicsLayer { alpha = if (dim) 0.40f else 1f },
         ) {
             Canvas(Modifier.size(24.dp)) {
-                glyph(Offset(size.width / 2f, size.height / 2f), size.minDimension * 0.42f, if (usable) 0.55f else 0.1f, dim)
+                glyph(Offset(size.width / 2f, size.height / 2f), size.minDimension * 0.42f, if (usable) 0.78f else 0.1f, dim)
             }
             Spacer(Modifier.width(7.dp))
             Text(
@@ -1200,10 +1204,16 @@ private fun SpotlightGuideOverlay(
         // ---- 한 줄 안내 알약 + 건너뛰기 (터치 가능) ----
         val anchorY = (cellRect?.center?.y ?: trayRect?.center?.y ?: rootSize.height * 0.6f)
         val pillOnTop = anchorY > rootSize.height * 0.52f
+        // R2.1 P1: 문구가 최대 2줄로 늘어난 만큼 위쪽 배치 오프셋을 86dp → 104dp 로 넓혀 강조 칸과 간격을 유지한다.
         val topPx = with(density) {
-            if (pillOnTop) (anchorY - geom.r - 86.dp.toPx()).coerceAtLeast(64.dp.toPx())
+            if (pillOnTop) (anchorY - geom.r - 104.dp.toPx()).coerceAtLeast(64.dp.toPx())
             else (anchorY + geom.r + 34.dp.toPx())
         }
+        // 큰 글꼴 배율에서도 `건너뛰기` 칩이 밀리지 않는 선에서 문구 최대 폭을 잡는다(기본 상한 230dp).
+        val textMaxWidthDp = spotlightTextMaxWidthDp(
+            screenWidthDp = LocalConfiguration.current.screenWidthDp,
+            fontScale = density.fontScale,
+        )
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -1233,12 +1243,13 @@ private fun SpotlightGuideOverlay(
                 Text(
                     text = hint.text,
                     color = R2.Ink,
-                    fontSize = 11.5.sp,
+                    fontSize = SPOTLIGHT_TEXT_FONT_SP.sp,
                     fontWeight = FontWeight.Black,
-                    maxLines = 1,
-                    softWrap = false,
+                    lineHeight = SPOTLIGHT_TEXT_LINE_HEIGHT_SP.sp,
+                    maxLines = SPOTLIGHT_TEXT_MAX_LINES,
+                    softWrap = true,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 230.dp),
+                    modifier = Modifier.widthIn(max = textMaxWidthDp.dp),
                 )
                 Spacer(Modifier.width(8.dp))
                 Box(

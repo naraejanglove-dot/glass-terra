@@ -66,6 +66,44 @@ fun wateringSubText(canGrow: Boolean, droplets: Int, cost: Int, currentStage: In
         "물방울 부족 $droplets/$cost · 퍼즐에서 모으기"
     }
 
+/** R2.1 P2: 온실 상단 한 줄 바(복원 진행 띠 + 꾸미기 버튼) 폭 계산용 상수. */
+object GreenhouseTopBarLayout {
+    /** 바깥 한 줄 Row 좌우 padding(10dp × 2). */
+    const val ROW_PADDING_H_DP = 20f
+    /** 복원 띠 ↔ 꾸미기 버튼 간격. */
+    const val ROW_GAP_DP = 6f
+    /** 복원 띠 안쪽 좌우 padding(9 + 10). */
+    const val STRIP_PADDING_H_DP = 19f
+    /** 진행 막대 4칸 묶음 폭(13dp × 4 + 3dp × 3). */
+    const val STRIP_BARS_DP = 61f
+    /** 복원 띠 안 막대 ↔ 글자 간격. */
+    const val STRIP_INNER_GAP_DP = 6f
+    /** 꾸미기 버튼: 아이콘 15 + 간격 5 + 간격 4 + 좌우 padding 17. */
+    const val DECO_FIXED_DP = 41f
+    /** 꾸미기 버튼 `n/4` 배지 좌우 padding(5dp × 2). */
+    const val DECO_BADGE_PADDING_H_DP = 10f
+    const val DECO_LABEL = "꾸미기"
+    const val DECO_FONT_SP = 11.5f
+    const val DECO_BADGE_FONT_SP = 8.5f
+    const val STRIP_NAME_FONT_SP = 9.5f
+    const val STRIP_NEXT_FONT_SP = 9f
+}
+
+/**
+ * R2.1 P2: 화면 폭·글꼴 배율에서 복원 진행 띠의 글자 영역이 쓸 수 있는 가로 폭(dp).
+ * 꾸미기 버튼은 고정 폭(글자 배율만큼만 커짐)으로 먼저 가져가고, 나머지를 복원 띠가 weight(1f)로 갖는다.
+ */
+fun greenhouseRestoreTextAvailDp(screenWidthDp: Int, fontScale: Float, decoBadge: String = "0/4"): Float {
+    val decoWidth = with(GreenhouseTopBarLayout) {
+        DECO_FIXED_DP +
+            estimatedTextWidthDp(DECO_LABEL, DECO_FONT_SP * fontScale) +
+            estimatedTextWidthDp(decoBadge, DECO_BADGE_FONT_SP * fontScale) + DECO_BADGE_PADDING_H_DP
+    }
+    return screenWidthDp - GreenhouseTopBarLayout.ROW_PADDING_H_DP - GreenhouseTopBarLayout.ROW_GAP_DP -
+        decoWidth - GreenhouseTopBarLayout.STRIP_PADDING_H_DP - GreenhouseTopBarLayout.STRIP_BARS_DP -
+        GreenhouseTopBarLayout.STRIP_INNER_GAP_DP
+}
+
 /** 물 주기 이펙트 타이밍(ms)과 개수. */
 object WateringFxTiming {
     /** 물방울 낙하 + 금빛 성장 반짝임 지속(ms). */
@@ -209,67 +247,67 @@ fun DrawScope.drawWateringFx(
         val growCenter = Offset(centerX, potY - plantHalfW * 0.55f)
         val ease = 1f - (1f - gp) * (1f - gp) * (1f - gp)
 
-        // 화분을 감싸며 퍼지는 금빛 고리 (Plus 가산광)
+        // 화분을 감싸며 퍼지는 금빛 고리 (Plus 가산광) — R2.1 P3: 식물 형태를 가리지 않도록 알파·두께 완화
         val ringR = plantHalfW * (0.45f + 1.15f * ease)
         drawCircle(
-            color = gold.copy(alpha = 0.58f * fade),
+            color = gold.copy(alpha = 0.35f * fade),
             radius = ringR,
             center = growCenter,
-            style = Stroke(width = 2.6.dp.toPx() * fade + 0.8f),
+            style = Stroke(width = 1.9.dp.toPx() * fade + 0.8f),
             blendMode = BlendMode.Plus,
         )
         drawCircle(
-            color = accent.copy(alpha = 0.42f * fade),
+            color = accent.copy(alpha = 0.25f * fade),
             radius = ringR * 0.72f,
             center = growCenter,
-            style = Stroke(width = 1.8.dp.toPx() * fade + 0.6f),
+            style = Stroke(width = 1.3.dp.toPx() * fade + 0.6f),
             blendMode = BlendMode.Plus,
         )
 
-        // 금빛 4각 별 반짝임이 화분 주변에서 위로 떠오른다
+        // 금빛 4각 별 반짝임이 식물 바깥 고리에서 위로 떠오른다 (R2.1 P3: 시작 반경 하한 상향 · 크기/알파 축소)
         for (i in 0 until WateringFxTiming.SPARK_COUNT) {
             val ang = i * 2.399963f + 0.4f
-            val spreadR = plantHalfW * (0.55f + 0.85f * ease) * (0.60f + 0.40f * ((i % 5) / 4f))
+            val spreadR = plantHalfW * (1.00f + 0.70f * ease) * (0.80f + 0.30f * ((i % 5) / 4f))
             val px = growCenter.x + cos(ang) * spreadR
             val py = growCenter.y + sin(ang) * spreadR * 0.78f - plantHalfW * 0.55f * ease
             val tw = 0.6f + 0.4f * sin(ambient * 8f + i * 1.3f)
-            val baseR = (5.5f + 3.5f * ((i % 4) / 3f)) * density * (0.65f + 0.55f * tw)
+            val baseR = (3.6f + 2.4f * ((i % 4) / 3f)) * density * (0.65f + 0.55f * tw)
             val a = fade * (0.65f + 0.35f * tw)
             // 가산광 글로
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(gold.copy(alpha = 0.55f * a), Color.Transparent),
+                    colors = listOf(gold.copy(alpha = 0.28f * a), Color.Transparent),
                     center = Offset(px, py),
-                    radius = baseR * 3.2f,
+                    radius = baseR * 2.8f,
                 ),
-                radius = baseR * 3.2f,
+                radius = baseR * 2.8f,
                 center = Offset(px, py),
                 blendMode = BlendMode.Plus,
             )
             // 4각 별 + 작은 대각 별
             rotate(degrees = ambient * 40f * (if (i % 2 == 0) 1f else -1f) + i * 37f, pivot = Offset(px, py)) {
                 drawPath(
-                    path = starPath(Offset(px, py), baseR * 2.4f, baseR * 0.50f, points = 4, rotationDeg = 0f),
-                    color = goldLight.copy(alpha = a),
+                    path = starPath(Offset(px, py), baseR * 1.9f, baseR * 0.42f, points = 4, rotationDeg = 0f),
+                    color = goldLight.copy(alpha = a * 0.82f),
                     blendMode = BlendMode.Plus,
                 )
                 drawPath(
-                    path = starPath(Offset(px, py), baseR * 1.6f, baseR * 0.30f, points = 4, rotationDeg = 45f),
-                    color = gold.copy(alpha = a * 0.90f),
+                    path = starPath(Offset(px, py), baseR * 1.25f, baseR * 0.24f, points = 4, rotationDeg = 45f),
+                    color = gold.copy(alpha = a * 0.72f),
                     blendMode = BlendMode.Plus,
                 )
             }
-            drawCircle(Color.White.copy(alpha = a * 0.95f), radius = baseR * 0.40f, center = Offset(px, py))
+            drawCircle(Color.White.copy(alpha = a * 0.60f), radius = baseR * 0.36f, center = Offset(px, py))
         }
 
-        // 위로 천천히 떠오르는 금빛 가루
+        // 위로 천천히 떠오르는 금빛 가루 (R2.1 P3: 알파 축소)
         for (i in 0 until 10) {
             val ph = ((gp * (0.9f + 0.15f * (i % 3)) + i * 0.137f) % 1f)
             val px = centerX + sin(i * 2.1f + ambient * 0.8f) * plantHalfW * 0.85f
             val py = potY - plantHalfW * (0.20f + 1.15f * ph)
             val sa = sin(ph * Math.PI.toFloat()).coerceIn(0f, 1f) * (0.85f - 0.35f * gp)
-            drawCircle(goldLight.copy(alpha = 0.70f * sa), radius = 2.6.dp.toPx() * (0.7f + 0.4f * (i % 3)), center = Offset(px, py), blendMode = BlendMode.Plus)
-            drawCircle(Color.White.copy(alpha = 0.85f * sa), radius = 1.1.dp.toPx(), center = Offset(px, py))
+            drawCircle(goldLight.copy(alpha = 0.42f * sa), radius = 2.2.dp.toPx() * (0.7f + 0.4f * (i % 3)), center = Offset(px, py), blendMode = BlendMode.Plus)
+            drawCircle(Color.White.copy(alpha = 0.50f * sa), radius = 1.1.dp.toPx(), center = Offset(px, py))
         }
     }
 }

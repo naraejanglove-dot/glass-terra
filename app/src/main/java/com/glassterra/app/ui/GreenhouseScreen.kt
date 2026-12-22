@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -905,101 +904,124 @@ fun GreenhouseScreen(
                 }
             }
 
-            // ---- R2: 장면 위 복원 진행 띠 — 복원 n/4 · 단계 이름 · 다음 복원 시설 ----
+            // ---- R2.1 P2: 장면 위 상단 바 — 복원 진행 띠 + 꾸미기 버튼을 한 줄 Row 로 통합 ----
+            // 복원 띠는 weight(1f), 꾸미기 버튼은 고정 폭이라 작은 화면·큰 글꼴 배율에서도 겹치지 않는다.
             if (ghUnlocked) {
                 val nextStep = (restoreStep + 1).coerceAtMost(Garden.RESTORE_MAX_STEPS)
                 Row(
                     modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(10.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Color(0xE80F3E35))
-                        .border(1.2.dp, R2.Gold.copy(alpha = 0.85f), RoundedCornerShape(50))
-                        .padding(start = 9.dp, end = 10.dp, top = 5.dp, bottom = 5.dp),
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        for (k in 0 until Garden.RESTORE_MAX_STEPS) {
-                            Box(
-                                Modifier
-                                    .width(13.dp)
-                                    .height(5.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .background(if (k < restoreStep) R2.GoldHi else Color(0x55FFFFFF)),
-                            )
-                        }
-                    }
-                    Text(
-                        text = if (restoreStep >= Garden.RESTORE_MAX_STEPS) {
-                            "복원 완료"
-                        } else {
-                            "복원 $restoreStep/${Garden.RESTORE_MAX_STEPS} · ${Garden.restoreStepName(gh.id, restoreStep)}"
-                        },
-                        color = Color(0xFFFFF6DC),
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Black,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (restoreStep < Garden.RESTORE_MAX_STEPS) {
-                        Text(
-                            text = "다음: ${Garden.restoreStepName(gh.id, nextStep)}",
-                            color = R2.GoldHi,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            modifier = Modifier.widthIn(max = 108.dp),
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-
-            // Phase 7(v2.10): 꾸미기 버튼 — 밝은 유리 알약 (v2.10 콘셉트의 맑고 화사한 톤)
-            if (ghUnlocked && onOpenDeco != null && !decoSheetOpen) {
-                val decoUnlocked = remember(restoreStep) { Garden.unlockedDecoSlots(restoreStep).size }
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(10.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(Color(0xF7FFFFFF), Color(0xF2E7F7EF)),
-                            ),
-                        )
-                        .border(1.4.dp, Color.White.copy(alpha = 0.95f), RoundedCornerShape(50))
-                        .clickable {
-                            sfx.play(Sfx.SELECT, volume = 0.72f)
-                            haptics.place()
-                            onOpenDeco()
-                        }
-                        .padding(start = 10.dp, end = 7.dp, top = 6.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Canvas(Modifier.size(15.dp)) {
-                        val c = Offset(size.width / 2f, size.height / 2f)
-                        for (k in 0 until 5) {
-                            val a = k * (2.0 * Math.PI / 5.0) - Math.PI / 2.0
-                            drawCircle(
-                                color = Color(0xFFFF9FBB),
-                                radius = size.minDimension * 0.19f,
-                                center = Offset(c.x + (kotlin.math.cos(a) * size.width * 0.22f).toFloat(), c.y + (sin(a) * size.height * 0.22f).toFloat()),
-                            )
-                        }
-                        drawCircle(Color(0xFFF2C66D), radius = size.minDimension * 0.14f, center = c)
-                    }
-                    Spacer(Modifier.width(5.dp))
-                    Text("꾸미기", color = Sunlit.Ink, fontSize = 11.5.sp, fontWeight = FontWeight.Black)
-                    Spacer(Modifier.width(4.dp))
-                    Box(
+                    Row(
                         modifier = Modifier
+                            .weight(1f)
                             .clip(RoundedCornerShape(50))
-                            .background(Color(0xFF6CC2A6))
-                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                            .background(Color(0xE80F3E35))
+                            .border(1.2.dp, R2.Gold.copy(alpha = 0.85f), RoundedCornerShape(50))
+                            .padding(start = 9.dp, end = 10.dp, top = 5.dp, bottom = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Text("$decoUnlocked/${Garden.DECO_SLOTS.size}", color = Color.White, fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            for (k in 0 until Garden.RESTORE_MAX_STEPS) {
+                                Box(
+                                    Modifier
+                                        .width(13.dp)
+                                        .height(5.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (k < restoreStep) R2.GoldHi else Color(0x55FFFFFF)),
+                                )
+                            }
+                        }
+                        // 단계 이름과 `다음: …`을 두 줄로 나눠 큰 글꼴 배율에서도 2줄까지 온전히 보이게 한다.
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = if (restoreStep >= Garden.RESTORE_MAX_STEPS) {
+                                    "복원 완료"
+                                } else {
+                                    "복원 $restoreStep/${Garden.RESTORE_MAX_STEPS} · ${Garden.restoreStepName(gh.id, restoreStep)}"
+                                },
+                                color = Color(0xFFFFF6DC),
+                                fontSize = GreenhouseTopBarLayout.STRIP_NAME_FONT_SP.sp,
+                                fontWeight = FontWeight.Black,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (restoreStep < Garden.RESTORE_MAX_STEPS) {
+                                Text(
+                                    text = "다음: ${Garden.restoreStepName(gh.id, nextStep)}",
+                                    color = R2.GoldHi,
+                                    fontSize = GreenhouseTopBarLayout.STRIP_NEXT_FONT_SP.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+
+                    // Phase 7(v2.10): 꾸미기 버튼 — 밝은 유리 알약 (고정 폭, 줄바꿈 없음)
+                    if (onOpenDeco != null && !decoSheetOpen) {
+                        val decoUnlocked = remember(restoreStep) { Garden.unlockedDecoSlots(restoreStep).size }
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xF7FFFFFF), Color(0xF2E7F7EF)),
+                                    ),
+                                )
+                                .border(1.4.dp, Color.White.copy(alpha = 0.95f), RoundedCornerShape(50))
+                                .clickable {
+                                    sfx.play(Sfx.SELECT, volume = 0.72f)
+                                    haptics.place()
+                                    onOpenDeco()
+                                }
+                                .padding(start = 10.dp, end = 7.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Canvas(Modifier.size(15.dp)) {
+                                val c = Offset(size.width / 2f, size.height / 2f)
+                                for (k in 0 until 5) {
+                                    val a = k * (2.0 * Math.PI / 5.0) - Math.PI / 2.0
+                                    drawCircle(
+                                        color = Color(0xFFFF9FBB),
+                                        radius = size.minDimension * 0.19f,
+                                        center = Offset(c.x + (kotlin.math.cos(a) * size.width * 0.22f).toFloat(), c.y + (sin(a) * size.height * 0.22f).toFloat()),
+                                    )
+                                }
+                                drawCircle(Color(0xFFF2C66D), radius = size.minDimension * 0.14f, center = c)
+                            }
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = GreenhouseTopBarLayout.DECO_LABEL,
+                                color = Sunlit.Ink,
+                                fontSize = GreenhouseTopBarLayout.DECO_FONT_SP.sp,
+                                fontWeight = FontWeight.Black,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color(0xFF6CC2A6))
+                                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                            ) {
+                                Text(
+                                    text = "$decoUnlocked/${Garden.DECO_SLOTS.size}",
+                                    color = Color.White,
+                                    fontSize = GreenhouseTopBarLayout.DECO_BADGE_FONT_SP.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -1016,7 +1038,8 @@ fun GreenhouseScreen(
                         val p = (elapsed / 1500f).coerceIn(0f, 1f)
                         val cx0 = size.width * (tappedIndex + 0.5f) / ghPlants.size
                         val cy0 = size.height * 0.62f
-                        for (i in 0 until 16) {
+                        // R2.1 P3: 식물을 가리지 않도록 개수·글로 알파·별 알파를 완화한다.
+                        for (i in 0 until 10) {
                             val ang = i * 2.399963f + 0.4f
                             val dist = size.width * (0.06f + 0.34f * p) * (0.6f + 0.4f * ((i % 5) / 4f))
                             val px = cx0 + kotlin.math.cos(ang) * dist
@@ -1026,22 +1049,22 @@ fun GreenhouseScreen(
                             val col = if (isWinter) Color(0xFFEAF9FF) else ghSoft
                             drawCircle(
                                 brush = Brush.radialGradient(
-                                    colors = listOf(col.copy(alpha = 0.55f * fade * tw), Color.Transparent),
+                                    colors = listOf(col.copy(alpha = 0.32f * fade * tw), Color.Transparent),
                                     center = Offset(px, py),
-                                    radius = 16f * density,
+                                    radius = 13f * density,
                                 ),
-                                radius = 16f * density,
+                                radius = 13f * density,
                                 center = Offset(px, py),
                             )
                             drawPath(
                                 starPath(
                                     Offset(px, py),
-                                    (8f + 4f * (i % 3)) * density * (0.7f + 0.5f * tw),
-                                    2.4f * density,
+                                    (7f + 3.4f * (i % 3)) * density * (0.7f + 0.5f * tw),
+                                    2.0f * density,
                                     points = 4,
                                     rotationDeg = elapsed * 0.08f * (if (i % 2 == 0) 1f else -1f),
                                 ),
-                                Color.White.copy(alpha = fade * 0.95f),
+                                Color.White.copy(alpha = fade * 0.70f),
                             )
                         }
                     }
@@ -1216,16 +1239,7 @@ fun GreenhouseScreen(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    text = selected.description,
-                    color = Sunlit.Ink.copy(alpha = 0.92f),
-                    fontSize = 11.5.sp,
-                    lineHeight = 16.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(10.dp))
-
+                // R2.1 P2: 주요 버튼(깨우기 / 물 주기 / 개화 완성)을 설명 글 위로 올려 첫 화면에서 바로 보이게 한다.
                 when {
                     !selectedUnlocked -> {
                         val canUnlock = seeds >= Garden.UNLOCK_SEED_COST
@@ -1308,10 +1322,20 @@ fun GreenhouseScreen(
                         )
                     }
                 }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = selected.description,
+                    color = Sunlit.Ink.copy(alpha = 0.92f),
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Spacer(Modifier.height(4.dp))
             }
         }
-        Spacer(Modifier.height(8.dp))
+        // R2.1 P2: 카드 아래 여백을 넓혀 하단 탭 바와의 간격을 확보한다.
+        Spacer(Modifier.height(18.dp))
     }
 }
 

@@ -291,7 +291,7 @@ fun StageSelectScreen(
 }
 
 /** v15 표시용 버전 문구(시트 하단). */
-private const val VERSION_NAME = "v1.0.0-rc6"
+private const val VERSION_NAME = "v1.0.0-rc7"
 
 /** 상단 미니멀 HUD: `💧 25` · `⭐ 12/90` + 딥그린 유리 아이콘 버튼 `?` `🔊` `⚙` `🏆`. */
 @Composable
